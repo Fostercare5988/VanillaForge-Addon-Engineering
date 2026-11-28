@@ -515,6 +515,22 @@ class Preview(unittest.TestCase):
         lua.execute("SettingsPanel:Show(); SettingsPanel:Hide()")
         self.assertFalse(lua.eval("AutoBG_TargetsMainFrame15:IsShown() or AutoBG_NodeFrame:IsShown() or AutoBG_SpyFrame:IsShown()"))
 
+    def test_the_cards_stand_over_the_window_until_the_preview_ends(self):
+        """2026-11-28, the player: the cards did not appear. The stealth and flag
+        cards went after 4.5 s, and every frame was under the Settings window
+        (HIGH, toplevel), the carrier cards on MEDIUM."""
+        lua = load(setup="Widget.SetFrameStrata = function(self, s) self.strata = s end")
+        lua.execute("__addon_ns.Preview(true); step(10)")
+        cards = "AutoBG_SpyAlertWindow AutoBG_FlagAlert AutoBG_HordeFC AutoBG_AllianceFC".split()
+        for name in cards:
+            self.assertTrue(lua.eval(f"{name}:IsShown()"), name)
+            self.assertEqual(lua.eval(f"{name}.strata"), "DIALOG", name)
+        lua.execute("SettingsPanel:Show(); SettingsPanel:Hide()")
+        for name in cards:
+            self.assertFalse(lua.eval(f"{name}:IsShown()"), name)
+        self.assertEqual(lua.eval("AutoBG_SpyAlertWindow.strata"), "HIGH")
+        self.assertEqual(lua.eval("AutoBG_HordeFC.strata"), "MEDIUM")
+
 
 if __name__ == "__main__":
     unittest.main()
