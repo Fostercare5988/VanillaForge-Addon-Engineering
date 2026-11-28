@@ -318,14 +318,20 @@ end
 function refuse(err) fire("UI_ERROR_MESSAGE", err); fire("MAIL_FAILED") end
 function deliverAll() for _ = 1, 30 do local n = #sent; deliver(); if #sent == n then return end end end
 
--- ClassicAPI's name completion ("## AutoComplete"): known names starting with the text.
+-- ClassicAPI's name completion ("## AutoComplete"): the text before the cursor
+-- starts the name, the text after it comes later in the name (cursor < 0: the end).
 Enum = { AutoCompleteEntryFlag = { InGroup = 1, InGuild = 2, Friend = 4, InteractedWith = 16, Online = 32,
     AccountCharacter = 128 } }
 known = {}
-C_AutoComplete = { GetAutoCompleteResults = function(text, n)
+C_AutoComplete = { GetAutoCompleteResults = function(text, n, cursor)
+    if cursor < 0 or cursor > #text then cursor = #text end
+    local before, after = string.upper(string.sub(text, 1, cursor)), string.upper(string.sub(text, cursor + 1))
     local r = {}
     for _, name in ipairs(known) do
-        if string.find(string.upper(name), string.upper(text), 1, true) == 1 and #r < n then r[#r + 1] = { name = name } end
+        local upper = string.upper(name)
+        if string.find(upper, before, 1, true) == 1 and string.find(upper, after, #before + 1, true) and #r < n then
+            r[#r + 1] = { name = name }
+        end
     end
     return r
 end }

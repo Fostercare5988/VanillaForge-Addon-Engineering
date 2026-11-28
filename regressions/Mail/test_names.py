@@ -51,6 +51,12 @@ class Names(unittest.TestCase):
         self.lua.execute("run(SendMailNameEditBox, 'OnEnterPressed')")
         self.assertEqual(self.lua.eval("SendMailSubjectEditBox.focus"), True)
 
+    def test_a_name_must_start_with_what_you_typed(self):
+        """Bug 1.0.1: typing "Er" put up "Nuxerbank" and wrote over the "E"."""
+        self.lua.execute('known = { "Nuxerbank" }; typeInto(SendMailNameEditBox, "Er")')
+        self.assertEqual(shown(self.lua), "")
+        self.assertEqual(self.lua.eval("SendMailNameEditBox:GetText()"), "Er")
+
     def test_a_full_match_shows_no_list(self):
         self.lua.execute("typeInto(SendMailNameEditBox, 'Kim')")
         self.assertEqual(shown(self.lua), "")
