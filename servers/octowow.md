@@ -99,3 +99,9 @@ Do not trust for this server:
   1-3 Rated 2v2/3v3/5v5, `LeaveArenaQueue()`; one arena queue at a time, status
   map `ARENA`. New `OctoBGQueueCounts`: queue counts on the minimap tooltip,
   hardcore realm only (CHAT_MSG_ADDON prefix OCTO_BGQ).
+- 2026-11-28, seen in AutoArena's match log (two matches, Sunstrider Court and
+  Lordaeron Arena): before the gates open the arena scoreboard
+  (`GetBattlefieldScore`) has no rows and the server's TW_ARENA list
+  (`S2C_SCOREBOARD`) names your own team only; both name the whole other team
+  the moment the gates open (61 s after the loading screen). After the end the
+  arena group is gone while the scoreboard still lists both teams.

@@ -177,6 +177,29 @@ class Finding(unittest.TestCase):
         lua.execute("units['0xF140000000000D01'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '0xF140000000000D01', false)")
         self.assertTrue(lua.eval("(function() for _, w in ipairs(widgets) do if w.parent == AutoArena_Pets and w:IsShown() then return w:GetAlpha() < 1 end end end)()"))
 
+    def test_after_the_match_nobody_new_is_an_enemy_and_the_sweep_stops(self):
+        """The match log, read 2026-11-28: twice a loading screen in the arena after
+        the end, the group gone, named the teammate an enemy."""
+        lua = load(SAVED, setup="partySize = 0; winner = 1")
+        lua.execute("unit('%s', { name = 'Mate', player = true }); enter('Blood Ring', true)" % MATE)
+        lua.execute("scores = { { 'Claude', 0, 'Orc', 'Rogue' }, { 'Mate', 0, 'Orc', 'Priest' }, { 'Hunt', 1, 'Human', 'Hunter' } };"
+                    " fire('UPDATE_BATTLEFIELD_SCORE'); step()")
+        lua.execute(f"plate('{MATE}'); log = {{}}; step(3)")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 0)
+        self.assertFalse(lua.eval("said('ClearTarget')"))
+        self.assertTrue(lua.eval("string.find(AutoArenaDB.arenaLog[1].log[1], 'match over') ~= nil"))
+
+    def test_a_pets_health_tick_writes_its_bar_and_no_text(self):
+        lua = self.lua
+        lua.execute(f"enemy('{FOE}', {{ name = 'Hunt', class = 'HUNTER' }});"
+                    f" unit('0xF140000000000D01', {{ name = 'Wolf', enemy = true, owner = '{FOE}' }}); plate('0xF140000000000D01')")
+        lua.execute("pet = (function() for _, w in ipairs(widgets) do if w.parent == AutoArena_Pets and w:IsShown() then return w end end end)();"
+                    " writes = 0; local set = pet.text.SetText; pet.text.SetText = function(s, t) writes = writes + 1; set(s, t) end")
+        lua.execute("units['0xF140000000000D01'].hp = 30; fireGUID('UNIT_HEALTH', '0xF140000000000D01'); fireGUID('UNIT_HEALTH', '0xF140000000000D01')")
+        self.assertEqual(lua.eval("writes"), 0)
+        self.assertAlmostEqual(lua.eval("pet.health.value"), 0.3)
+        self.assertEqual(lua.eval("pet.text.text"), "Wolf  |cffaaaaaaHunt|r")
+
     def test_the_match_log_keeps_what_each_source_said_for_the_last_eight_matches(self):
         lua = self.lua
         lua.execute("fire('CHAT_MSG_ADDON', 'TW_ARENA', 'S2C_SCOREBOARD;0;2;Claude|1|0:Foe|2|0', 'GUILD', ''); step();"
@@ -381,6 +404,24 @@ class Rows(unittest.TestCase):
         lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 20589)")
         self.assertIsNone(lua.eval("row(1).racial.cd.cdDuration"))
 
+    def test_a_health_tick_writes_the_bar_and_the_percent_only(self):
+        lua = self.lua
+        lua.execute("writes = 0; for _, fs in ipairs({ row(1).name, row(1).yards, row(1).count }) do"
+                    " local set = fs.SetText; fs.SetText = function(s, t) writes = writes + 1; set(s, t) end end")
+        lua.execute(f"for hp = 90, 50, -10 do units['{FOE}'].hp = hp; fireGUID('UNIT_HEALTH', '{FOE}') end")
+        self.assertEqual(lua.eval("writes"), 0)
+        self.assertEqual(lua.eval("row(1).status.text"), "50%")
+        self.assertAlmostEqual(lua.eval("row(1).health.value"), 0.5)
+        lua.execute(f"units['{FOE}'].dead = true; fireGUID('UNIT_HEALTH', '{FOE}')")
+        self.assertEqual(lua.eval("row(1).status.text"), "DEAD")
+        self.assertEqual(lua.eval("row(1).health.value"), 0)
+
+    def test_the_trinket_is_of_his_side_by_his_race(self):
+        lua = self.lua
+        self.assertEqual(lua.eval("row(1).trinket.tex.texture"), r"Interface\Icons\INV_Jewelry_TrinketPVP_01")
+        lua.execute(f"enemy('{TWO}', {{ name = 'Grunt', class = 'WARRIOR', race = 'Orc' }}); plate('{TWO}')")
+        self.assertEqual(lua.eval("row(2).trinket.tex.texture"), r"Interface\Icons\INV_Jewelry_TrinketPVP_02")
+
     def test_the_realm_is_left_off_unless_asked_and_a_click_binds_the_guid(self):
         lua = self.lua
         self.assertEqual(lua.eval("row(1).name.text"), "Foe-NZ")
@@ -435,8 +476,9 @@ class AtRest(unittest.TestCase):
         self.assertEqual(lua.eval("liveTimers()"), 0)
 
     def test_a_first_login_at_the_clients_places_and_no_errors(self):
-        lua = load(SAVED, cache={"AutoArena_Frame": (900, -300)})
-        self.assertEqual(lua.eval("AutoArena_Frame:GetLeft() ~= nil or true"), True)
+        lua = load(SAVED, cache={"AutoArena_Frame": (900, -300), "AutoArena_AlertCard": (400, -150)})
+        self.assertEqual(lua.eval("AutoArena_Frame:GetLeft()"), 900)
+        self.assertEqual(lua.eval("AutoArena_AlertCard:GetLeft()"), 400)
 
 
 if __name__ == "__main__":
