@@ -120,6 +120,43 @@ function pressEnter(text)
     this = nil
 end
 
+-- ClassicAPI's Settings window frame (Settings/Blizzard_SettingsPanel.xml:19).
+SettingsPanel = CreateFrame('Frame', 'SettingsPanel'); SettingsPanel:Hide()
+
+-- The minimap and the pointer (GearRack's model).
+Minimap = newWidget('Minimap', 'Minimap', UIParent)
+Minimap:SetPoint('TOPRIGHT', UIParent, 'TOPRIGHT', -20, -20)
+Minimap.left, Minimap.top = 800, 700
+Minimap:SetSize(140, 140)
+cursorX, cursorY = 0, 0
+function GetCursorPosition() return cursorX, cursorY end
+
+-- MenuUtil (API.md, Menus and dropdowns): the generator runs on a description that
+-- records what it was given; a radio's isSelected and setSelected get its data.
+local Desc = {}
+Desc.__index = Desc
+local function desc(kind, text, f, selected, data)
+    return setmetatable({ kind = kind, text = text, f = f, isOn = selected, data = data, items = {} }, Desc)
+end
+local function add(self, d) table.insert(self.items, d); return d end
+function Desc:CreateTitle(t) return add(self, desc('title', t)) end
+function Desc:CreateButton(t, f) return add(self, desc('button', t, f)) end
+function Desc:CreateRadio(t, sel, f, data) return add(self, desc('radio', t, f, sel, data)) end
+function Desc:CreateDivider() return add(self, desc('divider', '-')) end
+function Desc:item(text) for _, d in ipairs(self.items) do if d.text == text then return d end end end
+function Desc:pick() return self.f(self.data) end
+function Desc:selected() return self.isOn(self.data) and true or false end
+function Desc:texts()
+    local out = {}
+    for _, d in ipairs(self.items) do out[#out + 1] = d.text end
+    return table.concat(out, '|')
+end
+menu = nil
+MenuUtil = { CreateContextMenu = function(owner, generator)
+    menu = desc('root'); menu.owner = owner
+    generator(owner, menu)
+end }
+
 function chatText() return table.concat(chat, '\n') end
 function bagsChanged() fire('BAG_UPDATE', 0); fire('BAG_UPDATE_DELAYED'); step(0) end
 -- The frames that listen from login on (the bars' slot events, test_at_rest pins
@@ -247,6 +284,9 @@ GameTooltip = CreateFrame('GameTooltip', 'GameTooltip')
 function GameTooltip:SetOwner(owner) self.owner = owner end
 function GameTooltip:IsOwned(f) return self.owner == f and 1 or nil end
 function GameTooltip:Hide() self.owner = nil end
+function GameTooltip:SetText(text) self.lines = { text } end
+function GameTooltip:AddLine(text) table.insert(self.lines, text) end
+function tooltipText() return table.concat(GameTooltip.lines or {}, '\n') end
 for _, m in ipairs({ 'SetAction', 'SetSpellByID', 'SetHyperlink', 'SetEquipmentSet' }) do
     local method = m
     GameTooltip[method] = function(self, value) self.shows = method .. ' ' .. tostring(value); return counting[value] end
@@ -365,7 +405,7 @@ function hotkeyRed(b) local c = b.hotkey.color; return c ~= nil and c[1] == 1 an
 function timerCount() local n = 0 for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end return n end
 '''
 
-GLOBALS = ("ActionBarsDB", "ActionBars",
+GLOBALS = ("ActionBarsDB", "ActionBars", "SLASH_ACTIONBARS2", "SLASH_ACTIONBARS3",
            "SLASH_ACTIONBARS1")
 
 

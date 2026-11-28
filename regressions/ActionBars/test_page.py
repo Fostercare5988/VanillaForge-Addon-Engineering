@@ -1,5 +1,6 @@
-"""The page in ClassicAPI's Settings window and /fbars (spec "The page";
-tests 13 and 14). Used through the kit's settingsWindow, as a player does.
+"""The page in ClassicAPI's Settings window and /ab (spec "The page";
+tests 13 and 14; 1.2.0: the list opens on the profile in use, the slash
+words). Used through the kit's settingsWindow, as a player does.
 """
 import unittest
 from fb_env import load, profiles
@@ -32,7 +33,7 @@ class Page(unittest.TestCase):
             for _, r in ipairs({PAGE}.layout.rows) do out[#out + 1] = r:GetName() end
             return table.concat(out, '|')
         end)()''')
-        self.assertEqual(names, "Profile|Load|Save over it|Delete|New profile|Bars|Extra bars|Move bars|"
+        self.assertEqual(names, "Profile|Load|Save over it|Delete|New profile|Minimap button|Bars|Extra bars|Move bars|"
                          "Hide Gryphons|Floating Actionbar|Reduced Actionbar Size|Reagent Counter|"
                          "Hide Stealth / Stance Bar")
         self.assertTrue(lua.eval(f"{PAGE}.addon"), "listed on the AddOns tab")
@@ -106,11 +107,65 @@ class Page(unittest.TestCase):
         self.assertIsNone(lua.eval("ActionBarsDB.Profile"))
         self.assertIsNone(lua.eval("ActionBarsDB.profile"))
 
-    def test_fbars_opens_the_page(self):
-        lua = load()
+    def test_ab_opens_the_page_on_the_profile_in_use(self):
+        lua = load(SAVED, "learn(10) learn(20)")
+        lua.execute("ActionBars.LoadProfile('PVP') settingsWindow.use('ActionBars_Profile', 'PVE')")
         lua.execute("SlashCmdList.ACTIONBARS('')")
         self.assertEqual(lua.eval("settingsWindow.opened:GetName()"), "ActionBars")
-        self.assertEqual(lua.eval("SLASH_ACTIONBARS1"), "/fbars")
+        self.assertEqual(lua.eval("Settings.GetValue('ActionBars_Profile')"), "PVP")
+        self.assertEqual([lua.eval(f"SLASH_ACTIONBARS{i}") for i in (1, 2, 3)], ["/ab", "/actionbars", "/fbars"])
+
+    def test_ab_load_and_save_by_name(self):
+        lua = load(SAVED, "learn(10) learn(20)")
+        lua.execute("SlashCmdList.ACTIONBARS('load PVP')")
+        self.assertEqual(lua.eval("bars[1].id"), 10)
+        lua.execute("bars[2] = { kind = 'spell', id = 20 } SlashCmdList.ACTIONBARS('  SAVE  Arena 2v2 ')")
+        self.assertEqual(lua.eval("ActionBarsDB.profiles['Arena 2v2'].actions[2].id"), 20)
+        self.assertEqual(lua.eval("ActionBarsDB.current"), "Arena 2v2")
+        lua.execute("SlashCmdList.ACTIONBARS('help')")
+        self.assertIn("/ab load <name>", lua.eval("chatText()"))
+        self.assertIsNone(lua.eval("settingsWindow.opened"), "an unknown word opens nothing")
+
+
+class InUse(unittest.TestCase):
+    """The list opens on the profile in use: the last one loaded or saved, here,
+    by /ab or by Brainwasher (ActionBars.LoadProfile)."""
+
+    def test_a_load_by_another_addon_moves_the_list_and_marks_it(self):
+        lua = load(SAVED, "learn(10) learn(20)")
+        lua.execute("ActionBars.LoadProfile('PVP')")
+        self.assertEqual(lua.eval("Settings.GetValue('ActionBars_Profile')"), "PVP")
+        self.assertEqual(choices(lua), "PVE=PVE|PVP=PVP (in use)")
+        self.assertEqual(lua.eval("ActionBarsDB.current"), "PVP", "kept for the next login")
+
+    def test_a_save_puts_the_profile_in_use(self):
+        lua = load(SAVED)
+        lua.execute("StaticPopup_Show('ACTIONBARS_NEW') accept('Arena')")
+        self.assertEqual(choices(lua), "Arena=Arena (in use)|PVE=PVE|PVP=PVP")
+
+    def test_closing_the_window_forgets_a_pick_that_was_not_loaded(self):
+        lua = load(SAVED, "learn(10) learn(20)")
+        lua.execute("ActionBars.LoadProfile('PVP') SettingsPanel:Show() "
+                    "settingsWindow.use('ActionBars_Profile', 'PVE')")
+        self.assertEqual(lua.eval("Settings.GetValue('ActionBars_Profile')"), "PVE")
+        lua.execute("SettingsPanel:Hide()")
+        self.assertEqual(lua.eval("Settings.GetValue('ActionBars_Profile')"), "PVP")
+
+    def test_before_any_load_the_profile_the_bars_match(self):
+        lua = load('''ActionBarsDB = { profiles = {
+            PVE = { actions = { [1] = { kind = 'spell', id = 20 } } },
+            PVP = { actions = { [1] = { kind = 'spell', id = 10 }, [2] = { kind = 'macro', name = 'Kick' } } },
+        } }''', "macros[3] = { name = 'Kick', body = '/cast Kick' }")
+        lua.execute("bars[1] = { kind = 'spell', id = 10 } bars[2] = { kind = 'macro', id = 3 }")
+        self.assertEqual(lua.eval("Settings.GetValue('ActionBars_Profile')"), "PVP")
+        self.assertEqual(lua.eval("ActionBarsDB.current"), "PVP")
+
+    def test_deleting_the_profile_in_use_leaves_none_in_use(self):
+        lua = load(SAVED, "learn(10) learn(20)")
+        lua.execute("ActionBars.LoadProfile('PVP') StaticPopup_Show('ACTIONBARS_DELETE', 'PVP', nil, 'PVP') accept()")
+        self.assertIsNone(lua.eval("ActionBarsDB.current"))
+        self.assertEqual(lua.eval("Settings.GetValue('ActionBars_Profile')"), "PVE")
+        self.assertEqual(choices(lua), "PVE=PVE")
 
 
 if __name__ == "__main__":
