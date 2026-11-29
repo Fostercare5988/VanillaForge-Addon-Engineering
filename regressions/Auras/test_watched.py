@@ -223,6 +223,28 @@ class WatchList(unittest.TestCase):
         self.assertEqual(lua.eval("A.lines[10].entry.name"), "Thorns")
         self.assertTrue(lua.eval("A.lines[10].hl:IsShown()"))
 
+    def test_a_long_group_says_which_lines_show_and_its_arrows_page(self):
+        # 2026-11-29: Claude's group of 16 showed 10 lines and nothing said more were below.
+        many = "AurasDB = { watched = { " + ", ".join(
+            f"{{ name = 'Aura{i}', unit = 'player', icon = false, topRight = false, inRow = false, mine = false }}"
+            for i in range(1, 17)) + " } }"
+        lua = load(saved=many)
+        lua.execute("A.List()")
+        self.assertEqual(lua.eval("A.scroll.where.text"), "1-10 of 16")
+        self.assertFalse(lua.eval("A.scroll.up:IsEnabled()"))
+        self.assertTrue(lua.eval("A.scroll.down:IsEnabled()"))
+        lua.execute("A.scroll.down:GetScript('OnClick')()")
+        self.assertEqual(lua.eval("A.scroll.where.text"), "7-16 of 16")
+        self.assertEqual(lua.eval("A.lines[10].entry.name"), "Aura16")
+        self.assertFalse(lua.eval("A.scroll.down:IsEnabled()"))
+        lua.execute("AurasList:GetScript('OnMouseWheel')(AurasList, 1)")
+        self.assertEqual(lua.eval("A.scroll.where.text"), "6-15 of 16", "the wheel moves one line")
+        lua.execute("A.scroll.up:GetScript('OnClick')()")
+        self.assertEqual(lua.eval("A.scroll.where.text"), "1-10 of 16")
+        lua.execute("for _ = 1, 7 do A.lines[1].remove:GetScript('OnClick')() end")
+        self.assertFalse(lua.eval("A.scroll.where:IsShown()"), "9 fit")
+        self.assertFalse(lua.eval("A.scroll.up:IsShown() or A.scroll.down:IsShown()"))
+
 
 def active(lua):
     """The texts of the Active menu as it opens now."""
