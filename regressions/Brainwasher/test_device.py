@@ -45,6 +45,9 @@ class Panel(unittest.TestCase):
         self.assertEqual(lua.eval("rowFrame(4).name.text"), "Buy slot 4 (200g)")
         self.assertEqual(lua.eval("rowFrame(4).icon.texture"), "Interface\\Icons\\INV_Misc_Coin_01")
         self.assertEqual(lua.eval("BrainwasherPanel.reset.text"), "Reset talents (1g)")
+        # 1.0.1: our icon over the window's round portrait while the rows show.
+        self.assertEqual(lua.eval("BrainwasherPanel.icon.texture"), "Interface\AddOns\Brainwasher\media\Brainwasher-Icon")
+        self.assertEqual(lua.eval("BrainwasherPanel.icon.points[1][2]:GetName()"), "GossipFramePortrait")
 
     def test_show_original_brings_the_stock_list_back(self):
         lua = claude()

@@ -94,6 +94,7 @@ end
 
 -- The gossip window as GossipFrame.xml makes it, and the device's menu.
 GossipFrame = newWidget('Frame', 'GossipFrame'); GossipFrame.shown = false
+GossipFramePortrait = newWidget('Texture', 'GossipFramePortrait', GossipFrame)
 GossipGreetingScrollFrame = newWidget('ScrollFrame', 'GossipGreetingScrollFrame', GossipFrame)
 options, selected = {}, {}
 C_GossipInfo = {

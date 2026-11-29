@@ -248,7 +248,7 @@ end
 R = nil
 '''
 
-GLOBALS = ("RaidFramesDB", "RaidFramesMain", "SLASH_RAIDFRAMES1", "SLASH_RAIDFRAMES2",
+GLOBALS = ("RaidFramesDB", "RaidFramesMain", "RaidFrames_Minimap", "SLASH_RAIDFRAMES1", "SLASH_RAIDFRAMES2",
            "GroupFrame_Toggle", "GroupFrame_Update", "GroupFrame_UpdateLayout")
 
 

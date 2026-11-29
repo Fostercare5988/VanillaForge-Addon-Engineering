@@ -7,6 +7,14 @@ def log(lua):
     return list(lua.eval("log").values())
 
 
+class Look(unittest.TestCase):
+    def test_the_button_carries_mails_icon(self):
+        # 1.0.2: the family's letter at the left of the text.
+        lua = load()
+        self.assertEqual(lua.eval("MailOpenAllButton.icon.texture"), "Interface\AddOns\Mail\media\Mail-Icon")
+        self.assertEqual(lua.eval("MailOpenAllButton.icon.points[1][1]"), "LEFT")
+
+
 class OpenAll(unittest.TestCase):
     def test_money_then_item_then_delete_one_step_per_update(self):
         lua = load(setup='mail({ sender = "Bob", subject = "Hi", money = 500, item = { "Linen Cloth", 5 } })')

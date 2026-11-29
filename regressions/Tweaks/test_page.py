@@ -24,7 +24,7 @@ class Page(unittest.TestCase):
         # A rogue: no Auto Stance row, since it would do nothing (review 2026-11-18).
         rogue = ("Chat|Chat history|Timestamps|"
                  "Minimap|Minimap size|Square minimap|Clock|"
-                 "Tidy minimap|World map|Map window size")
+                 "Tidy minimap|Minimap button|World map|Map window size")
         self.assertEqual(rows(load()), rogue)
         self.assertEqual(rows(load(cls="DRUID")), rogue + "|Gameplay|Auto Stance")
 

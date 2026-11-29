@@ -251,7 +251,7 @@ end
 function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 '''
 
-GLOBALS = ("TweaksDB", "SLASH_TWEAKS1", "MinimapClock", "SetItemRef")
+GLOBALS = ("TweaksDB", "SLASH_TWEAKS1", "MinimapClock", "SetItemRef", "Tweaks_Minimap")
 
 
 def load(saved="", setup="", world=True, cls="ROGUE"):

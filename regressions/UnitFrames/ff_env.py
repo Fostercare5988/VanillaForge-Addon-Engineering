@@ -360,7 +360,7 @@ F = nil
 GLOBALS = ("UnitFramesDB", "SLASH_UNITFRAMES1", "UnitFramesTargetCast",
            "UnitFramesPlayerBuffs", "UnitFramesPlayerDebuffs", "UnitFramesTargetBuffs",
            "UnitFramesTargetDebuffs", "UnitFramesTopBuffs", "UnitFramesTopDebuffs",
-           "UnitFramesEnchants", "UnitFrames")
+           "UnitFramesEnchants", "UnitFrames", "UnitFrames_Minimap")
 
 
 def load(saved="", setup="", world=True):

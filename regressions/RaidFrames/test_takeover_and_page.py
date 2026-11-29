@@ -101,7 +101,8 @@ class Page(unittest.TestCase):
         names = lua.eval("(function() local t = {} for _, r in ipairs(settingsWindow.find('RaidFrames').layout.rows) "
                          "do t[#t + 1] = r.data.name end return table.concat(t, '|') end)()")
         self.assertEqual(names, "Use the grid|Party preview|Raid preview|On each member|Health text|Power bar|"
-                                "Dispel border|Aggro strip|Others' heals over time|Your buffs|Debuffs")
+                                "Dispel border|Aggro strip|Others' heals over time|Your buffs|Debuffs|"
+                                "Minimap|Minimap button")
         layout = lua.eval("(function() local t = {} for _, r in ipairs(settingsWindow.find('Layout').layout.rows) "
                           "do t[#t + 1] = r.data.name end return table.concat(t, '|') end)()")
         self.assertEqual(layout, "Party preview|Raid preview|Size|Width|Height|Scale|Gap across|Gap down|"
