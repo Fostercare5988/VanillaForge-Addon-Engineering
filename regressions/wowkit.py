@@ -794,6 +794,18 @@ UIParent = newWidget("Frame", "UIParent")
 UIParent:SetPoint("TOPLEFT")
 UIParent.left, UIParent.top, UIParent.width, UIParent.height = 0, 768, 1024, 768
 -- The minimap (the game's own frame, GearRack's model) and the chat as one text.
+-- The game's tooltip, keeping what it was given: `lines` ("left" or "left=right"),
+-- `rightColors` (the right text's r, g, b by line) and `owner`. A suite with its
+-- own tooltip model replaces it.
+GameTooltip = newWidget("GameTooltip", "GameTooltip", UIParent)
+GameTooltip.lines, GameTooltip.rightColors = {}, {}
+function GameTooltip:SetOwner(owner) self.owner, self.lines, self.rightColors = owner, {}, {} end
+function GameTooltip:SetText(text) self.lines = { text } end
+function GameTooltip:AddLine(text) self.lines[#self.lines + 1] = text end
+function GameTooltip:AddDoubleLine(left, right, _, _, _, r, g, b)
+    self.lines[#self.lines + 1] = left .. "=" .. right
+    self.rightColors[#self.lines] = { r, g, b }
+end
 Minimap = newWidget("Minimap", "Minimap", UIParent)
 Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
 Minimap.left, Minimap.top = 800, 700

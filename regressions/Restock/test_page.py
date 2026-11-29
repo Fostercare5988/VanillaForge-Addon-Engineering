@@ -29,7 +29,7 @@ class Page(unittest.TestCase):
     def test_the_rows_in_play_order(self):
         self.assertEqual(rows(load()), "Poisons to carry|Instant Poison|Dissolvent Poison|Crippling Poison|"
                          "Mind-numbing Poison|Deadly Poison|Corrosive Poison|Wound Poison|Agitating Poison|"
-                         "Reagents|Flash Powder")
+                         "Reagents|Flash Powder|Minimap|Minimap button")
 
     def test_the_rows_are_number_boxes_with_claudes_defaults(self):
         lua = load()
@@ -102,7 +102,7 @@ class AtRest(unittest.TestCase):
         lua.execute('fire("VARIABLES_LOADED") fire("PLAYER_LOGIN") fire("PLAYER_ENTERING_WORLD")')
         made = lua.eval("(function() local out = {} for k in pairs(_G) do if not before[k] then out[#out + 1] = k end end"
                         " table.sort(out) return table.concat(out, ',') end)()")
-        self.assertEqual(made, "RestockDB,SLASH_RESTOCK1")
+        self.assertEqual(made, "RestockDB,Restock_Minimap,SLASH_RESTOCK1")
 
     def test_without_classicapi_one_error_and_nothing_else(self):
         lua = wowkit.runtime()
