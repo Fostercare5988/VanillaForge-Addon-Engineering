@@ -90,7 +90,8 @@ function selected(dd)
 end
 """
 target = ff_env.target
-GLOBALS = ("AurasDB", "Auras", "SLASH_AURAS1", "AurasList", "AurasListName", "AurasListGroupName")
+GLOBALS = ("AurasDB", "Auras", "SLASH_AURAS1", "AurasList", "AurasListName", "AurasListGroupName",
+           "Auras_Minimap")
 
 
 def load(saved="", setup="", world=True, frames=True):
