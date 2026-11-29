@@ -161,5 +161,16 @@ class Aim(unittest.TestCase):
         self.assertFalse(lua.eval("AutoArena_Frame:IsShown()"))
 
 
+
+class Keys(unittest.TestCase):
+    def test_a_key_targets_or_focuses_enemy_n_and_a_blank_slot_does_nothing(self):
+        lua = ready()
+        lua.execute("log = {}; AutoArena.Bind(1); AutoArena.Bind(1, true); AutoArena.Bind(2); AutoArena.Bind(9)")
+        self.assertTrue(lua.eval("said('target:Foe')"))
+        self.assertTrue(lua.eval("said('focus:Foe')"))
+        self.assertEqual(lua.eval("count('target:')"), 1)
+        self.assertEqual(lua.eval("BINDING_NAME_AUTOARENA_FOCUS3"), "Focus enemy 3")
+
+
 if __name__ == "__main__":
     unittest.main()
