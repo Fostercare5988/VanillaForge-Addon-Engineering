@@ -363,6 +363,29 @@ class Stealth(unittest.TestCase):
         lua.execute("AutoArena_AlertCard:Click('LeftButton')")
         self.assertTrue(lua.eval("said('^target:Elf$')"))
 
+    def test_any_stealth_or_invisibility_the_spell_data_names_pops_the_card(self):
+        """2026-11-30, the player: "when I find stealthers or invis or prowl targets,
+        nothing happens". A spell missing from the ID list (a rank, a server's own
+        spell such as OctoWoW's Spiritwalk) never hid anyone; the spell data says it."""
+        lua = self.lua
+        lua.execute("spells[52926] = { auras = { 18, 0, 0 }, ms = 12000 }; spells[99001] = { auras = { 0, 16, 0 } };"
+                    " spells[99002] = { auras = { 16, 0, 0 }, passive = true }")
+        lua.execute(f"enemy('{FOE}', {{ name = 'Tauren', class = 'WARRIOR' }}); plate('{FOE}');"
+                    f" local id = aura('{FOE}', 52926, 'Spiritwalk'); auraEvent('{FOE}', {{ id }}); step()")
+        self.assertTrue(lua.eval("AutoArena_AlertCard:IsShown()"))
+        self.assertEqual(lua.eval("AutoArena_AlertCard.icon.texture"), "Icon52926")
+        self.assertEqual(lua.eval("row(1).status.text"), "|cff00ffffINVIS|r")
+        text = lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')")
+        self.assertIn("stealth Tauren INVIS 52926, in view", text)
+        self.assertIn("card Tauren INVIS", text)
+        lua.execute(f"units['{FOE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{FOE}', false); step(12.1)")
+        self.assertIsNone(lua.eval("__addon_ns.Roster.list[1].stealth"))  # its own 12 s ran out
+        lua.execute(f"enemy('{TWO}', {{ name = 'Rog', class = 'ROGUE' }}); plate('{TWO}');"
+                    f" fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{TWO}', 'c', 99002); step()")
+        self.assertIsNone(lua.eval("__addon_ns.Roster.list[2].stealth"))  # a passive hides nobody
+        lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{TWO}', 'c', 99001); step()")
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[2].stealth"), "STEALTH")
+
     def test_stealth_from_an_aura_ended_by_its_removal_or_by_coming_into_view_without_it(self):
         lua = self.lua
         r = "row(1)"

@@ -350,6 +350,15 @@ function GetSpellInfo(id) return "Spell" .. id, nil, "Icon" .. id end
 -- NamPower GetSpellRecField). A spell not given has none of them.
 spells = {}
 C_Spell.GetSpellMechanicByID = function(id) local x = spells[id]; return x and x.mechanic or 0 end
+-- auras = { n, n, n }: each effect's aura code (### C_Spell.GetSpellEffectInfo);
+-- passive (### C_Spell.IsSpellPassive); ms: the base duration (NamPower GetSpellDuration).
+C_Spell.GetSpellEffectInfo = function(id)
+    local x, out = spells[id] or {}, {}
+    for i = 1, 3 do out[i] = { effect = 0, auraName = x.auras and x.auras[i] or 0 } end
+    return out
+end
+C_Spell.IsSpellPassive = function(id) local x = spells[id]; return x and x.passive or false end
+function GetSpellDuration(id) local x = spells[id]; return x and x.ms or 0 end
 function GetSpellRecField(id, field)
     local x = spells[id] or {}
     if field == "effectMechanic" then return x.effects or { 0, 0, 0 } end
