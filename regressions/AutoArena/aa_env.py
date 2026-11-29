@@ -209,6 +209,15 @@ function UnitPowerType(u) local x = d(u); return x and x.powerType or 0 end
 function UnitIsMinion(u) local x = d(u); if x and x.owner then return 1 end end
 function UnitOwnerGUID(u) local x = d(u); return x and x.owner end
 function UnitCreatureType(u) local x = d(u); return x and x.creature end
+-- The game's name cache by GUID, in view or not (### GetPlayerInfoByGUID): a player
+-- unit's own record, or nameCache[guid] = { name, class, race, realm } for one the
+-- client has no unit for.
+nameCache = {}
+function GetPlayerInfoByGUID(g)
+    local x = units[g]
+    local c = x and x.player and { x.name, x.class, x.race, "" } or nameCache[g]
+    if c then return c[2], c[2], c[3], c[3], 2, c[1], c[4] or "" end
+end
 function GetRaidTargetIndex(u) local x = d(u); return x and x.mark end
 function SetRaidTargetIconTexture(t, i) t.markIndex = i end
 -- ClassicAPI 1.24.1 (### UnitDistanceSquared(unit)): checked is true for you and

@@ -160,6 +160,62 @@ class Finding(unittest.TestCase):
         self.assertEqual(lua.eval("__addon_ns.Roster.list[1].name"), "Sham")
         self.assertFalse(lua.eval("AutoArena_Pets:IsShown()"))
 
+    def test_a_pets_owner_out_of_view_gets_his_row_from_the_name_cache(self):
+        """Seen in play 2026-11-29: before the gates the pet rows named Semersby and
+        Qibby while every enemy row stayed a '?'."""
+        lua = self.lua
+        hold(lua)
+        lua.execute(f"nameCache['{FOE}'] = {{ 'Qibby', 'WARLOCK', 'Scourge', 'NZ' }};"
+                    f" unit('0xF140000000000D01', {{ name = 'DONOTREDEEM', enemy = true, owner = '{FOE}', creature = 'Demon' }});"
+                    " plate('0xF140000000000D01')")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 1)
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].name"), "Qibby")
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].class"), "WARLOCK")
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].race"), "Scourge")
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].guid"), FOE)
+        self.assertIn("id Qibby via owner", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
+        # In view later, and on the scoreboard with his realm: still one enemy.
+        lua.execute(f"enemy('{FOE}', {{ name = 'Qibby', class = 'WARLOCK', race = 'Scourge' }}); step(1);"
+                    " scores = { { 'Qibby-NZ', 0, 'Undead', 'Warlock' } }; fire('UPDATE_BATTLEFIELD_SCORE')")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 1)
+
+    def test_an_owner_the_cache_does_not_know_waits_and_a_teammates_never_counts(self):
+        lua = self.lua
+        hold(lua)
+        lua.execute(f"unit('0xF140000000000D01', {{ name = 'Spider', enemy = true, owner = '{FOE}', creature = 'Beast' }});"
+                    " unit('0xF140000000000D02', { name = 'Cat', owner = '0x0000000000000051', creature = 'Beast' });"
+                    " nameCache['0x0000000000000051'] = { 'Mate', 'HUNTER', 'Orc', 'NZ' };"
+                    " plate('0xF140000000000D01'); plate('0xF140000000000D02')")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 0)
+        # The name arrives (the client asked for it): the sweep puts him on a row.
+        lua.execute(f"nameCache['{FOE}'] = {{ 'Semersby', 'HUNTER', 'Human', '' }}; step(1)")
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].name"), "Semersby")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 1)
+
+    def test_the_nameplate_range_is_widest_while_the_team_is_looked_for_then_put_back(self):
+        lua = load(SAVED, setup="partySize = 1; cvars.NameplateRange = '50'")
+        lua.execute(f"unit('{MATE}', {{ name = 'Mate', player = true, inGroup = true }}); enter('Blood Ring', true)")
+        self.assertEqual(lua.eval("cvars.NameplateRange"), "80")
+        lua.execute(f"enemy('{FOE}', {{ name = 'Foe' }}); enemy('{TWO}', {{ name = 'Two' }}); step(2)")
+        self.assertEqual(lua.eval("cvars.NameplateRange"), "50")  # the team is found
+        self.assertIsNone(lua.eval("AutoArenaDB.plateRange"))
+        lua.execute("enter('Blood Ring', true)")
+        self.assertEqual(lua.eval("cvars.NameplateRange"), "80")
+        lua.execute("enter(nil)")
+        self.assertEqual(lua.eval("cvars.NameplateRange"), "50")  # you left
+        # A range of 80 or more is left alone, and nothing is set with no SuperWoW range.
+        wide = load(SAVED, setup="partySize = 1; cvars.NameplateRange = '80'")
+        wide.execute("enter('Blood Ring', true)")
+        self.assertIsNone(wide.eval("AutoArenaDB.plateRange"))
+        bare = load(SAVED, setup="partySize = 1")
+        bare.execute("enter('Blood Ring', true)")
+        self.assertIsNone(bare.eval("cvars.NameplateRange"))
+
+    def test_a_range_left_raised_when_the_game_closed_is_put_back_at_login(self):
+        lua = load("AutoArenaDB = { plateRange = '50' }", setup="cvars.NameplateRange = '80'")
+        self.assertEqual(lua.eval("cvars.NameplateRange"), "50")
+        self.assertIsNone(lua.eval("AutoArenaDB.plateRange"))
+
     def test_a_buff_cast_by_nobody_here_names_nobody(self):
         """A hunter's pet can carry buffs cast outside the arena."""
         lua = self.lua
@@ -210,7 +266,7 @@ class Finding(unittest.TestCase):
         text = lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')")
         self.assertIn("server S2C_SCOREBOARD;0;2;Claude|1|0:Foe|2|0", text)
         self.assertIn("named Foe", text)
-        self.assertIn("id Foe attackable yes", text)
+        self.assertIn("id Foe via nameplate1, attackable yes", text)
         for _ in range(9):
             lua.execute("enter('Blood Ring', true)")
         self.assertEqual(lua.eval("#AutoArenaDB.arenaLog"), 8)
