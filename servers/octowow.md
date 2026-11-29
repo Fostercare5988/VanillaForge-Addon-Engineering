@@ -105,3 +105,7 @@ Do not trust for this server:
   (`S2C_SCOREBOARD`) names your own team only; both name the whole other team
   the moment the gates open (61 s after the loading screen). After the end the
   arena group is gone while the scoreboard still lists both teams.
+- 2026-11-29, seen in AutoArena's match log (three matches): the loading screen
+  out comes 1.5 to 4 s after the end, and there the zone still reads the arena's
+  name and `GetBattlefieldWinner()` still names the winner. A score request then
+  opens the stock score window, empty, in the open world (WorldStateFrame.lua:354).

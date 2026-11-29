@@ -177,17 +177,20 @@ class Finding(unittest.TestCase):
         lua.execute("units['0xF140000000000D01'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '0xF140000000000D01', false)")
         self.assertTrue(lua.eval("(function() for _, w in ipairs(widgets) do if w.parent == AutoArena_Pets and w:IsShown() then return w:GetAlpha() < 1 end end end)()"))
 
-    def test_after_the_match_nobody_new_is_an_enemy_and_the_sweep_stops(self):
-        """The match log, read 2026-11-28: twice a loading screen in the arena after
-        the end, the group gone, named the teammate an enemy."""
+    def test_the_loading_screen_out_asks_no_scores_and_names_nobody(self):
+        """The match log, read 2026-11-29: the loading screen out still reads the
+        arena's name, alone, the match over. Its score request opened the game's
+        score window, empty, in the open world; it named the teammate an enemy."""
         lua = load(SAVED, setup="partySize = 0; winner = 1")
-        lua.execute("unit('%s', { name = 'Mate', player = true }); enter('Blood Ring', true)" % MATE)
+        lua.execute("log = {}; unit('%s', { name = 'Mate', player = true }); enter('Blood Ring', true)" % MATE)
+        self.assertFalse(lua.eval("said('RequestScores')"))
         lua.execute("scores = { { 'Claude', 0, 'Orc', 'Rogue' }, { 'Mate', 0, 'Orc', 'Priest' }, { 'Hunt', 1, 'Human', 'Hunter' } };"
                     " fire('UPDATE_BATTLEFIELD_SCORE'); step()")
-        lua.execute(f"plate('{MATE}'); log = {{}}; step(3)")
+        lua.execute(f"plate('{MATE}'); step(6)")
         self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 0)
         self.assertFalse(lua.eval("said('ClearTarget')"))
-        self.assertTrue(lua.eval("string.find(AutoArenaDB.arenaLog[1].log[1], 'match over') ~= nil"))
+        self.assertFalse(lua.eval("said('RequestScores')"))
+        self.assertEqual(lua.eval("#AutoArenaDB.arenaLog"), 0)
 
     def test_a_pets_health_tick_writes_its_bar_and_no_text(self):
         lua = self.lua
