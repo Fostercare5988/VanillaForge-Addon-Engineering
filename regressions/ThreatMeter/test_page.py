@@ -11,11 +11,11 @@ from tm_env import CLAUDE, FIGHT, fight, load
 
 
 class Page(unittest.TestCase):
-    def test_five_rows_in_play_order(self):
+    def test_six_rows_in_play_order(self):
         lua = load()
-        got = [lua.eval("page().layout.rows[%d].data.name" % i) for i in range(1, 6)]
-        self.assertEqual(got, ["Show ThreatMeter", "Players shown", "Width", "Bar height", "Preview"])
-        self.assertIsNone(lua.eval("page().layout.rows[6]"))
+        got = [lua.eval("page().layout.rows[%d].data.name" % i) for i in range(1, 7)]
+        self.assertEqual(got, ["Show ThreatMeter", "Players shown", "Width", "Bar height", "Preview", "Minimap button"])
+        self.assertIsNone(lua.eval("page().layout.rows[7]"))
 
     def test_the_rows_under_the_switch_grey_out_with_it(self):
         lua = load()
@@ -53,7 +53,8 @@ class Saved(unittest.TestCase):
         lua = load(CLAUDE)
         keys = sorted(lua.eval("(function() local t = {} for k in pairs(ThreatMeterDB) do t[#t + 1] = k end "
                                "table.sort(t) return table.concat(t, ',') end)()").split(","))
-        self.assertEqual(keys, ["enabled", "rowHeight", "rows", "width"])
+        self.assertEqual(keys, ["enabled", "minimap", "minimapAngle", "rowHeight", "rows", "width"],
+                         "1.1.0's minimap button adds two")
         self.assertEqual([lua.eval("ThreatMeterDB.%s" % k) for k in ("enabled", "rows", "width", "rowHeight")],
                          [False, 14, 220, 25])
 

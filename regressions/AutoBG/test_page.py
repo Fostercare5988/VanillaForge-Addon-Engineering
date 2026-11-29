@@ -21,9 +21,10 @@ class Pages(unittest.TestCase):
         # 2026-11-23, the player: the page was too long, the match switches below the fold
         # and Release spirit under "After the match". 15 rows to 11.
         # 2026-11-24, the player: the arena queue was missing; its row after Alterac.
+        # 2026-11-29, the player: a minimap button with a queue menu; its switch after Leave queues.
         self.assertEqual(rows(lua, MAIN), "Queue|Warsong Gulch|Arathi Basin|Alterac Valley|Arena|Queue at login|Leave queues|"
-                         "Sound and flash when it pops|The match|Release spirit when you die|Leave when it ends|"
-                         "Queue again after leaving")
+                         "Minimap button|Sound and flash when it pops|The match|Release spirit when you die|"
+                         "Leave when it ends|Queue again after leaving")
         self.assertEqual(rows(lua, BARS), "Width|Height|Preview frames")
         # 2026-11-23, the player: the racial switches on a page of their own did not
         # say what they change; they sit in Enemy frames, one switch each.
