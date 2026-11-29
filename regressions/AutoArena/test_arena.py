@@ -44,8 +44,8 @@ class Finding(unittest.TestCase):
         lua.execute(f"enemy('{FOE}', {{ name = 'Zed', class = 'ROGUE', race = 'NightElf' }}); plate('{FOE}');"
                     f" fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 52317)")
         self.assertTrue(lua.eval("row(1).trinket:IsShown()"))
-        lua.execute("enter('Blood Ring', true)")
-        self.assertEqual(lua.eval("row(1).name.text"), "|cff8c8c8c?|r")
+        lua.execute(f"units['{FOE}'].visible = false; enter('Blood Ring', true)")
+        self.assertEqual(lua.eval("row(1).name.text"), "|cff8c8639Zed?|r")  # the last team's guess, a dim rogue colour
         for part in ("trinket", "racial", "power"):
             self.assertFalse(lua.eval(f"row(1).{part}:IsShown()"))
         self.assertIsNone(lua.eval("row(1).trinketAt"))
@@ -267,6 +267,36 @@ class Finding(unittest.TestCase):
         lua.execute(f"units['{FOE}'].name = 'Leuka'; step(1)")
         self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 1)
         self.assertEqual(lua.eval("__addon_ns.Roster.list[1].name"), "Leuka")
+
+    def test_the_last_team_is_guessed_watched_and_found_the_moment_one_comes_into_view(self):
+        """2026-11-30: a teammate said "same team" while AutoArena showed nothing;
+        the match logs show the same teams meeting again and again."""
+        lua = self.lua
+        hold(lua)
+        lua.execute(f"enemy('{FOE}', {{ name = 'Wtfer', class = 'WARRIOR' }}); enemy('{TWO}', {{ name = 'Elferina', class = 'HUNTER' }});"
+                    f" plate('{FOE}'); plate('{TWO}'); enter(nil); units['{FOE}'].visible = false;"
+                    f" units['{TWO}'].visible = false; enter('Blood Ring', true); step()")
+        self.assertEqual(lua.eval("#AutoArenaDB.lastFoes"), 2)
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 0)
+        self.assertIn("Wtfer?", lua.eval("row(1).name.text"))
+        self.assertIn("Elferina?", lua.eval("row(2).name.text"))
+        # He comes into view: no plate, no event, found by his GUID.
+        lua.execute(f"units['{TWO}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{TWO}', false);"
+                    f" units['{TWO}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{TWO}', true); step()")
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].name"), "Elferina")
+        self.assertIn("id Elferina via last match", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
+        self.assertIn("Wtfer?", lua.eval("row(2).name.text"))  # the slot after him keeps the guess
+
+    def test_two_strangers_end_the_guess(self):
+        lua = self.lua
+        hold(lua)
+        lua.execute(f"enemy('{FOE}', {{ name = 'Wtfer' }}); plate('{FOE}'); enter(nil); units['{FOE}'].visible = false;"
+                    " enter('Blood Ring', true); partySize = 2; fire('GROUP_ROSTER_UPDATE'); step()")
+        self.assertIn("Wtfer?", lua.eval("row(1).name.text"))
+        lua.execute("enemy('0x0000000000000B21', { name = 'Aa' }); plate('0x0000000000000B21'); step()")
+        self.assertIn("Wtfer?", lua.eval("row(2).name.text"))  # one stranger: a team can change one player
+        lua.execute("enemy('0x0000000000000B22', { name = 'Bb' }); plate('0x0000000000000B22'); step()")
+        self.assertEqual(lua.eval("row(3).name.text"), "|cff8c8c8c?|r")
 
     def test_a_buff_cast_by_nobody_here_names_nobody(self):
         """A hunter's pet can carry buffs cast outside the arena."""
