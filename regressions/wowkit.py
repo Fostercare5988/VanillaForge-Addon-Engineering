@@ -156,7 +156,15 @@ function Widget:Show() if not self.shown then self.shown = true; runScript(self,
 function Widget:Hide() if self.shown then self.shown = false; runScript(self, "OnHide") end end
 function Widget:SetShown(on) if on then self:Show() else self:Hide() end end
 function Widget:GetEffectiveScale() return self.scale or 1 end
-function Widget:Click(button) run(self, 'OnClick', button or 'LeftButton') end
+-- GetMouseButtonClicked names the button while the click's OnClick runs.
+local clickedButton
+function Widget:Click(button)
+    local outer = clickedButton
+    clickedButton = button or 'LeftButton'
+    run(self, 'OnClick', clickedButton)
+    clickedButton = outer
+end
+function GetMouseButtonClicked() return clickedButton end
 function Widget:IsShown() return flag(self.shown) end
 function Widget:IsVisible()
     local w = self

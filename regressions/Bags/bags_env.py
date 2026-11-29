@@ -113,6 +113,14 @@ function linkOf(it) return "|cff1eff00|Hitem:" .. it.id .. ":" .. (it.enchant or
 function GetKeyRingSize() return bags[-2] and bags[-2].size or 0 end
 C_Container = {
     GetContainerNumSlots = function(bag) local b = bagOf(bag); return b and b.size or 0 end,
+    -- The free slots and the bag family (0 unless a bag says `family`); 0 alone for a bag not there.
+    GetContainerNumFreeSlots = function(bag)
+        local b = bagOf(bag)
+        if not b then return 0 end
+        local free = b.size
+        for s = 1, b.size do if b.slots[s] then free = free - 1 end end
+        return free, b.family or 0
+    end,
     GetContainerItemInfo = function(bag, slot, buf)
         tally("GetContainerItemInfo")
         local it = itemAt(bag, slot)

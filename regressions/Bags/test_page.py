@@ -20,7 +20,8 @@ class Page(unittest.TestCase):
         lua = load()
         rows = lua.eval(f"(function() local t = {{}} for _, r in ipairs({PAGE}.layout.rows) do "
                         "t[#t + 1] = r.data.name end return table.concat(t, '|') end)()")
-        self.assertEqual(rows, "Windows|Bag columns|Bank columns|Size|Your bags|Items|Quality borders|New-item glow")
+        self.assertEqual(rows, "Windows|Bag columns|Bank columns|Size|Your bags|Items|Quality borders|New-item glow"
+                         "|Minimap|Minimap button")
         for key, value in {"columns": 12, "bankColumns": 12, "scale": 1, "quality": True, "glow": True}.items():
             self.assertEqual(lua.eval(f"BagsDB.{key}"), value, key)
 
