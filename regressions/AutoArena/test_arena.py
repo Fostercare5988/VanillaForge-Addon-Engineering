@@ -255,6 +255,19 @@ class Finding(unittest.TestCase):
         self.assertEqual(lua.eval("cvars.targetNearestDistance"), "41")  # your own Tab is unchanged
         self.assertIsNone(lua.eval("targetGUID"))
 
+    def test_a_player_whose_name_has_not_arrived_is_looked_at_again(self):
+        """2026-11-30: a teammate saw a paladin AutoArena never listed. A plate or an
+        event can name a player before the client has his name ("Unknown"); he
+        was marked done then and never looked at again."""
+        lua = self.lua
+        hold(lua)
+        lua.execute(f"enemy('{FOE}', {{ name = UNKNOWNOBJECT }}); plateGUIDs = {{ '{FOE}' }};"
+                    f" fire('SPELL_DAMAGE_EVENT_OTHER', '{FOE}', '{MATE}'); step(1)")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 0)
+        lua.execute(f"units['{FOE}'].name = 'Leuka'; step(1)")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 1)
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].name"), "Leuka")
+
     def test_a_buff_cast_by_nobody_here_names_nobody(self):
         """A hunter's pet can carry buffs cast outside the arena."""
         lua = self.lua

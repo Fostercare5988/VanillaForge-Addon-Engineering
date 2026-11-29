@@ -165,6 +165,9 @@ function resolve(u)
     if not u then return nil end
     if tokens[u] then return tokens[u] end
     if units[u] then return u end
+    -- "0x...target" (### Unit tokens (GUID literals)): the unit's own `target` field.
+    local g = string.match(u, "^(0x%x+)target$")
+    if g then return units[g] and units[g].target end
     for g, d in pairs(units) do if d.name == u and d.inGroup then return g end end
 end
 local function d(u) local g = resolve(u); return g and units[g] end
@@ -289,10 +292,12 @@ function ClearTarget() note("ClearTarget"); targetGUID, tokens.target = nil, nil
 
 -- Auras: instance IDs; the spell IDs and names a test gives.
 local nextID = 0
-function aura(guid, spellId, name, filter)
+-- duration: a cast the client saw (### C_UnitAuras, Caster & timing): the full
+-- time, no diminishing returns.
+function aura(guid, spellId, name, filter, duration)
     nextID = nextID + 1
     local a = { spellId = spellId, name = name or ("Spell" .. spellId), auraInstanceID = nextID, applications = 1,
-        harmful = filter == "HARMFUL", expirationTime = 0 }
+        harmful = filter == "HARMFUL", expirationTime = duration and now + duration or 0, duration = duration or 0 }
     table.insert(units[guid].auras, a)
     return nextID
 end
@@ -314,7 +319,8 @@ C_UnitAuras = {
     end,
     GetAuraSlots = function(u, filter, _, _, t)
         local n = 0
-        for i, a in ipairs(d(u).auras) do if not a.harmful then n = n + 1; t[n] = i end end
+        local harmful = filter == "HARMFUL"
+        for i, a in ipairs(d(u).auras) do if (a.harmful or false) == harmful then n = n + 1; t[n] = i end end
         for i = n + 1, #t do t[i] = nil end
         t.n = n
         return nil, n
@@ -339,6 +345,18 @@ C_Spell = {
         if c and c.channel then return c.name, c.name, c.icon, c.from * 1000, c.to * 1000, false, c.locked or false, c.spell end end,
 }
 function GetSpellInfo(id) return "Spell" .. id, nil, "Icon" .. id end
+-- The client's spell data as a test gives it: spells[id] = { mechanic = n,
+-- effects = { n, n, n }, cd = ms, category = ms } (### C_Spell.GetSpellMechanicByID,
+-- NamPower GetSpellRecField). A spell not given has none of them.
+spells = {}
+C_Spell.GetSpellMechanicByID = function(id) local x = spells[id]; return x and x.mechanic or 0 end
+function GetSpellRecField(id, field)
+    local x = spells[id] or {}
+    if field == "effectMechanic" then return x.effects or { 0, 0, 0 } end
+    if field == "recoveryTime" then return x.cd or 0 end
+    if field == "categoryRecoveryTime" then return x.category or 0 end
+    error("field " .. field)
+end
 
 -- The battlefield: three queues, the battlemaster window, the scoreboard.
 MAX_BATTLEFIELD_QUEUES = 3
