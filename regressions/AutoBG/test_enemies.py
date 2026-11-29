@@ -474,6 +474,27 @@ class Carriers(unittest.TestCase):
         lua.execute(f"enemy('{MAGE}', {{ name = 'Ashka', class = 'MAGE' }}); AutoBG_AllianceFC:Click('RightButton')")
         self.assertTrue(lua.eval("said('^focus:Ashka$')"))
 
+    def test_a_teammate_carrying_out_of_view_shows_his_last_sent_yards_never_0(self):
+        """ClassicAPI 1.24.1 (### UnitDistanceSquared(unit)): a group member out of
+        view is measured at the last place the server sent, and gives (0, true)
+        while that is not known. Unknown is no yards, not "0 yd"; known, grey, and
+        it follows him. Fails on 346ebd3 ("0 yd", then the yards stood still)."""
+        lua = load()
+        lua.execute("unit('0x0000000000000051', { name = 'Grom', player = true, inGroup = true, visible = false });"
+                    " tokens.raid2 = '0x0000000000000051'; aura('0x0000000000000051', 23335, 'Silverwing Flag')")
+        match(lua)
+        y = "AutoBG_HordeFC.yards"
+        lua.execute("step(0.2)")
+        self.assertTrue(lua.eval("AutoBG_HordeFC:IsShown()"))
+        self.assertEqual(lua.eval(f"{y}.text"), "")
+        lua.execute("units['0x0000000000000051'].far = 180; step(0.2)")
+        self.assertEqual(lua.eval(f"{y}.text"), "|cff808080180 yd|r")
+        lua.execute("units['0x0000000000000051'].far = 150; step(0.2)")
+        self.assertEqual(lua.eval(f"{y}.text"), "|cff808080150 yd|r")
+        lua.execute("units['0x0000000000000051'].visible = true; units['0x0000000000000051'].yards = 40;"
+                    " fireGUID('UNIT_VISIBILITY_CHANGED', '0x0000000000000051', true); step(0.2)")
+        self.assertEqual(lua.eval(f"{y}.text"), "|cffffffff40 yd|r")
+
     def test_a_flag_picked_up_in_sight_of_the_group(self):
         lua = load()
         lua.execute("unit('0x0000000000000051', { name = 'Grom', player = true, inGroup = true }); tokens.raid2 = '0x0000000000000051'")

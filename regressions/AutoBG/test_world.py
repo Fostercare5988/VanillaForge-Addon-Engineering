@@ -28,8 +28,10 @@ class FlagWatch(unittest.TestCase):
 
     def test_the_gold_mine_is_not_the_lumber_mill(self):
         """2026-11-23, seen in play: Bibs opening the Gold Mine, 441 yards away, was
-        called the Lumber Mill. UnitPosition gives posY first; read as x, y the Gold
-        Mine's spot lands on the Lumber Mill's. Claude's learned spots. Fails on 35dc4bf."""
+        called the Lumber Mill: the Gold Mine's spot read the wrong way round lands on
+        the Lumber Mill's. Claude's learned spots. Fails on 35dc4bf. ClassicAPI 1.24.1
+        gives positionX (north) first (its commit 0e70023 swapped the values);
+        fails on 346ebd3, which read y first."""
         spots = ("AutoBGDB = { queueOnLogin = false, spots = { [529] = { ['Gold Mine'] = { x = 1146.3, y = 848.9, n = 10 },"
                  " ['Lumber Mill'] = { x = 855.5, y = 1149.4, n = 10 } } } }")
         lua = load(spots)
@@ -73,6 +75,20 @@ class FlagWatch(unittest.TestCase):
         self.assertEqual(lua.eval("AutoBGDB.spots[529].Blacksmith.n"), 2)
         lua.execute("line('Foe has assaulted the Farm!')")  # within 15 yards of the Blacksmith: refused
         self.assertIsNone(lua.eval("AutoBGDB.spots[529].Farm"))
+
+    def test_a_spot_is_learned_only_from_you_or_a_teammate_in_view(self):
+        """ClassicAPI 1.24.1: a teammate out of view has the last place the server
+        sent, in whole yards, maybe from before he reached the flag; it is not
+        averaged into a spot. Fails on 346ebd3."""
+        lua = load("AutoBGDB = { queueOnLogin = false }")
+        arathi(lua)
+        lua.execute("unit('0x0000000000000052', { name = 'Mate', player = true, inGroup = true, visible = false, pos = { 1150, 850 } })")
+        lua.execute("line('Mate has assaulted the Gold Mine!')")
+        self.assertIsNone(lua.eval("AutoBGDB.spots[529]['Gold Mine']"))
+        lua.execute("units['0x0000000000000052'].visible = true; line('Mate has defended the Gold Mine!')")
+        self.assertEqual(lua.eval("AutoBGDB.spots[529]['Gold Mine'].x"), 1150)
+        lua.execute("me.pos = { 976, 1047 }; line('Claude has assaulted the Blacksmith!')")
+        self.assertEqual(lua.eval("AutoBGDB.spots[529].Blacksmith.y"), 1047)
 
     def test_outside_arathi_nothing(self):
         lua = load(SPOTS)

@@ -204,7 +204,7 @@ function UnitInRaid(u) local x = d(u); if x and x.inGroup and x ~= me and raid t
 function UnitInParty(u) local x = d(u); if x and x.inGroup and x ~= me then return 1 end end
 function UnitTokenFromName(name)
     for g, x in pairs(units) do
-        if x.name == name and x.visible then
+        if x.name == name and (x.visible or x.inGroup) then
             if x == me then return "player" end
             return g
         end
@@ -218,13 +218,25 @@ function UnitOwnerGUID(u) local x = d(u); return x and x.owner end
 function UnitCreatureType(u) local x = d(u); return x and x.creature end
 function GetRaidTargetIndex(u) local x = d(u); return x and x.mark end
 function SetRaidTargetIconTexture(t, i) t.markIndex = i end
+-- ### UnitDistanceSquared(unit), ClassicAPI 1.24.1: you and your group are always
+-- checked, (0, true) when the distance is not known; a member out of view is
+-- measured at the last place the server sent (far, in yards). Others in view only.
 function UnitDistanceSquared(u)
     local x = d(u)
     if x and x.visible and x.yards then return x.yards * x.yards, true end
+    if x and x.inGroup and not x.visible and x.far then return x.far * x.far, true end
+    if x and x.inGroup then return 0, true end
     return 0, false
 end
--- A unit's pos is { x, y }; UnitPosition returns posY first (### UnitPosition(unit)).
-C_PlayerInfo = { UnitPosition = function(u) local x = d(u); if x and x.visible and x.pos then return x.pos[2], x.pos[1], 0, 529 end end }
+-- A unit's pos is { x, y }, x north. ### UnitPosition(unit), 1.24.1: positionX
+-- first, four values; a member out of view gives the last place the server sent,
+-- whole yards, z 0; no position is four nils.
+C_PlayerInfo = { UnitPosition = function(u)
+    local x = d(u)
+    if x and x.pos and x.visible then return x.pos[1], x.pos[2], 0, 529 end
+    if x and x.pos and x.inGroup then return math.floor(x.pos[1]), math.floor(x.pos[2]), 0, 529 end
+    return nil, nil, nil, nil
+end }
 raid, afk = false, nil
 function GetNumRaidMembers() return raid and 10 or 0 end
 function GetNumPartyMembers() return partySize or 0 end
