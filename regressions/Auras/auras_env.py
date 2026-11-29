@@ -60,6 +60,7 @@ C_LossOfControl = {
 C_Spell.GetSchoolString = function(mask) return ({ [4] = 'Fire', [16] = 'Frost' })[mask] end
 LOSS_OF_CONTROL_DISPLAY_INTERRUPT_SCHOOL = '%s Locked'
 function GetInstanceInfo() return 'Kalimdor', instanceType end
+function Widget:SetDefaultText(text) self.defaultText = text end
 function Widget:SetupMenu(generator)
     self.generator = generator
     if self:IsShown() then menu(self) end

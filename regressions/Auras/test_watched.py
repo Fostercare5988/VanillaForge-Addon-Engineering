@@ -181,6 +181,54 @@ class WatchList(unittest.TestCase):
         self.assertEqual(lua.eval("#AurasDB.watched"), 1)
         self.assertFalse(lua.eval("watchIcon('target', 'Blind'):IsShown()"))
 
+    def test_active_adds_a_buff_on_you_or_a_debuff_on_the_target_with_a_click(self):
+        lua = load(saved=ROGUE_WATCH, setup="""
+            aura('player', 'HELPFUL', { name = 'Evasion', icon = 'eva' })
+            aura('player', 'HELPFUL', { name = 'Juju Power', icon = 'juju', id = 16323 })
+            aura('player', 'HELPFUL', { name = 'Juju Power', icon = 'juju', id = 16323 })
+            aura('target', 'HARMFUL', { name = 'Sunder Armor', icon = 'sun', id = 11597, source = 'party1' })
+            aura('target', 'HARMFUL', { name = 'Garrote', icon = 'gar', id = 11290, source = 'player' })""")
+        lua.execute("A.List()")
+        self.assertEqual(lua.eval("A.menus.active.defaultText"), "Active")
+        self.assertEqual(active(lua), ["|Tjuju:16:16|t Juju Power"], "Evasion is listed; one Juju; no target yet")
+        target(lua)
+        self.assertEqual(active(lua), ["|Tjuju:16:16|t Juju Power", "|Tsun:16:16|t Sunder Armor",
+                                       "|Tgar:16:16|t Garrote"])
+        lua.execute("pick(A.menus.active, '|Tjuju')")
+        self.assertEqual(lua.eval("AurasDB.watched[6].name"), "Juju Power")
+        self.assertEqual(lua.eval("AurasDB.watched[6].spellID"), 16323)
+        self.assertEqual(lua.eval("AurasDB.watched[6].unit"), "player")
+        self.assertTrue(lua.eval("AurasDB.watched[6].cooldown"))
+        self.assertTrue(lua.eval("watchIcon('player', 'Juju Power'):IsShown()"), "watched at once")
+        self.assertTrue(lua.eval("A.lines[6].hl:IsShown()"), "shown and picked")
+        self.assertNotIn("Juju Power", "".join(active(lua)), "listed now")
+        lua.execute("pick(A.menus.active, '|Tsun'); pick(A.menus.active, '|Tgar')")
+        self.assertEqual(lua.eval("AurasDB.watched[7].unit"), "target")
+        self.assertFalse(lua.eval("AurasDB.watched[7].mine"), "Sunder is another player's")
+        self.assertTrue(lua.eval("AurasDB.watched[8].mine"), "Garrote is yours")
+        self.assertTrue(lua.eval("A.lines[8].hl:IsShown()"))
+
+    def test_active_with_nothing_new_offers_nothing(self):
+        lua = load(saved=ROGUE_WATCH, setup="aura('player', 'HELPFUL', { name = 'Evasion', icon = 'eva' })")
+        lua.execute("A.List()")
+        self.assertEqual(active(lua), [])
+
+    def test_an_added_aura_past_the_last_line_is_scrolled_to(self):
+        many = "AurasDB = { watched = { " + ", ".join(
+            f"{{ name = 'Aura{i}', unit = 'player', icon = false, topRight = false, inRow = false, mine = false }}"
+            for i in range(12)) + " } }"
+        lua = load(saved=many)
+        lua.execute("A.List(); AurasListName:SetText('Thorns')")
+        click(lua, "Add your buff")
+        self.assertEqual(lua.eval("A.lines[10].entry.name"), "Thorns")
+        self.assertTrue(lua.eval("A.lines[10].hl:IsShown()"))
+
+
+def active(lua):
+    """The texts of the Active menu as it opens now."""
+    items = lua.eval("menu(A.menus.active)")
+    return [items[i]["text"] for i in sorted(items.keys())] if items else []
+
 
 GROUPED = """AurasDB = {
   groups = { { name = 'General', where = 'all' }, { name = 'Consumes', where = 'raid' } },
