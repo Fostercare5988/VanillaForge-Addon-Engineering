@@ -266,6 +266,19 @@ class ReplacementUnless(unittest.TestCase):
             leads = {x["id"]: x for x in HOLES.replacements(HOLES.Addon(root / "Toy"))}
             self.assertEqual(leads["range-poll-ticker"]["where"], ["Poll.lua:1"])
 
+    def test_an_addon_on_the_set_store_has_no_swap_engine(self):
+        # GearRack 2026-11-29: sets by UseEquipmentSet in one file, a slot
+        # pickup (a poison on a weapon) in another; "unless_scope": "addon".
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = {"Sets.lua": "C_EquipmentSet.UseEquipmentSet(id)\n", "Bar.lua": "PickupInventoryItem(16)\n"}
+            write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\nSets.lua\nBar.lua\n"}))
+            leads = {x["id"] for x in HOLES.replacements(HOLES.Addon(root / "Toy"))}
+            self.assertNotIn("own-set-swap-engine", leads)
+            write(root / "Old", {"Old.toc": "## Title: Old\nBar.lua\n", "Bar.lua": "PickupInventoryItem(16)\n"})
+            leads = {x["id"] for x in HOLES.replacements(HOLES.Addon(root / "Old"))}
+            self.assertIn("own-set-swap-engine", leads)
+
 
 class RuleShapes2026_11_25(unittest.TestCase):
     """Three rules hit code their own finding does not describe (the rebuilds'

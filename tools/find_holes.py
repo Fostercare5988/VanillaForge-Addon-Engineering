@@ -612,11 +612,14 @@ def replacements(addon):
     findings = []
     for entry in entries:
         pattern = re.compile(entry["pattern"])
-        # "unless": a file that already does it the better way is not a lead.
+        # "unless": a file that already does it the better way is not a lead;
+        # with "unless_scope": "addon", an addon that does it anywhere is not.
         unless = re.compile(entry["unless"]) if entry.get("unless") else None
+        files = [(rel, strip_lua(text, keep_strings=True)) for rel, text in addon.lua()]
+        if unless and entry.get("unless_scope") == "addon" and any(unless.search(code) for _, code in files):
+            continue
         hits = []
-        for rel, text in addon.lua():
-            code = strip_lua(text, keep_strings=True)
+        for rel, code in files:
             if unless and unless.search(code):
                 continue
             hits += ["%s:%d" % (rel, code.count("\n", 0, m.start()) + 1) for m in pattern.finditer(code)]

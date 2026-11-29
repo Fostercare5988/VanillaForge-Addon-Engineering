@@ -482,8 +482,9 @@
       "id": "own-set-swap-engine",
       "pattern": "\\bPickupInventoryItem\\s*\\(|\\bEquipCursorItem\\s*\\(",
       "unless": "\\bC_EquipmentSet\\.UseEquipmentSet\\s*\\(",
+      "unless_scope": "addon",
       "finding": "Equips gear sets by moving items through the cursor in stages, with its own lock scans, retries and timeouts.",
-      "better": "C_EquipmentSet: sets saved from worn gear by item GUID, UseEquipmentSet swaps each item server-side without the cursor (bank too while open; in combat only weapons), EQUIPMENT_SWAP_PENDING/FINISHED report it. Slots 1-19 only (no ammo); a set is saved from worn gear, never from an item list. GearRack moves its engine onto it next.",
+      "better": "C_EquipmentSet: sets saved from worn gear by item GUID, UseEquipmentSet swaps each item server-side without the cursor (bank too while open; in combat only weapons), EQUIPMENT_SWAP_PENDING/FINISHED report it. Slots 1-19 only (no ammo); a set is saved from worn gear, never from an item list.",
       "source": "ClassicAPI docs/API.md#c_equipmentsetuseequipmentsetsetid, #equipment_swap_finished-event"
     },
     {
