@@ -24,7 +24,7 @@ class Page(unittest.TestCase):
         lua = load()
         self.assertEqual(rows(lua), "Plates|Plate size|Follow UI scale|Class colours|Health text|Target|"
                          "Target glow|Targeting you|Combo points|Raid marks|Move raid marks|Mark size|"
-                         "Mark place|Auras and casts|Auras|Cast bars|Enemy cooldowns")
+                         "Mark place|Auras and casts|Auras|Cast bars|Enemy cooldowns|Minimap|Minimap button")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"NameplatesDB.{key}"), value, key)
             self.assertEqual(lua.eval(f"Settings.GetSetting('Nameplates_{key}'):GetDefaultValue()"), value, key)
