@@ -172,5 +172,20 @@ class Keys(unittest.TestCase):
         self.assertEqual(lua.eval("BINDING_NAME_AUTOARENA_FOCUS3"), "Focus enemy 3")
 
 
+    def test_shift_click_tells_your_team_his_name_and_class_in_battleground_chat(self):
+        """The player, 2026-11-30: "shift click my enemyframes to announce the name and class to BG chat"."""
+        lua = ready()
+        lua.execute(f"units['{FOE}'].name = 'Leuka-NZ'; __addon_ns.Roster.list[1].name = 'Leuka-NZ';"
+                    " __addon_ns.Roster.list[1].class = 'PALADIN'; log = {}; shift = true; row(1):Click('LeftButton'); shift = false")
+        self.assertTrue(lua.eval("said('say:BATTLEGROUND:Leuka %(Paladin%)')"))
+        self.assertFalse(lua.eval("said('target:')"))  # the shift-click does not target
+        lua.execute("log = {}; shift = true; row(2):Click('LeftButton'); shift = false")
+        self.assertFalse(lua.eval("said('say:')"))  # a slot nobody has filled says nothing
+        preview = load(SAVED, setup="partySize = 1")
+        preview.execute("__addon_ns.Preview(true); step(); log = {}; shift = true; row(1):Click('LeftButton')")
+        self.assertFalse(preview.eval("said('say:')"))  # a sample is no enemy to call out
+        self.assertTrue(preview.eval("heard('Brightblade %(Warrior%)') ~= nil"))
+
+
 if __name__ == "__main__":
     unittest.main()
