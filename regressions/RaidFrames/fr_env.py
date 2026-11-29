@@ -14,8 +14,11 @@ C_Spell.GetSpellEffectInfo gives three effects with their aura codes. The
 client's group grid follows FrameXML Turtle_GroupUI.lua: GroupFrame listens
 to PLAYER_ENTERING_WORLD, its member frames to nine unit events, and
 GroupFrame_Toggle registers its events and shows it when GROUP_ENABLED is
-"1". The mocks do not prove drawing, the client's saved positions, or when
-the client sends events.
+"1". Enemies in view are your target and
+the nameplates (nameplateN), whose targets chain (nameplateNtarget) and
+whose UNIT_TARGET and NAME_PLATE_UNIT_* events say when one changes. The
+mocks do not prove drawing, the client's saved positions, or when the
+client sends events.
 """
 from pathlib import Path
 import os
@@ -31,6 +34,7 @@ function count(name) return calls[name] or 0 end
 local function hit(name) calls[name] = (calls[name] or 0) + 1 end
 
 function Widget:SetAttribute(k, v) self.attrs = self.attrs or {}; self.attrs[k] = v end
+function Widget:SetBackdropBorderColor(r, g, b, a) self.borderColor = { r, g, b, a } end
 function Widget:GetAttribute(k) return self.attrs and self.attrs[k] end
 function Widget:GetFrameLevel() return 1 end
 function Widget:SetText(text) self.text = text; hit('SetText') end
@@ -57,9 +61,13 @@ end
 
 -- Units: token -> member. `who` resolves a token to a member's name.
 members = {}
+-- A player keeps one GUID (by name), as in the game, whatever token names him.
+local guids, guidOf = 0, {}
 function member(token, name, class, t)
     t = t or {}
     t.name, t.class = name, class
+    if not t.guid and not guidOf[name] then guids = guids + 1; guidOf[name] = '0x' .. guids end
+    t.guid = t.guid or guidOf[name]
     t.hp, t.max = t.hp or 3000, t.max or 3000
     t.mana, t.maxMana, t.power = t.mana or 1000, t.maxMana or 1000, t.power or 0
     if t.online == nil then t.online = true end
@@ -68,6 +76,7 @@ function member(token, name, class, t)
 end
 local function m(unit) return members[unit] end
 function UnitName(u) return m(u) and m(u).name end
+function UnitGUID(u) return m(u) and m(u).guid end
 function UnitClass(u) local x = m(u); if x and x.class then return x.class, x.class end end
 function UnitHealth(u) return m(u) and m(u).hp or 0 end
 function UnitHealthMax(u) hit('UnitHealthMax'); return m(u) and m(u).max or 0 end
@@ -89,6 +98,26 @@ marks = {}
 function GetRaidTargetIndex(u) return marks[u] end
 function SetRaidTargetIconTexture(tex, i) tex.markIndex = i end
 function AbbreviateNumbers(n) hit('AbbreviateNumbers'); if n >= 1000 then return string.format('%.1fK', math.floor(n / 100) / 10) end; return tostring(n) end
+
+-- Enemies in view (### Unit tokens (nameplateN)): plate(i, name, target) puts an
+-- enemy on nameplate i attacking the member with token `target`; its target's
+-- token chains (nameplateNtarget). The removed event comes while the token still names it.
+function plate(i, name, target)
+    local token = 'nameplate' .. i
+    member(token, name, 'WARRIOR', { enemy = true })
+    members[token .. 'target'] = target and members[target] or nil
+    fire('NAME_PLATE_UNIT_ADDED', token)
+end
+function retarget(i, target)
+    members['nameplate' .. i .. 'target'] = target and members[target] or nil
+    fire('UNIT_TARGET', 'nameplate' .. i)
+end
+function unplate(i)
+    fire('NAME_PLATE_UNIT_REMOVED', 'nameplate' .. i)
+    members['nameplate' .. i], members['nameplate' .. i .. 'target'] = nil, nil
+end
+-- ClassicAPI's Settings window frame (Settings/Blizzard_SettingsPanel.xml).
+SettingsPanel = CreateFrame('Frame', 'SettingsPanel'); SettingsPanel:Hide()
 
 -- Party and raid.
 party, raid = {}, {}
@@ -156,7 +185,7 @@ C_ClassColor = { GetClassColor = function(c) return RAID_CLASS_COLORS[c] end }
 known = {}
 C_PlayerCache = { GetPlayerInfoByName = function(name) local c = known[name]; if c then return c, c end end }
 ManaBarColor = { [0] = { r = 0, g = 0, b = 1 }, [1] = { r = 1, g = 0, b = 0 }, [3] = { r = 1, g = 1, b = 0 } }
-DebuffTypeColor = { none = { r = 0.8, g = 0, b = 0 }, Magic = { r = 0.2, g = 0.6, b = 1 } }
+DebuffTypeColor = { none = { r = 0.8, g = 0, b = 0 }, Magic = { r = 0.2, g = 0.6, b = 1 }, Curse = { r = 0.6, g = 0, b = 1 } }
 GameTooltip = CreateFrame('GameTooltip', 'GameTooltip')
 function GameTooltip:SetUnit(u) self.unit = u end
 function GameTooltip_SetDefaultAnchor() end
@@ -219,7 +248,7 @@ end
 R = nil
 '''
 
-GLOBALS = ("RaidFramesDB", "RaidFramesMain", "SLASH_RAIDFRAMES1",
+GLOBALS = ("RaidFramesDB", "RaidFramesMain", "SLASH_RAIDFRAMES1", "SLASH_RAIDFRAMES2",
            "GroupFrame_Toggle", "GroupFrame_Update", "GroupFrame_UpdateLayout")
 
 

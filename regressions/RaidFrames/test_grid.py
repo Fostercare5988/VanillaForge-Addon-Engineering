@@ -1,6 +1,8 @@
-"""The grid (spec R1-R4, R6, 4.7 "Raid"): a roster change rebuilds only changed
-buttons; range from UNIT_IN_RANGE_UPDATE; health text only when its number
-changes; aggro on the target's target; unit events only for the shown members.
+"""The grid (spec R1-R4, R6, 4.7 "Raid"; 1.1.0 the clean grid): a roster change
+rebuilds only changed buttons; range from UNIT_IN_RANGE_UPDATE; the health text
+under the name only when its number changes, as missing, percent or none; a
+power bar for mana users unless the page says otherwise; aggro from every enemy
+in view (your target and the nameplates); unit events only for the shown members.
 """
 import unittest
 from fr_env import load, in_party, in_raid
@@ -137,6 +139,30 @@ class Health(unittest.TestCase):
         lua.execute("fire('UNIT_HEALTH', 'party1'); fire('UNIT_MAXHEALTH', 'party1')")
         self.assertEqual(lua.eval("count('AbbreviateNumbers')"), 0)
 
+    def test_the_name_centred_and_the_health_under_it(self):
+        lua = in_party()
+        self.assertEqual(lua.eval("(select(1, btn(1, 2).nameText:GetPoint()))"), "BOTTOM")
+        self.assertEqual(lua.eval("(select(3, btn(1, 2).nameText:GetPoint()))"), "CENTER")
+        self.assertEqual(lua.eval("(select(1, btn(1, 2).hp:GetPoint()))"), "TOP")
+        self.assertEqual(lua.eval("btn(1, 2).nameText.fontSize"), 10)
+        lua.execute("settingsWindow.use('RaidFrames_textSize', 12)")
+        self.assertEqual(lua.eval("btn(1, 2).nameText.fontSize"), 12)
+        self.assertEqual(lua.eval("btn(1, 2).hp.fontSize"), 11)
+
+    def test_health_as_percent_or_none(self):
+        lua = in_party()
+        lua.execute("members.party1.hp = 2550; fire('UNIT_HEALTH', 'party1')")
+        self.assertEqual(lua.eval("btn(1, 2).hp.text"), "-450")
+        lua.execute("settingsWindow.use('RaidFrames_healthText', 'PERCENT')")
+        self.assertEqual(lua.eval("btn(1, 2).hp.text"), "85%")
+        lua.execute("members.party1.hp = 3000; fire('UNIT_HEALTH', 'party1')")
+        self.assertEqual(lua.eval("btn(1, 2).hp.text"), "", "nothing at full health")
+        lua.execute("settingsWindow.use('RaidFrames_healthText', 'NONE')")
+        lua.execute("members.party1.hp = 10; fire('UNIT_HEALTH', 'party1')")
+        self.assertEqual(lua.eval("btn(1, 2).hp.text"), "")
+        lua.execute("members.party1.dead = true; fire('UNIT_HEALTH', 'party1')")
+        self.assertIn("Dead", lua.eval("btn(1, 2).hp.text"), "a state shows with None too")
+
     def test_dead_ghost_and_offline(self):
         lua = in_party()
         lua.execute("members.party1.dead = true; fire('UNIT_HEALTH', 'party1')")
@@ -148,16 +174,30 @@ class Health(unittest.TestCase):
         self.assertEqual(lua.eval("btn(1, 3):GetAlpha()"), 0.4)
 
     def test_power_and_its_colour(self):
-        lua = in_party()
+        lua = in_party("RaidFramesDB = { powerBar = 'ALL' }")
         lua.execute("members.party1.power, members.party1.mana, members.party1.maxMana = 3, 40, 100")
         lua.execute("fire('UNIT_DISPLAYPOWER', 'party1')")
         self.assertEqual(lua.eval("btn(1, 2).power:GetValue()"), 40)
         self.assertEqual(lua.eval("btn(1, 2).power.c.g"), 1, "energy's colour")
 
+    def test_a_power_bar_only_on_mana_users_by_default(self):
+        # The clean grid (2026-11-29): rage and energy bars go, health takes the room.
+        lua = in_party()
+        lua.execute("members.player.power = 3; fire('UNIT_DISPLAYPOWER', 'player')")
+        self.assertTrue(lua.eval("btn(1, 2).power:IsShown()"), "Ann is a priest")
+        self.assertFalse(lua.eval("btn(1, 1).power:IsShown()"), "Claude is a rogue: energy")
+        self.assertEqual(lua.eval("btn(1, 1).health:GetHeight()"), 35 - 2)
+        self.assertEqual(lua.eval("btn(1, 2).health:GetHeight()"), 35 - 2 - 4)
+        lua.execute("members.party1.power = 3; fire('UNIT_DISPLAYPOWER', 'party1')")
+        self.assertFalse(lua.eval("btn(1, 2).power:IsShown()"), "a druid in cat form loses the bar")
+        lua.execute("members.party1.power = 0; settingsWindow.use('RaidFrames_powerBar', 'NONE')")
+        self.assertFalse(lua.eval("btn(1, 2).power:IsShown()"))
+        lua.execute("settingsWindow.use('RaidFrames_powerBar', 'ALL')")
+        self.assertTrue(lua.eval("btn(1, 1).power:IsShown()"))
 
     def test_another_power_than_the_bars_changes_nothing(self):
         # ClassicAPI 1.23.1: the player's combo points fire UNIT_POWER_UPDATE with "COMBO_POINTS".
-        lua = in_party()
+        lua = in_party("RaidFramesDB = { powerBar = 'ALL' }")
         lua.execute("members.player.power = 3; fire('UNIT_DISPLAYPOWER', 'player')")
         lua.execute("members.player.mana = 10; fire('UNIT_POWER_UPDATE', 'player', 'COMBO_POINTS')")
         self.assertNotEqual(lua.eval("btn(1, 1).power:GetValue()"), 10, "no redraw for combo points")
@@ -188,7 +228,7 @@ class Range(unittest.TestCase):
 
 
 class Aggro(unittest.TestCase):
-    def test_the_corner_on_the_member_your_enemy_target_attacks(self):
+    def test_the_strip_on_the_member_your_enemy_target_attacks(self):
         lua = in_party()
         lua.execute("member('target', 'Ogre', 'WARRIOR', { enemy = true }); members.targettarget = members.party2")
         lua.execute("fire('PLAYER_TARGET_CHANGED')")
@@ -198,19 +238,47 @@ class Aggro(unittest.TestCase):
         self.assertTrue(lua.eval("btn(1, 2).aggro:IsShown()"))
         self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"))
 
-    def test_a_friendly_target_gives_no_corner(self):
+    def test_every_enemy_nameplate_counts_not_only_your_target(self):
+        # 1.1.0 (the user's choice): who an enemy in view attacks, from the
+        # nameplates' targets (### Unit tokens (nameplateN), ### UNIT_TARGET event).
+        lua = in_party()
+        lua.execute("plate(1, 'Ogre', 'party2'); plate(2, 'Orc', 'party2')")
+        self.assertTrue(lua.eval("btn(1, 3).aggro:IsShown()"))
+        lua.execute("retarget(1, 'player')")
+        self.assertTrue(lua.eval("btn(1, 1).aggro:IsShown()"))
+        self.assertTrue(lua.eval("btn(1, 3).aggro:IsShown()"), "the Orc still attacks Bob")
+        lua.execute("unplate(2)")
+        self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"), "a plate that leaves stops counting")
+        lua.execute("retarget(1, nil)")
+        self.assertFalse(lua.eval("btn(1, 1).aggro:IsShown()"))
+
+    def test_a_plate_already_up_when_the_group_forms_counts(self):
+        lua = in_party(setup="member('nameplate3', 'Ogre', 'WARRIOR', { enemy = true })")
+        lua.execute("members.nameplate3target = members.party1; joinParty('Ann', 'Bob', 'Cid')")
+        self.assertTrue(lua.eval("btn(1, 2).aggro:IsShown()"))
+
+    def test_a_friend_gives_no_strip(self):
         lua = in_party()
         lua.execute("member('target', 'Ann', 'PRIEST'); members.targettarget = members.party2; fire('PLAYER_TARGET_CHANGED')")
         self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"))
+        lua.execute("member('nameplate1', 'Guard', 'WARRIOR'); members.nameplate1target = members.party2")
+        lua.execute("fire('NAME_PLATE_UNIT_ADDED', 'nameplate1')")
+        self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"))
 
-    def test_off_stops_listening_and_hides_the_corner(self):
+    def test_only_the_enemies_tokens_are_listened_to(self):
         lua = in_party()
-        lua.execute("member('target', 'Ogre', 'WARRIOR', { enemy = true }); members.targettarget = members.party2")
-        lua.execute("fire('PLAYER_TARGET_CHANGED')")
+        self.assertEqual(lua.eval("unitsOf('UNIT_TARGET')"),
+                         "target," + ",".join(f"nameplate{i}" for i in range(1, 41)))
+
+    def test_off_stops_listening_and_hides_the_strip(self):
+        lua = in_party()
+        lua.execute("plate(1, 'Ogre', 'party2')")
         lua.execute("settingsWindow.use('RaidFrames_aggro', false)")
         self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"))
-        self.assertIsNone(lua.eval("grid().events.PLAYER_TARGET_CHANGED"))
-        self.assertIsNone(lua.eval("grid().events.UNIT_TARGET"))
+        for e in ("PLAYER_TARGET_CHANGED", "UNIT_TARGET", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED"):
+            self.assertIsNone(lua.eval(f"grid().events.{e}"), e)
+        lua.execute("settingsWindow.use('RaidFrames_aggro', true)")
+        self.assertTrue(lua.eval("btn(1, 3).aggro:IsShown()"), "on again: the plates up now are read")
 
 
 class Marks(unittest.TestCase):
