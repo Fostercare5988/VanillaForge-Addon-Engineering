@@ -58,14 +58,27 @@ class Holds(unittest.TestCase):
 
 
 class Returns(unittest.TestCase):
-    def test_each_stun_in_the_window_is_shorter_and_the_window_closes_15_s_after_the_last(self):
+    def test_an_unproven_rule_shows_nothing_and_shortens_nothing(self):
+        """The player, 2026-11-30: "I dont want ANY guessing to happen"."""
         lua = ready()
         one = put(lua, STUN, 4)
-        self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½~|r")
         take(lua, one, 4)
         two = put(lua, STUN, 4)
-        self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 2)  # halved: still a guess
-        self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cffffd100¼~|r")
+        self.assertFalse(shown(lua, "row(1).drs[1]"))
+        self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 4)  # the game's own time
+        take(lua, two, 2)
+        self.assertIn("dr Foe stun 2: 2.0 of 4.0 s", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
+
+    def test_a_proven_rule_shortens_each_hold_and_its_window_closes_15_s_after_the_last(self):
+        lua = load("AutoArenaDB = { callouts = true, dr = { stun = { 2, 0 } } }", setup="partySize = 1")
+        lua.execute(f"unit('{MATE}', {{ name = 'Mate', player = true, inGroup = true }}); enter('Blood Ring', true);"
+                    f" spells[{STUN}] = {{ mechanic = 12 }}; setTarget('{MATE}'); enemy('{FOE}', {{ name = 'Foe' }}); plate('{FOE}')")
+        one = put(lua, STUN, 4)
+        self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½|r")
+        take(lua, one, 4)
+        two = put(lua, STUN, 4)
+        self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 2)
+        self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cffffd100¼|r")
         take(lua, two, 2)
         lua.execute("step(14)")
         self.assertTrue(shown(lua, "row(1).drs[1]"))
@@ -73,7 +86,6 @@ class Returns(unittest.TestCase):
         self.assertFalse(shown(lua, "row(1).drs[1]"))
         put(lua, STUN, 4)
         self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 4)  # a new window: full
-        self.assertIn("dr Foe stun 2: 2.0 of 4.0 s", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
 
     def test_the_play_settles_the_rule_both_ways(self):
         lua = ready()
@@ -155,7 +167,7 @@ class Aim(unittest.TestCase):
         lua.execute("__addon_ns.Preview(true); step()")
         self.assertTrue(shown(lua, "row(1).hold"))
         self.assertTrue(shown(lua, "row(1).lane[1]"))
-        self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½~|r")
+        self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½|r")
         self.assertEqual(lua.eval("row(2).aim.text"), "|cffff3030> YOU|r")
         lua.execute("__addon_ns.Preview(false); step()")
         self.assertFalse(lua.eval("AutoArena_Frame:IsShown()"))
