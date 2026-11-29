@@ -100,13 +100,15 @@ class Automatic(unittest.TestCase):
 
     def test_food_and_drink(self):
         lua = load('GearRackDB = { auto = true, when = { food = "Ride" } }', setup=SETS)
-        lua.execute("player.auras.Drink = true fire('UNIT_AURA', 'player') step(0)")
+        lua.execute("player.auras.Drink = true fire('UNIT_AURA_DELTA', 'player', { addedAuraInstanceIDs = { 7 } }) step(0)")
         self.assertEqual(lua.eval("worn[1]"), "0x17")
-        lua.execute("player.auras.Drink = nil fire('UNIT_AURA', 'player') step(0)")
+        lua.execute("player.auras.Drink = nil fire('UNIT_AURA_DELTA', 'player', { removedAuraInstanceIDs = { 7 } }) step(0)")
         self.assertEqual(lua.eval("worn[1]"), "0x16")
         reads = lua.eval("auraReads")
-        lua.execute("fire('UNIT_AURA', 'target')")
+        lua.execute("fire('UNIT_AURA_DELTA', 'target', { isFullUpdate = true })")
         self.assertEqual(lua.eval("auraReads"), reads, "the target's auras wake nothing")
+        lua.execute("fire('UNIT_AURA_DELTA', 'player', { updatedAuraInstanceIDs = { 3 } })")
+        self.assertEqual(lua.eval("auraReads"), reads, "a refresh: no aura came or went")
 
     def test_under_water_on_and_off(self):
         lua = load('GearRackDB = { auto = true, when = { water = "Ride" } }', setup=SETS)
@@ -150,7 +152,7 @@ class Automatic(unittest.TestCase):
         lua = load('GearRackDB = { auto = true, when = { mounted = "Ride" } }', setup=SETS)
         events = lua.eval("allEvents()").split(",")
         self.assertIn("PLAYER_MOUNT_DISPLAY_CHANGED", events)
-        for e in ("UNIT_AURA", "UNIT_POWER_UPDATE", "UPDATE_SHAPESHIFT_FORM", "MIRROR_TIMER_START",
+        for e in ("UNIT_AURA_DELTA", "UNIT_POWER_UPDATE", "UPDATE_SHAPESHIFT_FORM", "MIRROR_TIMER_START",
                   "PLAYER_UPDATE_RESTING", "PLAYER_TARGET_CHANGED"):
             self.assertNotIn(e, events)
         lua.execute('settingsWindow.use("GearRack_when_mounted", "")')

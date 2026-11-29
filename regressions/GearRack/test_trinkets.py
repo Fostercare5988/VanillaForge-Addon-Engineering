@@ -54,10 +54,12 @@ class Queue(unittest.TestCase):
         lua = self.start("1020, 1008, 0")
         lua.execute("cooldowns['0x11'] = { now, 300 } player.auras.Insignia = true step(2) fire('BAG_UPDATE_COOLDOWN') step(0)")
         self.assertEqual(lua.eval("worn[13]"), "0x11")
-        self.assertIn("UNIT_AURA", lua.eval("allEvents()"))
-        lua.execute("player.auras.Insignia = nil fire('UNIT_AURA', 'player') step(0)")
+        self.assertIn("UNIT_AURA_DELTA", lua.eval("allEvents()"))
+        lua.execute("player.auras.Insignia = nil fire('UNIT_AURA_DELTA', 'player', { addedAuraInstanceIDs = { 9 } }) step(0)")
+        self.assertEqual(lua.eval("worn[13]"), "0x11", "an aura that came is no reason to look")
+        lua.execute("fire('UNIT_AURA_DELTA', 'player', { removedAuraInstanceIDs = { 8 } }) step(0)")
         self.assertEqual(lua.eval("worn[13]"), "0x40")
-        self.assertNotIn("UNIT_AURA", lua.eval("allEvents()"))
+        self.assertNotIn("UNIT_AURA_DELTA", lua.eval("allEvents()"))
 
     def test_pause_while_worn(self):
         lua = self.start("1020, 1008, 0", stats="{ [1008] = { pause = true } }")
