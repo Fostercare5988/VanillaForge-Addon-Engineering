@@ -1,22 +1,29 @@
-"""The page, a first login over the old file, Move text areas and the combat log
+"""The pages, a first login over the old file, Move text areas and the combat log
 filter (spec BattleText.md 4.5, tests 1, 2, 12 and 13). BattleText 1.0, written
-new 2026-11-22. Every test logs in fresh (no /reload).
+new 2026-11-22; 1.1.0 (2026-11-29) brings the main page's look and alerts and a
+Lines page. Every test logs in fresh (no /reload).
 """
 import unittest
 from pathlib import Path
 from bt_env import load, CLAUDE_243
 
 PAGE = "settingsWindow.find('BattleText')"
-DEFAULTS = {"manaGains": True, "alertWindfury": True, "alertLowHealth": False, "alertLowMana": True,
-            "alertClearcasting": True, "alertReady": True}
+LINES = "settingsWindow.find('Lines')"
+DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "INTER", "icons": True,
+            "inDamage": True, "inMisses": True, "inHeals": True, "outDamage": True, "outMisses": True,
+            "outHeals": True, "minimum": 0, "merge": True, "auras": True, "combat": True, "power": True,
+            "combo": True, "progress": True, "honor": True, "kills": True,
+            "manaGains": True, "alertWindfury": True, "alertLowHealth": False, "alertLowMana": True,
+            "alertClearcasting": True, "alertReady": True, "alertCooldowns": False}
+MAIN_TOP = "Show battle text|Text|Text size|Scroll speed|Font|Spell icons|Move text areas|Test|Alerts|"
 REAL = Path.home() / "Desktop" / "OctoWoW" / "WTF" / "Account" / "NIKORULES" / "SavedVariables" / "BattleText.lua"
 
 
-def rows(lua):
+def rows(lua, page=PAGE):
     """The names of the rows a player sees, in order."""
     return lua.eval(f'''(function()
         local out = {{}}
-        for _, r in ipairs({PAGE}.layout.rows) do
+        for _, r in ipairs({page}.layout.rows) do
             if settingsWindow.visible(r) then out[#out + 1] = r:GetName() end
         end
         return table.concat(out, '|')
@@ -26,25 +33,32 @@ def rows(lua):
 class Page(unittest.TestCase):
     def test_a_rogue_who_knows_riposte(self):
         lua = load(setup="known.Riposte = 'Interface\\\\Icons\\\\Ability_Warrior_Challange'")
-        self.assertEqual(rows(lua), "Text|Move text areas|Alerts|Windfury!|Low Health!|Ready alerts")
+        self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Ready alerts|Cooldowns ready|Minimap button")
+        self.assertEqual(rows(lua, LINES), "Hits on you|Damage|Misses|Heals|Your hits|Damage|Misses|Heals|Numbers|"
+                         "Hide numbers below|Merge like lines|Notices|Buffs and debuffs|Combat|Power|Combo points|"
+                         "XP and skill-ups|Honor and reputation|Killing blows")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"BattleTextDB.{key}"), value, key)
             self.assertEqual(lua.eval(f"Settings.GetSetting('BattleText_{key}'):GetDefaultValue()"), value, key)
 
     def test_a_mage_has_the_mana_rows_and_clearcasting(self):
         lua = load(setup="playerClass = 'MAGE'")
-        self.assertEqual(rows(lua), "Text|Move text areas|Mana|All mana gains|Alerts|Windfury!|Low Health!|"
-                         "Low Mana!|Clearcasting!")
+        self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Low Mana!|Clearcasting!|Cooldowns ready|"
+                         "Minimap button")
+        self.assertIn("|Power|All mana gains|XP and skill-ups|", rows(lua, LINES))
+        self.assertNotIn("Combo points", rows(lua, LINES))
 
     def test_defaults_put_each_back_and_leave_the_places(self):
         lua = load(setup="playerClass = 'MAGE'")
-        lua.execute("BattleTextDB.areas = { Incoming = { x = 1, y = 2 } }")
+        lua.execute("BattleTextDB.areas = { Incoming = { x = 1, y = 2 } } BattleTextDB.minimapAngle = 40")
+        changed = {bool: lambda v: "false" if v else "true", int: lambda v: str(v + 5), str: lambda v: "'FRIZ'"}
         for key, value in DEFAULTS.items():
-            lua.execute(f"settingsWindow.use('BattleText_{key}', {'false' if value else 'true'})")
-        lua.execute(f"settingsWindow.defaults({PAGE})")
+            lua.execute(f"settingsWindow.use('BattleText_{key}', {changed[type(value)](value)})")
+        lua.execute(f"settingsWindow.defaults({PAGE}) settingsWindow.defaults({LINES})")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"BattleTextDB.{key}"), value, key)
         self.assertEqual(lua.eval("BattleTextDB.areas.Incoming.x"), 1)
+        self.assertEqual(lua.eval("BattleTextDB.minimapAngle"), 40)
 
     def test_bt_opens_the_page(self):
         lua = load()

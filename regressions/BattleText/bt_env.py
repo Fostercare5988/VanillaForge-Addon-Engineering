@@ -212,6 +212,16 @@ C_Spell = {
     end,
 }
 spellNames = { [2457] = "Battle Stance" }
+-- Spells with a cooldown of their own (### GetSpellBaseCooldown: ms, 0 for the
+-- global cooldown only, nil for no spell); castSpell is the player's cast going off.
+baseCooldowns = {}
+function GetSpellBaseCooldown(id) return baseCooldowns[id] end
+function castSpell(id) fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'Cast-' .. id, id) end
+GameTooltip = CreateFrame('GameTooltip', 'GameTooltip')
+function GameTooltip:SetOwner(owner) self.owner = owner end
+function GameTooltip:SetText(text) self.lines = { text } end
+function GameTooltip:AddLine(text) table.insert(self.lines, text) end
+function tooltipText() return table.concat(GameTooltip.lines or {}, ' / ') end
 function GetSpellInfo(x)
     if type(x) == "number" then return spellNames[x], nil, icons[x] end
     if known[x] then return x, "Rank 1", known[x], 0, false, 0, 0, 0, 0, 1 end

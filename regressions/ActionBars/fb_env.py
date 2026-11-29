@@ -123,41 +123,7 @@ end
 -- ClassicAPI's Settings window frame (Settings/Blizzard_SettingsPanel.xml:19).
 SettingsPanel = CreateFrame('Frame', 'SettingsPanel'); SettingsPanel:Hide()
 
--- The minimap and the pointer (GearRack's model).
-Minimap = newWidget('Minimap', 'Minimap', UIParent)
-Minimap:SetPoint('TOPRIGHT', UIParent, 'TOPRIGHT', -20, -20)
-Minimap.left, Minimap.top = 800, 700
-Minimap:SetSize(140, 140)
-cursorX, cursorY = 0, 0
-function GetCursorPosition() return cursorX, cursorY end
 
--- MenuUtil (API.md, Menus and dropdowns): the generator runs on a description that
--- records what it was given; a radio's isSelected and setSelected get its data.
-local Desc = {}
-Desc.__index = Desc
-local function desc(kind, text, f, selected, data)
-    return setmetatable({ kind = kind, text = text, f = f, isOn = selected, data = data, items = {} }, Desc)
-end
-local function add(self, d) table.insert(self.items, d); return d end
-function Desc:CreateTitle(t) return add(self, desc('title', t)) end
-function Desc:CreateButton(t, f) return add(self, desc('button', t, f)) end
-function Desc:CreateRadio(t, sel, f, data) return add(self, desc('radio', t, f, sel, data)) end
-function Desc:CreateDivider() return add(self, desc('divider', '-')) end
-function Desc:item(text) for _, d in ipairs(self.items) do if d.text == text then return d end end end
-function Desc:pick() return self.f(self.data) end
-function Desc:selected() return self.isOn(self.data) and true or false end
-function Desc:texts()
-    local out = {}
-    for _, d in ipairs(self.items) do out[#out + 1] = d.text end
-    return table.concat(out, '|')
-end
-menu = nil
-MenuUtil = { CreateContextMenu = function(owner, generator)
-    menu = desc('root'); menu.owner = owner
-    generator(owner, menu)
-end }
-
-function chatText() return table.concat(chat, '\n') end
 function bagsChanged() fire('BAG_UPDATE', 0); fire('BAG_UPDATE_DELAYED'); step(0) end
 -- The frames that listen from login on (the bars' slot events, test_at_rest pins
 -- them); busyFrames() names what any other frame listens to, and every OnUpdate.
@@ -237,7 +203,6 @@ function GetBindingKey(command) local k = keys[command]; if k then return k[1], 
 function GetBindingText(key) return 'k' .. key end
 function SetOverrideBindingClick(owner, priority, key, name) overrides[key] = name end
 function ClearOverrideBindings() overrides = {} end
-function Widget:Click(button) run(self, 'OnClick', button or 'LeftButton') end
 function Widget:GetButtonState() return self.buttonState or 'NORMAL' end
 function Widget:SetButtonState(state) self.buttonState = state end
 local function stockButton(id)
@@ -309,7 +274,6 @@ function Widget:SetSwipeColor(r, g, b, a) self.swipe = { r, g, b, a } end
 function Widget:SetDrawBling(on) self.bling = on end
 function Widget:SetHideCountdownNumbers(on) self.hideNumbers = on end
 function Widget:SetNormalTexture(path) self.normalPath = path end
-function Widget:GetEffectiveScale() return self.scale or 1 end
 local kitCreate = CreateFrame
 local PARTS = { Icon = 'Texture', Flash = 'Texture', HotKey = 'FontString', Count = 'FontString',
     Name = 'FontString', Border = 'Texture', NormalTexture = 'Texture', Cooldown = 'Model' }

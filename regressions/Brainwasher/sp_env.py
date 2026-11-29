@@ -10,8 +10,7 @@ mixin's four calls.
 
 What the kit should model (this suite stubs it): `SetEnabled` on buttons; the
 stock StaticPopup (Show with data, Hide, the dialog's edit box); `GameTooltip`;
-`MenuUtil.CreateContextMenu` and a menu description (CreateTitle, CreateButton,
-CreateRadio); `IconDataProviderMixin` with `CreateAndInitFromMixin`;
+`IconDataProviderMixin` with `CreateAndInitFromMixin`;
 `fontstring:SetMaxLines`/`IsTruncated`; `UnitAffectingCombat`; the talent calls
 (`GetNumTalents`, `GetTalentInfo`, `GetTalentTabInfo`) and C_GossipInfo.
 The mocks do not prove drawing, the server's replies or the timing of a swap.
@@ -131,22 +130,6 @@ ActionBars = {
     GetProfileNames = function() return profiles end,
     LoadProfile = function(name) table.insert(barsLoaded, name); return true end,
 }
-
--- MenuUtil: the generator runs on a description that records what it was given.
-local Desc = {}
-Desc.__index = Desc
-local function desc(kind, text, f, selected)
-    return setmetatable({ kind = kind, text = text, f = f, isOn = selected, items = {} }, Desc)
-end
-function Desc:CreateTitle(t) local d = desc('title', t); table.insert(self.items, d); return d end
-function Desc:CreateButton(t, f) local d = desc('button', t, f); table.insert(self.items, d); return d end
-function Desc:CreateRadio(t, sel, f) local d = desc('radio', t, f, sel); table.insert(self.items, d); return d end
-function Desc:item(text) for _, d in ipairs(self.items) do if d.text == text then return d end end end
-menu = nil
-MenuUtil = { CreateContextMenu = function(owner, generator)
-    menu = desc('root')
-    generator(owner, menu)
-end }
 
 -- ClassicAPI's icon provider: the spellbook's icons first, then 500 more.
 released = 0

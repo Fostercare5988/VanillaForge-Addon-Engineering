@@ -155,6 +155,8 @@ end
 function Widget:Show() if not self.shown then self.shown = true; runScript(self, "OnShow") end end
 function Widget:Hide() if self.shown then self.shown = false; runScript(self, "OnHide") end end
 function Widget:SetShown(on) if on then self:Show() else self:Hide() end end
+function Widget:GetEffectiveScale() return self.scale or 1 end
+function Widget:Click(button) run(self, 'OnClick', button or 'LeftButton') end
 function Widget:IsShown() return flag(self.shown) end
 function Widget:IsVisible()
     local w = self
@@ -749,9 +751,46 @@ function window.defaults(category)
     end
 end
 
+-- MenuUtil (ClassicAPI API.md, "Menus and dropdowns"): the generator runs on a
+-- description that records what it was given; `menu` is the last one opened.
+-- A radio's and a checkbox's isSelected and setSelected get its data.
+local Desc = {}
+Desc.__index = Desc
+local function desc(kind, text, f, selected, data)
+    return setmetatable({ kind = kind, text = text, f = f, isOn = selected, data = data, items = {} }, Desc)
+end
+local function add(self, d) table.insert(self.items, d); return d end
+function Desc:CreateTitle(t) return add(self, desc('title', t)) end
+function Desc:CreateButton(t, f, data) return add(self, desc('button', t, f, nil, data)) end
+function Desc:CreateRadio(t, sel, f, data) return add(self, desc('radio', t, f, sel, data)) end
+function Desc:CreateCheckbox(t, sel, f, data) return add(self, desc('checkbox', t, f, sel, data)) end
+function Desc:CreateDivider() return add(self, desc('divider', '-')) end
+function Desc:item(text) for _, d in ipairs(self.items) do if d.text == text then return d end end end
+function Desc:pick() return self.f(self.data) end
+function Desc:selected() return self.isOn(self.data) and true or false end
+function Desc:texts()
+    local out = {}
+    for _, d in ipairs(self.items) do out[#out + 1] = d.text end
+    return table.concat(out, '|')
+end
+menu = nil
+MenuUtil = { CreateContextMenu = function(owner, generator)
+    menu = desc('root'); menu.owner = owner
+    generator(owner, menu)
+end }
+-- The pointer, for drags: GetCursorPosition in screen pixels.
+cursorX, cursorY = 0, 0
+function GetCursorPosition() return cursorX, cursorY end
+
 UIParent = newWidget("Frame", "UIParent")
 UIParent:SetPoint("TOPLEFT")
 UIParent.left, UIParent.top, UIParent.width, UIParent.height = 0, 768, 1024, 768
+-- The minimap (the game's own frame, GearRack's model) and the chat as one text.
+Minimap = newWidget("Minimap", "Minimap", UIParent)
+Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
+Minimap.left, Minimap.top = 800, 700
+Minimap:SetSize(140, 140)
+function chatText() return table.concat(chat, "\n") end
 '''
 
 # A name, an indexed name or a table constructor; never a call (gmatch(...) is an iterator).
