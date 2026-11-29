@@ -230,6 +230,31 @@ class Finding(unittest.TestCase):
         self.assertTrue(lua.eval("__addon_ns.Roster.list[1].visible"))
         self.assertEqual(lua.eval("row(1).status.text"), "40%")
 
+    def test_the_team_is_as_big_as_your_group_got_and_its_growth_restarts_the_search(self):
+        """Seen in play 2026-11-30: "Enemies 1/1" in a 5v5; the search had stopped
+        at the first enemy, found before the group filled."""
+        lua = load(SAVED, setup="partySize = 0")
+        lua.execute(f"enter('Blood Ring', true); enemy('{FOE}', {{ name = 'Foe' }}); step(2)")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 1)
+        lua.execute("log = {}; partySize = 4; fire('GROUP_ROSTER_UPDATE'); step()")
+        self.assertEqual(lua.eval("AutoArena_Frame.title.text"), "Enemies 5/5")
+        lua.execute(f"enemy('{TWO}', {{ name = 'Two' }}); step(1)")
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 2)  # searching again
+        lua.execute("partySize = 2; fire('GROUP_ROSTER_UPDATE'); step()")
+        self.assertEqual(lua.eval("AutoArena_Frame.title.text"), "Enemies 5/5")  # one left: still five
+        self.assertIn("group 5", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
+
+    def test_tab_finds_an_enemy_behind_the_gates_with_its_reach_widened_for_that_look_only(self):
+        """Seen in play 2026-11-30: a teammate tabbed to an enemy AutoArena had not found."""
+        lua = load(SAVED, setup="partySize = 1; cvars.targetNearestDistance = '41'")
+        lua.execute(f"unit('{MATE}', {{ name = 'Mate', player = true, inGroup = true }}); enter('Blood Ring', true);"
+                    f" enemy('{FOE}', {{ name = 'Hunt', gated = true, yards = 60 }}); step(1)")
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].name"), "Hunt")
+        self.assertIn("id Hunt via tab", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
+        self.assertEqual(lua.eval("reaches[1]"), 80)
+        self.assertEqual(lua.eval("cvars.targetNearestDistance"), "41")  # your own Tab is unchanged
+        self.assertIsNone(lua.eval("targetGUID"))
+
     def test_a_buff_cast_by_nobody_here_names_nobody(self):
         """A hunter's pet can carry buffs cast outside the arena."""
         lua = self.lua

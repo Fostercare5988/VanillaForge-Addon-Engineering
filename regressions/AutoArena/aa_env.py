@@ -270,9 +270,20 @@ function UnitXP(u, what, other)
     if u == "inSight" then local x = d(other); if x then return not x.blocked end return nil end
     assert(u == "target" and what == "nextEnemyInCycle")
     for g, x in pairs(units) do
-        if x.enemy and x.player and x.visible and not x.cycled then x.cycled = true; setTarget(g); return true end
+        if x.enemy and x.player and x.visible and not x.cycled and not x.gated then x.cycled = true; setTarget(g); return true end
     end
     return false
+end
+-- The game's Tab (### TargetNearestEnemy): enemies in view within the cvar
+-- targetNearestDistance (41 yards), behind the gates too (`gated`, which the
+-- UnitXP cycle above skips). Nothing left: the target stays. reaches lists the reach of each call.
+reaches = {}
+function TargetNearestEnemy()
+    local reach = tonumber(cvars.targetNearestDistance or "41")
+    reaches[#reaches + 1] = reach
+    for g, x in pairs(units) do
+        if x.enemy and x.visible and not x.tabbed and (x.yards or 20) <= reach then x.tabbed = true; setTarget(g); return end
+    end
 end
 function ClearTarget() note("ClearTarget"); targetGUID, tokens.target = nil, nil end
 
