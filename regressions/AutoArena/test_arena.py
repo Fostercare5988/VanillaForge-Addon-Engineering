@@ -449,6 +449,23 @@ class Rows(unittest.TestCase):
         lua.execute(f"units['{FOE}'].blocked = true; step(0.6)")
         self.assertEqual(lua.eval("row(1).yards.text"), "|cff80808025 yd|r")
 
+    def test_a_zero_distance_is_a_distance_only_for_a_unit_in_view(self):
+        """ClassicAPI 1.24.1: a group unit with no known distance gives (0, true)
+        (### UnitDistanceSquared(unit)); that is no distance, not 0 yards. A group
+        unit out of view at his last sent spot, you, and an enemy in view at your
+        feet are."""
+        lua = self.lua
+        yards = lambda u: lua.eval(f"__addon_ns.Yards('{u}')")
+        lua.execute(f"units['{MATE}'].visible = false")
+        self.assertIsNone(yards(MATE))
+        lua.execute(f"units['{MATE}'].lastYards = 40")
+        self.assertEqual(yards(MATE), 40)
+        self.assertEqual(yards("player"), 0)
+        lua.execute(f"units['{FOE}'].yards = 0")
+        self.assertEqual(yards(FOE), 0)
+        lua.execute(f"units['{FOE}'].visible = false")
+        self.assertIsNone(yards(FOE))
+
     def test_borders_marks_and_who_is_on_him(self):
         lua = self.lua
         lua.execute(f"units['{FOE}'].mark = 8; fire('RAID_TARGET_UPDATE'); setTarget('{FOE}')")

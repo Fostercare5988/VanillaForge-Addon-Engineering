@@ -211,13 +211,24 @@ function UnitOwnerGUID(u) local x = d(u); return x and x.owner end
 function UnitCreatureType(u) local x = d(u); return x and x.creature end
 function GetRaidTargetIndex(u) local x = d(u); return x and x.mark end
 function SetRaidTargetIconTexture(t, i) t.markIndex = i end
+-- ClassicAPI 1.24.1 (### UnitDistanceSquared(unit)): checked is true for you and
+-- a group unit even when the distance is not known, which gives (0, true); a group
+-- unit out of view is measured at his last sent spot (lastYards).
 function UnitDistanceSquared(u)
     local x = d(u)
     if x and x.visible and x.yards then return x.yards * x.yards, true end
+    if x and x.inGroup then
+        if x.lastYards then return x.lastYards * x.lastYards, true end
+        return 0, true
+    end
     return 0, false
 end
--- A unit's pos is { x, y }; UnitPosition returns posY first (### UnitPosition(unit)).
-C_PlayerInfo = { UnitPosition = function(u) local x = d(u); if x and x.visible and x.pos then return x.pos[2], x.pos[1], 0, 529 end end }
+-- A unit's pos is { x, y }; UnitPosition returns x (north) first, and a group
+-- unit out of view his last spot at height 0 (### UnitPosition(unit), 1.24.1).
+C_PlayerInfo = { UnitPosition = function(u)
+    local x = d(u)
+    if x and x.pos and (x.visible or x.inGroup) then return x.pos[1], x.pos[2], x.visible and 5 or 0, 529 end
+end }
 raid, afk = false, nil
 function GetNumRaidMembers() return raid and 10 or 0 end
 function GetNumPartyMembers() return partySize or 0 end
