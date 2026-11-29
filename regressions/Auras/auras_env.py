@@ -61,6 +61,9 @@ C_Spell.GetSchoolString = function(mask) return ({ [4] = 'Fire', [16] = 'Frost' 
 LOSS_OF_CONTROL_DISPLAY_INTERRUPT_SCHOOL = '%s Locked'
 function GetInstanceInfo() return 'Kalimdor', instanceType end
 function Widget:SetDefaultText(text) self.defaultText = text end
+-- The sounds played, by name.
+sounds = {}
+function PlaySound(name) sounds[#sounds + 1] = name end
 function Widget:SetupMenu(generator)
     self.generator = generator
     if self:IsShown() then menu(self) end

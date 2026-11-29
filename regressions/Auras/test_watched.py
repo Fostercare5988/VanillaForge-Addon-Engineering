@@ -157,17 +157,17 @@ class WatchList(unittest.TestCase):
         lua = load(setup="spell(5277, 'Evasion', 'eva')")
         lua.execute("AurasListName:SetText(' 5277 '); AurasList:Show()")
         lua.execute("A.List(); A.List()")  # closed, open again
-        lua.execute("for _, w in ipairs(widgets) do if w.text == 'Add your buff' then w:GetScript('OnClick')() end end")
+        lua.execute("for _, w in ipairs(widgets) do if w.text == 'Your buff' then w:GetScript('OnClick')() end end")
         self.assertEqual(lua.eval("AurasDB.watched[1].name"), "Evasion")
         self.assertEqual(lua.eval("AurasDB.watched[1].spellID"), 5277)
         self.assertTrue(lua.eval("AurasDB.watched[1].cooldown"))
         self.assertIsNotNone(lua.eval("watchIcon('player', 'Evasion')"))
         lua.execute("AurasListName:SetText('Blind')")
-        lua.execute("for _, w in ipairs(widgets) do if w.text == 'Add target debuff' then w:GetScript('OnClick')() end end")
+        lua.execute("for _, w in ipairs(widgets) do if w.text == 'Target debuff' then w:GetScript('OnClick')() end end")
         self.assertEqual(lua.eval("AurasDB.watched[2].unit"), "target")
         self.assertTrue(lua.eval("AurasDB.watched[2].mine"))
         lua.execute("AurasListName:SetText('Blind')")
-        lua.execute("for _, w in ipairs(widgets) do if w.text == 'Add target debuff' then w:GetScript('OnClick')() end end")
+        lua.execute("for _, w in ipairs(widgets) do if w.text == 'Target debuff' then w:GetScript('OnClick')() end end")
         self.assertEqual(lua.eval("#AurasDB.watched"), 2, "no second Blind")
         lua.execute("aura('target', 'HARMFUL', { name = 'Blind', icon = 'blind', source = 'player' })")
         target(lua)
@@ -208,6 +208,71 @@ class WatchList(unittest.TestCase):
         self.assertTrue(lua.eval("AurasDB.watched[8].mine"), "Garrote is yours")
         self.assertTrue(lua.eval("A.lines[8].hl:IsShown()"))
 
+    def test_a_buff_on_the_target_has_its_own_icon_and_leaves_its_row(self):
+        # 2026-11-29: only the target's debuffs could be watched (the user: "we definitely need target's buffs").
+        lua = load(saved="""AurasDB = { watched = {
+            { name = 'Power Word: Shield', unit = 'target', buff = true, icon = true, topRight = false, inRow = false, mine = false },
+        } }""", setup="""
+            aura('target', 'HELPFUL', { name = 'Power Word: Shield', icon = 'pws', duration = 30, expires = now + 30 })
+            aura('target', 'HELPFUL', { name = 'Fort', icon = 'fort' })""")
+        icon = "watchIcon('targetBuff', 'Power Word: Shield')"
+        self.assertFalse(lua.eval(f"{icon}:IsShown()"), "no target yet")
+        target(lua)
+        self.assertTrue(lua.eval(f"{icon}:IsShown()"))
+        self.assertEqual(lua.eval(f"{icon}.icon.texture"), "pws")
+        self.assertEqual(lua.eval("shownIcons('TargetBuffs')"), "fort")
+        lua.execute("auras.target.HELPFUL = { auras.target.HELPFUL[2] }; "
+                    "auras.target.HARMFUL = { { name = 'Power Word: Shield', icon = 'pws' } }; delta('target', { isFullUpdate = true })")
+        self.assertFalse(lua.eval(f"{icon}:IsShown()"), "a debuff of that name is not the buff")
+
+    def test_target_buff_is_added_typed_or_from_active(self):
+        lua = load(setup="""
+            spell(17, 'Power Word: Shield', 'pws')
+            aura('target', 'HELPFUL', { name = 'Renew', icon = 'ren', id = 139, source = 'player' })
+            aura('target', 'HELPFUL', { name = 'Blessing of Freedom', icon = 'bof', id = 1044, source = 'party1' })""")
+        target(lua)
+        lua.execute("A.List(); AurasListName:SetText('17')")
+        click(lua, "Target buff")
+        self.assertEqual(lua.eval("AurasDB.watched[1].name"), "Power Word: Shield")
+        self.assertEqual(lua.eval("AurasDB.watched[1].unit"), "target")
+        self.assertTrue(lua.eval("AurasDB.watched[1].buff"))
+        self.assertFalse(lua.eval("AurasDB.watched[1].mine"))
+        self.assertFalse(lua.eval("AurasDB.watched[1].cooldown"))
+        self.assertIn("target buff", lua.eval("A.lines[1].name.text"))
+        self.assertFalse(lua.eval("A.lines[1].checks[2]:IsShown()"), "Top is for your buffs")
+        self.assertEqual(active(lua), ["|Tren:16:16|t Renew", "|Tbof:16:16|t Blessing of Freedom"])
+        lua.execute("pick(A.menus.active, '|Tren'); pick(A.menus.active, '|Tbof')")
+        self.assertTrue(lua.eval("AurasDB.watched[2].buff and AurasDB.watched[2].mine"), "your Renew")
+        self.assertFalse(lua.eval("AurasDB.watched[3].mine"), "another player's Freedom")
+        self.assertTrue(lua.eval("watchIcon('targetBuff', 'Blessing of Freedom'):IsShown()"))
+        self.assertIsNone(lua.eval("AurasDB.watched[3].spellID and watchIcon('target', 'Blessing of Freedom')"))
+
+    def test_the_sound_plays_as_the_pulse_starts_and_not_for_an_aura_seen_late(self):
+        saved = """AurasDB = { watched = {
+            { name = 'Juju Power', unit = 'player', icon = true, warn = 5, sound = true, topRight = false, inRow = false, mine = false },
+            { name = 'Mongoose', unit = 'player', icon = true, warn = 60, sound = true, topRight = false, inRow = false, mine = false },
+        } }"""
+        lua = load(saved=saved, setup="""
+            aura('player', 'HELPFUL', { name = 'Juju Power', icon = 'juju', duration = 30, expires = now + 30 })
+            aura('player', 'HELPFUL', { name = 'Mongoose', icon = 'mong', duration = 3600, expires = now + 40 })""")
+        self.assertTrue(lua.eval("watchIcon('player', 'Mongoose').pulsing"), "40 s left at login: pulsing")
+        self.assertEqual(lua.eval("#sounds"), 0, "but no sound at login")
+        lua.execute("now = now + 26; runTimers()")
+        self.assertEqual(lua.eval("table.concat(sounds, ' ')"), "RaidWarning")
+        lua.execute("AurasDB.watched[1].sound = false; A.Rebuild()")
+        lua.execute("auras.player.HELPFUL[1].expires = now + 30; delta('player', { isFullUpdate = true }); now = now + 26; runTimers()")
+        self.assertEqual(lua.eval("#sounds"), 1, "Sound off: the pulse alone")
+
+    def test_the_sound_switch_dims_without_a_pulse(self):
+        lua = load(saved="""AurasDB = { watched = {
+            { name = 'Juju Power', unit = 'player', icon = true, topRight = false, inRow = false, mine = false } } }""")
+        lua.execute("A.List()")
+        self.assertFalse(lua.eval("A.soundCheck:IsEnabled()"))
+        lua.execute("pick(A.menus.warn, '1 min')")
+        self.assertTrue(lua.eval("A.soundCheck:IsEnabled()"))
+        lua.execute("A.soundCheck:SetChecked(true); A.soundCheck:GetScript('OnClick')()")
+        self.assertTrue(lua.eval("AurasDB.watched[1].sound"))
+
     def test_active_with_nothing_new_offers_nothing(self):
         lua = load(saved=ROGUE_WATCH, setup="aura('player', 'HELPFUL', { name = 'Evasion', icon = 'eva' })")
         lua.execute("A.List()")
@@ -219,7 +284,7 @@ class WatchList(unittest.TestCase):
             for i in range(12)) + " } }"
         lua = load(saved=many)
         lua.execute("A.List(); AurasListName:SetText('Thorns')")
-        click(lua, "Add your buff")
+        click(lua, "Your buff")
         self.assertEqual(lua.eval("A.lines[10].entry.name"), "Thorns")
         self.assertTrue(lua.eval("A.lines[10].hl:IsShown()"))
 
@@ -339,7 +404,7 @@ class Groups(unittest.TestCase):
         lua.execute("pick(A.menus.group, 'Consumes')")
         self.assertEqual(lua.eval("A.lines[1].entry.name"), "Mongoose")
         lua.execute("AurasListName:SetText('Flask of the Titans')")
-        click(lua, "Add your buff")
+        click(lua, "Your buff")
         self.assertEqual(lua.eval("AurasDB.watched[3].group"), "Consumes")
         self.assertTrue(lua.eval("A.lines[2]:IsShown()"))
 
