@@ -55,8 +55,42 @@ class Sets(unittest.TestCase):
 
     def test_an_action_bar_set_button_in_combat_is_finished_after_it(self):
         lua = load(setup=SETS + "combat = true")
-        lua.execute("fire('WEAR_EQUIPMENT_SET', 2) combat = false fire('PLAYER_REGEN_ENABLED')")
-        self.assertEqual(lua.eval("usedSets[1]"), "PVP no stealth")
+        # The button fires the event, and ClassicAPI's handler equips (Util/EquipmentManager.lua).
+        lua.execute("fire('WEAR_EQUIPMENT_SET', 2) C_EquipmentSet.UseEquipmentSet(2) step(0)")
+        self.assertEqual(lua.eval("worn[1]"), "0x16", "armor waits in combat")
+        lua.execute("combat = false fire('PLAYER_REGEN_ENABLED') step(0)")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+        self.assertEqual(lua.eval("GearRackDB.current"), "PVP no stealth")
+
+    def test_an_action_bar_set_button_while_dead_waits_until_alive(self):
+        lua = load(setup=SETS + "dead = true")
+        lua.execute("fire('WEAR_EQUIPMENT_SET', 2)")
+        lua.execute("dead = false fire('PLAYER_UNGHOST') step(0)")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+
+    # ClassicAPI's /equipset calls UseEquipmentSet itself (SlashCommandsRegistry.lua):
+    # no WEAR_EQUIPMENT_SET, only EQUIPMENT_SWAP_PENDING (ClassicAPI 1.24.1 macros).
+    def test_an_equipset_macro_is_a_set_put_on_by_hand(self):
+        lua = load(setup=SETS + 'item("0x31", 3031, "Rough Arrow", "INVTYPE_AMMO", 1) carry(2, 1, "0x31")',
+                   saved="GearRackDB = { ammo = { ['PVP no stealth'] = 3031 } }")
+        lua.execute("C_EquipmentSet.UseEquipmentSet(2) step(0)")
+        self.assertEqual(lua.eval("GearRackDB.current"), "PVP no stealth")
+        self.assertEqual(lua.eval("GearRackSets.label.text"), "PVP no stealth")
+        self.assertIn("3031>nil", lua.eval("table.concat(equips, ',')"), "its ammo goes on")
+        self.assertEqual(lua.eval("#usedSets"), 1, "not put on a second time")
+
+    def test_an_equipset_macro_in_combat_is_finished_after_it(self):
+        lua = load(setup=SETS + "combat = true")
+        lua.execute("C_EquipmentSet.UseEquipmentSet(2) step(0)")
+        self.assertIn("follows when combat ends", lua.eval("chatText()"))
+        lua.execute("combat = false fire('PLAYER_REGEN_ENABLED') step(0)")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+        self.assertEqual(lua.eval("#usedSets"), 2)
+
+    def test_our_own_swap_is_not_taken_for_another_hand(self):
+        lua = load(setup=SETS + "combat = true")
+        lua.execute("GearRack.EquipSet('PVP no stealth') step(0)")
+        self.assertEqual(lua.eval("select(2, string.gsub(chatText(), 'follows', ''))"), 1, "one message, not two")
 
     def test_dead_the_set_waits_until_alive(self):
         lua = load(setup=SETS + "dead = true")
