@@ -209,6 +209,8 @@ function UnitPowerType(u) local x = d(u); return x and x.powerType or 0 end
 function UnitIsMinion(u) local x = d(u); if x and x.owner then return 1 end end
 function UnitOwnerGUID(u) local x = d(u); return x and x.owner end
 function UnitCreatureType(u) local x = d(u); return x and x.creature end
+inCombat = false
+function UnitAffectingCombat(u) if u == "player" and inCombat then return 1 end end
 -- The game's name cache by GUID, in view or not (### GetPlayerInfoByGUID): a player
 -- unit's own record, or nameCache[guid] = { name, class, race, realm } for one the
 -- client has no unit for.
@@ -217,6 +219,25 @@ function GetPlayerInfoByGUID(g)
     local x = units[g]
     local c = x and x.player and { x.name, x.class, x.race, "" } or nameCache[g]
     if c then return c[2], c[2], c[3], c[3], 2, c[1], c[4] or "" end
+end
+-- The same memory by name (### C_PlayerCache.GetPlayerInfoByName): players in
+-- view and the cache's; "Name-Realm" only from the cache. Case does not matter.
+C_PlayerCache = {}
+function C_PlayerCache.GetPlayerInfoByName(name)
+    local want = string.lower(name)
+    if not string.find(name, "-", 1, true) then
+        for g, x in pairs(units) do
+            if x.player and x.name and string.lower(x.name) == want then
+                return x.class, x.class, x.race, x.race, 2, x.name, "", g
+            end
+        end
+    end
+    for g, c in pairs(nameCache) do
+        local full = string.lower(c[1] .. ((c[4] or "") ~= "" and "-" .. c[4] or ""))
+        if full == want or string.lower(c[1]) == want and (c[4] or "") == "" then
+            return c[2], c[2], c[3], c[3], 2, c[1], c[4] or "", g
+        end
+    end
 end
 function GetRaidTargetIndex(u) local x = d(u); return x and x.mark end
 function SetRaidTargetIconTexture(t, i) t.markIndex = i end

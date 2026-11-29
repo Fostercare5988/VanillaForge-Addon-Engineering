@@ -216,6 +216,20 @@ class Finding(unittest.TestCase):
         self.assertEqual(lua.eval("cvars.NameplateRange"), "50")
         self.assertIsNone(lua.eval("AutoArenaDB.plateRange"))
 
+    def test_an_enemy_named_at_the_gates_is_followed_by_his_guid_from_the_name_memory(self):
+        """The match log, 2026-11-29: named at the gates, followed 15 to 31 s later."""
+        lua = self.lua
+        hold(lua)
+        lua.execute(f"nameCache['{FOE}'] = {{ 'Leuka', 'PALADIN', 'Human', 'NZ' }};"
+                    " scores = { { 'Claude', 0, 'Orc', 'Rogue' }, { 'Mate', 0, 'Orc', 'Priest' }, { 'Leuka-NZ', 1, 'Human', 'Paladin' } };"
+                    " fire('UPDATE_BATTLEFIELD_SCORE'); step()")
+        self.assertEqual(lua.eval("__addon_ns.Roster.list[1].guid"), FOE)
+        self.assertIn("id Leuka-NZ via name memory", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
+        self.assertEqual(lua.eval("row(1).status.text"), "")  # never in view: no made-up 100%
+        lua.execute(f"enemy('{FOE}', {{ name = 'Leuka', class = 'PALADIN', hp = 40 }}); fireGUID('UNIT_VISIBILITY_CHANGED', '{FOE}', true); step()")
+        self.assertTrue(lua.eval("__addon_ns.Roster.list[1].visible"))
+        self.assertEqual(lua.eval("row(1).status.text"), "40%")
+
     def test_a_buff_cast_by_nobody_here_names_nobody(self):
         """A hunter's pet can carry buffs cast outside the arena."""
         lua = self.lua
@@ -542,6 +556,29 @@ class Preview(unittest.TestCase):
         self.assertEqual(lua.eval("row(1).name.text"), "Brightblade")
         lua.execute("__addon_ns.Preview(false); step()")
         self.assertFalse(lua.eval("AutoArena_Frame:IsShown()"))
+
+
+    def test_the_preview_stays_out_of_a_match_and_an_arena_ends_it(self):
+        """Seen in play 2026-11-29: Preview in an arena showed nine rows."""
+        lua = arena()
+        lua.execute(f"enemy('{FOE}', {{ name = 'Foe' }}); plate('{FOE}'); __addon_ns.Preview(true); step()")
+        self.assertFalse(lua.eval("__addon_ns.previewing"))
+        self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 1)
+        self.assertTrue(lua.eval("heard('drag the enemy frame itself') ~= nil"))
+        outside = load(SAVED, setup="partySize = 1")
+        outside.execute("__addon_ns.Preview(true); step(); enter('Blood Ring', true); step()")
+        self.assertFalse(outside.eval("__addon_ns.previewing"))
+        self.assertEqual(outside.eval("#__addon_ns.Roster.list"), 0)
+        self.assertEqual(outside.eval("row(1).name.text"), "|cff8c8c8c?|r")
+
+    def test_the_frame_drags_out_of_combat_only_and_no_lock_is_left_behind(self):
+        """2026-11-29: "I couldnt move the enemyframes ingame"; a lock kept by
+        events stayed shut after a match left in combat."""
+        lua = arena()
+        lua.execute("inCombat = true; row(1):GetScript('OnDragStart')()")
+        self.assertFalse(lua.eval("AutoArena_Frame.moving == true"))
+        lua.execute("enter(nil); inCombat = false; enter('Blood Ring', true); row(1):GetScript('OnDragStart')()")
+        self.assertTrue(lua.eval("AutoArena_Frame.moving == true"))
 
 
 class AtRest(unittest.TestCase):
