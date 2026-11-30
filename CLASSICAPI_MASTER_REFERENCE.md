@@ -3512,8 +3512,17 @@ Per-addon memory and CPU, as in later clients:
   (owning addon name, `nil` for game code, a hex string for `/run` code).
 - The `TOTAL_MEM_*_ABBR` and `ADDON_MEM_*_ABBR` strings exist too.
 
-Use: `!ErrorLog`'s per-addon CPU and memory report can read these instead of
-estimating. It must not turn `scriptProfile` on by itself; the player does.
+- `C_AddOnProfiler` (1.24): each addon's script time per tick, always on, no
+  `scriptProfile`: `GetAddOnMetric(folder, metric)`, `GetApplicationMetric`,
+  `GetOverallMetric`, `GetTopKAddOnsForMetric(metric, k)`. `metric` 0 session
+  average, 1 the last 60 ticks, 3 the last tick, 4 peak, 5-11 ticks over 1, 5,
+  10, 50, 100, 500, 1000 ms. Blizzard's and ClassicAPI's own addons are 0; a
+  nested script counts for the outer one; the values survive a `/reload`.
+
+Use: `!ErrorLog` (1.0, 2026-11-30) reads `C_AddOnProfiler` for each addon's CPU
+(the last 60 ticks, summed every 60 ticks while profiling; the session figures in
+the report and at logout). It never turns `scriptProfile` on; its own hooks time
+memory, calls over 5 ms and the stutter's handlers.
 
 ## Soft interact highlight
 

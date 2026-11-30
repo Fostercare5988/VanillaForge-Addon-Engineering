@@ -1,0 +1,183 @@
+"""!ErrorLog 1.0: the stutter profiler (spec K4-K9, N1, N3, N4; C_AddOnProfiler
+for each addon's CPU, read again at the build, 2026-11-30)."""
+import unittest
+from el_env import load, walk
+
+
+def ready(lua):
+    """Past the 5 quiet seconds after the loading screen, frames walked."""
+    lua.execute("now = now + 6")
+    walk(lua)
+
+
+class Off(unittest.TestCase):
+    def test_nothing_runs_or_is_hooked_at_rest(self):
+        lua = load(setup="realHook, realAfter = hooksecurefunc, C_Timer.After")
+        lua.execute('f = addonFrame("Raid", "Interface\\\\AddOns\\\\Raid\\\\Grid.lua:40") '
+                    'fire("ZONE_CHANGED_NEW_AREA") fire("PLAYER_ENTERING_WORLD") for _ = 1, 10 do step(0.5) end')
+        self.assertEqual(lua.eval("(function() local n = 0 for _, w in ipairs(widgets) do "
+                                  "if w.scripts.OnUpdate then n = n + 1 end n = n + hooks(w) end return n end)()"), 0)
+        self.assertTrue(lua.eval("hooksecurefunc == realHook and C_Timer.After == realAfter"))
+        self.assertEqual(lua.eval("#timers"), 0)
+        self.assertEqual(lua.eval("chat[1]"), None)
+
+    def test_the_report_shows_the_games_own_counts(self):
+        lua = load(setup="metrics.Raid = { [0] = 0.4, [4] = 120, [9] = 2 } metrics.Bags = { [0] = 0.1, [4] = 30, [9] = 0 }")
+        body = lua.eval("report()")
+        self.assertIn("every frame: 8.5 ms on average, longest 310 ms, 4 of 100 ms or more", body)
+        self.assertLess(body.index("Raid"), body.index("Bags"), "the longest frame first")
+        self.assertIn("is off", lua.eval("(select(2, EL.Report()))"))
+
+    def test_logout_saves_the_games_counts_even_when_off(self):
+        lua = load(setup="metrics.Raid = { [0] = 0.4, [4] = 120, [9] = 2 }")
+        lua.execute('fire("PLAYER_LOGOUT")')
+        self.assertEqual(lua.eval("ErrorLog_DB.addons.Raid.over100"), 2)
+        self.assertEqual(lua.eval("ErrorLog_DB.game.peak"), 310)
+        self.assertIsNone(lua.eval("ErrorLog_DB.cpu"))
+
+
+class Timing(unittest.TestCase):
+    def setUp(self):
+        self.lua = load(profile=True)
+        self.lua.execute('''
+            raidFn = function() spend(3) alloc(2) end
+            raidFrame = addonFrame("Raid", "Interface\\\\AddOns\\\\Raid\\\\Grid.lua:40", "OnEvent", raidFn)
+            raidFrame:RegisterEvent("UNIT_HEALTH")
+            gameFrame = CreateFrame("Frame", "PlayerFrame")
+            gameFrame.source = "Interface\\\\FrameXML\\\\PlayerFrame.xml:4"
+            gameFrame:SetScript("OnUpdate", function() spend(1) end)
+            gameFrame:SetScript("OnShow", function() spend(1) end)
+            gameFrame:SetScript("OnHide", function() spend(1) end)
+        ''')
+        ready(self.lua)
+
+    def test_every_script_is_timed_and_getscript_is_untouched(self):
+        lua = self.lua
+        self.assertTrue(lua.eval("raidFrame:GetScript('OnEvent') == raidFn"))
+        self.assertEqual(lua.eval("hooks(raidFrame)"), 2)
+        self.assertEqual(lua.eval("hooks(gameFrame)"), 6)
+        self.assertIn("timed", lua.eval("(select(2, EL.Report()))").lower())
+
+    def test_a_slow_frame_is_saved_with_what_ran(self):
+        lua = self.lua
+        lua.execute('zone, party, combat = "Arathi Basin", 3, 1 '
+                    'spend(140) fire("UNIT_HEALTH", "party1") fire("UNIT_HEALTH", "party2") '
+                    'gameFrame:Hide() step(0.016)')
+        h = "ErrorLog_DB.hitches[1]"
+        self.assertEqual(lua.eval(f"{h}.zone"), "Arathi Basin")
+        self.assertEqual((lua.eval(f"{h}.group"), lua.eval(f"{h}.combat")), ("party", True))
+        self.assertGreater(lua.eval(f"{h}.ms"), 140)
+        # two events at 3, the OnHide, and PlayerFrame's OnUpdate that ran after the last tick
+        self.assertAlmostEqual(lua.eval(f"{h}.lua"), 8, places=3)
+        self.assertTrue(lua.eval(f"{h}.top").startswith("Raid 6.0 ms over 2 calls (worst Grid.lua:40 OnEvent)"))
+        self.assertIn("FrameXML 2.0 ms over 2 calls (worst PlayerFrame.xml:4 OnUpdate)", lua.eval(f"{h}.top"))
+        self.assertEqual(lua.eval(f"{h}.events"), "UNIT_HEALTH x2")
+        self.assertEqual(lua.eval(f"{h}.fires"), 2)
+        self.assertGreaterEqual(lua.eval(f"{h}.gap"), 140)
+        self.assertEqual(lua.eval(f"{h}.gapFrom"), "FrameXML PlayerFrame.xml:4 OnUpdate")
+        self.assertEqual(lua.eval(f"{h}.gapTo"), "Raid Grid.lua:40 OnEvent")
+        self.assertEqual(lua.eval(f"{h}.evTo"), "UNIT_HEALTH")
+
+    def test_back_to_back_slow_frames_are_one_run(self):
+        lua = self.lua
+        lua.execute('for i = 1, 3 do spend(100 + i * 10) step(0.016) end step(0.016) spend(150) step(0.016)')
+        self.assertEqual(lua.eval("#ErrorLog_DB.hitches"), 2)
+        self.assertEqual(lua.eval("ErrorLog_DB.hitches[2].frames"), 3)
+        self.assertGreater(lua.eval("ErrorLog_DB.hitches[2].ms"), 130)
+        self.assertEqual(lua.eval("ErrorLog_DB.hitches[1].frames"), 1)
+
+    def test_nothing_is_saved_near_a_loading_screen_and_40_are_kept(self):
+        lua = self.lua
+        lua.execute('fire("PLAYER_ENTERING_WORLD") spend(500) step(0.016)')
+        self.assertEqual(lua.eval("#ErrorLog_DB.hitches"), 0)
+        lua.execute('now = now + 6 for i = 1, 41 do spend(200) step(0.016) step(0.016) end')
+        self.assertEqual(lua.eval("#ErrorLog_DB.hitches"), 40)
+
+    def test_a_nested_script_is_charged_to_its_own_addon(self):
+        lua = self.lua
+        lua.execute('''
+            bagFn = tag(function() spend(4) alloc(5) end, "Bags")
+            bag = CreateFrame("Frame") bag:SetScript("OnShow", bagFn) bag:Hide()
+            raidFrame:SetScript("OnEvent", tag(function() spend(2) alloc(1) bag:Show() end, "Raid"))
+            step(0.016) spend(150) fire("UNIT_HEALTH", "party1") step(0.016)''')
+        top = lua.eval("ErrorLog_DB.hitches[1].top")
+        self.assertIn("Bags 4.0 ms", top)
+        self.assertIn("Raid 2.0 ms", top)
+        lua.execute('fire("PLAYER_LOGOUT")')
+        self.assertGreater(lua.eval("ErrorLog_DB.garbage.Bags"), lua.eval("ErrorLog_DB.garbage.Raid"))
+
+    def test_a_handler_set_after_login_is_timed_and_one_removed_costs_nothing(self):
+        lua = self.lua
+        lua.execute('late = addonFrame("Bags", "Bag.lua:9", "OnUpdate", function() spend(1) end) step(0.016)')
+        self.assertEqual(lua.eval("hooks(late)"), 2)
+        lua.execute('late:SetScript("OnUpdate", nil) raidFrame:SetScript("OnEvent", nil) '
+                    'step(0.016) spend(150) fire("UNIT_HEALTH", "party1") step(0.016)')
+        self.assertEqual(lua.eval("ErrorLog_DB.hitches[1].lua"), 1, "PlayerFrame's OnUpdate only")
+
+    def test_a_garbage_collection_names_the_innermost_call(self):
+        lua = self.lua
+        lua.execute('raidFrame:SetScript("OnEvent", tag(function() alloc(500) collect(3000) spend(120) end, "Raid")) '
+                    'step(0.016) fire("UNIT_HEALTH", "party1") step(0.016)')
+        h = "ErrorLog_DB.hitches[1]"
+        self.assertEqual(lua.eval(f"{h}.gcIn"), "Raid")
+        self.assertGreater(lua.eval(f"{h}.gc"), 2)
+        s = lua.eval("ErrorLog_DB.slow['Raid Grid.lua:40 OnEvent']")
+        self.assertTrue(s.gc)
+        self.assertEqual(s.event, "UNIT_HEALTH")
+
+    def test_calls_over_5_ms_are_listed_up_to_200(self):
+        lua = self.lua
+        lua.execute('for i = 1, 210 do local f = addonFrame("Bags", "Bag.lua:" .. i, "OnShow", function() spend(6) end) '
+                    'f:Hide() end for _ = 1, 4 do step(0.016) end '
+                    'for _, w in ipairs(widgets) do if w.source and string.find(w.source, "^Bag") then w:Show() end end')
+        self.assertEqual(lua.eval("(function() local n = 0 for _ in pairs(ErrorLog_DB.slow) do n = n + 1 end return n end)()"), 200)
+
+    def test_logout_saves_the_numbers_and_lag_clear_empties_them(self):
+        lua = self.lua
+        lua.execute('metrics.Raid = { [1] = 0.5, [4] = 40, [9] = 0 } '
+                    'for _ = 1, 120 do fire("UNIT_HEALTH", "party1") step(0.016) end fire("PLAYER_LOGOUT")')
+        db = "ErrorLog_DB"
+        self.assertGreater(lua.eval(f"{db}.seconds"), 1)
+        # two samples of the last 60 ticks at 0.5 ms each, over the seconds since start
+        self.assertAlmostEqual(lua.eval(f"{db}.cpu.Raid * {db}.seconds"), 60, places=3)
+        self.assertGreater(lua.eval(f"{db}.garbage.Raid"), 0)
+        self.assertIsNotNone(lua.eval(f"{db}.garbageBy['Raid Grid.lua:40 OnEvent']"))
+        self.assertGreater(lua.eval(f"{db}.coverage.scripts"), 3)
+        lua.execute('SlashCmdList.ERRORLOGLAG("clear")')
+        self.assertIsNone(lua.eval(f"{db}.cpu"))
+        self.assertEqual(lua.eval(f"#{db}.hitches"), 0)
+        self.assertIn("SLOWEST CALLS", lua.eval("report()"))
+
+    def test_timers_and_hooks_are_timed_by_the_line_that_set_them(self):
+        lua = self.lua
+        lua.execute('''
+            stackLine = "Interface\\\\AddOns\\\\Raid\\\\Grid.lua:127: in function <x>"
+            tick = tag(function(h) got = h spend(7) end, "Raid")
+            t = C_Timer.NewTimer(1, tick)
+            stackLine = "Interface\\\\AddOns\\\\Bags\\\\Bag.lua:12: in function <x>"
+            hooksecurefunc("Foo", tag(function() spend(6) end, "Bags"))
+            step(1) ''')
+        self.assertTrue(lua.eval("got == t"), "the timer still gets its handle")
+        self.assertEqual(lua.eval("ErrorLog_DB.slow['Raid Grid.lua:127 timer'].worst"), 7)
+        self.assertEqual(lua.eval("EL and 1"), 1)
+
+    def test_an_error_in_a_timed_timer_reaches_the_log_and_stops_nothing(self):
+        lua = self.lua
+        lua.execute('C_Timer.After(0, tag(function() error("tick broke") end, "Raid")) '
+                    'C_Timer.After(0, function() second = true end) step(0.016)')
+        self.assertIn("tick broke", lua.eval("ErrorLog_DB.errors[1].msg"))
+        self.assertTrue(lua.eval("second"))
+        lua.execute('spend(150) fire("UNIT_HEALTH", "party1") step(0.016)')
+        self.assertAlmostEqual(lua.eval("ErrorLog_DB.hitches[1].lua"), 4, places=3, msg="the stack closed")
+
+    def test_a_profiled_call_makes_no_garbage(self):
+        lua = self.lua
+        lua.execute('for _ = 1, 50 do fire("UNIT_HEALTH", "party1") step(0.016) end '
+                    'collectgarbage("collect") collectgarbage("stop") before = collectgarbage("count") '
+                    'for _ = 1, 500 do fire("UNIT_HEALTH", "party1") end '
+                    'grown = collectgarbage("count") - before collectgarbage("restart")')
+        self.assertLess(lua.eval("grown"), 2, "KB for 500 timed calls")
+
+
+if __name__ == "__main__":
+    unittest.main()
