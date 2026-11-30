@@ -181,34 +181,51 @@ class Handles(unittest.TestCase):
 
 
 class EnergyTicks(unittest.TestCase):
-    def test_animates_only_while_it_shows(self):
+    def test_runs_only_while_it_shows(self):
         lua = load()
-        self.assertIsNotNone(lua.eval("tickLine().scripts.OnUpdate"))
+        self.assertTrue(lua.eval("tickClock():IsShown()"))
         lua.execute("PlayerFrame:Hide()")
-        self.assertIsNone(lua.eval("tickLine().scripts.OnUpdate"))
+        self.assertFalse(lua.eval("tickClock():IsShown()"))
+        spans = lua.eval("count('SetTimeSpan')")
+        lua.execute("step(10)")
+        self.assertEqual(lua.eval("count('SetTimeSpan')"), spans, "hidden, it does not wake")
         lua.execute("PlayerFrame:Show()")
-        self.assertIsNotNone(lua.eval("tickLine().scripts.OnUpdate"))
+        self.assertTrue(lua.eval("tickClock():IsShown()"))
         lua.execute("settingsWindow.use('UnitFrames_energyTicks', false)")
-        self.assertIsNone(lua.eval("tickLine().scripts.OnUpdate"))
+        self.assertFalse(lua.eval("tickClock():IsShown()"))
 
     def test_rage_shows_no_line(self):
         lua = load(setup="unit('player', 'Grom', 'WARRIOR', { power = 1 })")
-        self.assertIsNone(lua.eval("tickLine().scripts.OnUpdate"))
+        self.assertFalse(lua.eval("tickClock():IsShown()"))
+
+    def test_the_engine_moves_the_line_and_lua_wakes_once_a_tick(self):
+        # /lag 2026-11-30: 1.4 ms/s, the line's OnUpdate (Energy.lua) every frame.
+        lua = load()
+        start = lua.eval("(tickSpan())")
+        spans = lua.eval("count('SetTimeSpan')")
+        lua.execute("for i = 1, 100 do step(0.1) end")  # ten seconds at ten frames a second
+        self.assertLessEqual(lua.eval("count('SetTimeSpan')") - spans, 6, "one span a tick, not one a frame")
+        now, first = lua.eval("now"), lua.eval("(tickSpan())")
+        self.assertTrue(first <= now < first + 2 and first > start, "the span runs on, holding now")
+        self.assertEqual(lua.eval("(select(2, tickSpan()))"), 2)
 
     def test_a_tick_sets_the_clock_and_a_spells_energy_does_not(self):
         lua = load(setup="unit('player', 'Claude', 'ROGUE', { mana = 50 })")
+        self.assertFalse(lua.eval("tickFlash():IsPlaying()"), "no flash before a real tick")
         lua.execute("step(0.7); units.player.mana = 70; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
-        self.assertAlmostEqual(lua.eval("(F.Tick())"), 100.7)
+        self.assertAlmostEqual(lua.eval("(tickSpan())"), 100.7)
+        self.assertTrue(lua.eval("tickFlash():IsPlaying()"), "the tick flashes")
+        self.assertAlmostEqual(lua.eval("tickFlash().offset"), 0.2)
         lua.execute("step(1.0); fire('SPELL_ENERGIZE_ON_SELF', '0xClaude', '0xClaude', 1, 3, 20, 0)")
         lua.execute("units.player.mana = 90; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
-        self.assertAlmostEqual(lua.eval("(F.Tick())"), 100.7, msg="Relentless Strikes' energy is not a tick")
+        self.assertAlmostEqual(lua.eval("(tickSpan())"), 100.7, msg="Relentless Strikes' energy is not a tick")
 
     def test_mana_spent_waits_five_seconds(self):
         lua = load(setup="unit('player', 'Ann', 'PRIEST', { power = 0, mana = 500, maxMana = 1000 })")
         lua.execute("units.player.mana = 400; fire('UNIT_POWER_UPDATE', 'player')")
-        self.assertEqual(lua.eval("(select(2, F.Tick()))"), 5)
+        self.assertEqual(lua.eval("(select(2, tickSpan()))"), 5)
         lua.execute("step(5.1)")
-        self.assertEqual(lua.eval("(select(2, F.Tick()))"), 2)
+        self.assertEqual(lua.eval("(select(2, tickSpan()))"), 2)
 
 
 if __name__ == "__main__":

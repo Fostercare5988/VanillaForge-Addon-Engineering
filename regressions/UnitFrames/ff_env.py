@@ -1,9 +1,6 @@
-"""UnitFrames 1.0 (a rebuild: the unit frames of the old Tweaks)
-on the shared game model (wowkit).
-
-The addon lives outside AddOns while the old Tweaks plays
-(`Interface/Rebuild/UnitFrames`); point VANILLAFORGE_ADDON_ROOT at it
-(tools/audit_addon.py does when given that folder).
+"""UnitFrames (the rebuild of the old Tweaks' unit frames) on the shared game
+model (wowkit). VANILLAFORGE_ADDON_ROOT names the addon's folder
+(tools/audit_addon.py sets it when given that folder).
 
 The stock frames are modelled from the client's FrameXML (.private/framexml):
 BuffFrame.lua's BuffButton_Update and BuffFrame_Enchant_OnUpdate as they run,
@@ -26,6 +23,7 @@ MOCK = r'''
 CLASSIC_API_VERSION = 12100
 STANDARD_TEXT_FONT = 'Fonts\\FRIZQT__.TTF'
 MAX_PARTY_MEMBERS, BUFF_WARNING_TIME, SHOW_BUFF_DURATIONS = 4, 31, '1'
+BUFF_FLASH_TIME_ON, BUFF_MIN_ALPHA = 0.75, 0.3
 NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 }
 calls = {}
 function count(name) return calls[name] or 0 end
@@ -55,6 +53,16 @@ function Widget:GetFrameLevel() return 1 end
 function Widget:SetDontSavePosition(on) self.dontSave = on end
 function Widget:SetDrawLayer(layer) self.layer = layer end
 function Widget:SetEnabled(on) if on then self:Enable() else self:Disable() end end -- API.md button:SetEnabled
+-- Animation groups (API.md, AnimationGroup): the engine plays them; here, whether one plays.
+function Widget:CreateAnimationGroup()
+    local g = newWidget('AnimationGroup', nil, self)
+    function g:Play(reverse, offset) self.playing, self.offset = true, offset or 0; hit('Play') end
+    function g:Restart(reverse, offset) self:Play(reverse, offset) end
+    function g:Stop() self.playing = nil end
+    function g:IsPlaying() return self.playing and true or false end
+    function g:CreateAnimation() return newWidget('Animation', nil, self) end
+    return g
+end
 function Widget:CreateTexture(name, layer)
     local t = newWidget('Texture', name, self)
     t.layer = layer
@@ -110,7 +118,7 @@ function AbbreviateNumbers(n) if n >= 1000 then return string.format('%.1fK', ma
 Enum = { NumericRuleFormatRounding = { Up = 1 }, StatusBarInterpolation = { Immediate = 0 },
     StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 } }
 C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function(self, b) self.breakpoints = b end } end }
-C_DurationUtil = { CreateDuration = function() return { SetTimeSpan = function(self, a, b) self.span = { a, b } end } end }
+C_DurationUtil = { CreateDuration = function() return { SetTimeSpan = function(self, a, b) self.span = { a, b }; hit('SetTimeSpan') end } end }
 
 -- Spells: spells[id or name] = { name, icon, id }; book[id] = slot; cooldowns[slot] = { start, duration };
 -- base[id] = the spell's own cooldown in ms (GetSpellBaseCooldown; 0 for the global one only).
@@ -343,10 +351,14 @@ function listening(w)
     table.sort(out)
     return table.concat(out, ',')
 end
--- The frame that listens to `e`; a frame's Ctrl+Shift handle; the energy line.
+-- The frame that listens to `e`; a frame's Ctrl+Shift handle; the energy line's
+-- clock (the unseen timer bar its line rides) and the start and period it shows.
+-- The tick flash: the animation of the power bar's pulse texture.
 function listener(e) for _, w in ipairs(widgets) do if w.events[e] then return w end end end
 function handleOf(f) for _, w in ipairs(widgets) do if w.parent == f and w.scripts.OnMouseDown then return w end end end
-function tickLine() for _, w in ipairs(widgets) do if w.parent == PlayerFrameManaBar and w.kind == 'Frame' then return w end end end
+function tickClock() for _, w in ipairs(widgets) do if w.parent == PlayerFrameManaBar and w.kind == 'StatusBar' then return w end end end
+function tickSpan() local s = tickClock().timer[1].span; return s[1], s[2] - s[1] end
+function tickFlash() for _, w in ipairs(widgets) do if w.kind == 'AnimationGroup' and w.parent.parent == PlayerFrameManaBar then return w end end end
 -- The class fill a frame's addon texture on BORDER shows: its red, or "hidden".
 function fill(f)
     for _, t in ipairs(f.textures or {}) do

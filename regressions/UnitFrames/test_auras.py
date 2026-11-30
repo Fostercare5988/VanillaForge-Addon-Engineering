@@ -44,16 +44,15 @@ class Rows(unittest.TestCase):
         # Review 2026-11-18: they were drawn at every target aura change, then hidden.
         self.assertIsNone(lua.eval("TargetFrame.events.UNIT_AURA"))
 
-    def test_borders_buffs_dark_debuffs_in_their_dispel_colour_and_off(self):
+    def test_borders_buffs_dark_debuffs_in_their_dispel_colour(self):
         lua = load(setup="aura('player', 'HELPFUL', { name = 'Fort', icon = 'fort' })"
                          "; aura('player', 'HARMFUL', { name = 'Poly', icon = 'poly', dispel = 'Magic' })")
         buff, debuff = "UnitFramesPlayerBuffs.buttons[1]", "UnitFramesPlayerDebuffs.buttons[1]"
         self.assertTrue(lua.eval(f"{buff}.edge:IsShown()"))
+        self.assertFalse(lua.eval(f"{buff}.overlay:IsShown()"))
         self.assertTrue(lua.eval(f"{debuff}.overlay:IsShown()"))
+        self.assertFalse(lua.eval(f"{debuff}.edge:IsShown()"))
         self.assertEqual(lua.eval(f"{debuff}.overlay.color[1]"), 0.2)
-        lua.execute("settingsWindow.use('UnitFrames_buffBorders', false); settingsWindow.use('UnitFrames_debuffBorders', false)")
-        self.assertFalse(lua.eval(f"{buff}.edge:IsShown()"))
-        self.assertFalse(lua.eval(f"{debuff}.overlay:IsShown()"))
 
     def test_a_row_switched_off_hides_at_once(self):
         lua = load(setup="aura('player', 'HELPFUL', { name = 'Fort', icon = 'fort' })")
@@ -77,20 +76,27 @@ class TopRight(unittest.TestCase):
         self.assertIsNone(lua.eval("BuffButton0.scripts.OnUpdate"))
         self.assertIsNone(lua.eval("BuffButton1.scripts.OnUpdate"))
         lua.execute("step(0.1)")
-        self.assertEqual(lua.eval("count('BuffButton_OnUpdate')"), 1, "only the flashing debuff")
+        self.assertEqual(lua.eval("count('BuffButton_OnUpdate')"), 0, "the flashing debuff too")
 
-    def test_the_stock_redraw_runs_while_it_flashes_or_holds_the_tooltip(self):
+    def test_the_engine_flashes_the_last_seconds_and_the_stock_redraw_only_holds_the_tooltip(self):
+        # /lag lead 2026-11-30: a flashing button ran its stock redraw (a new time
+        # string) and BuffFrame's clock every frame, all fight long for Slice and Dice.
         lua = self.lua
-        self.assertIsNotNone(lua.eval("BuffButton24.scripts.OnUpdate"), "20 s left: it flashes")
-        self.assertIsNotNone(lua.eval("BuffFrame.scripts.OnUpdate"), "the flash clock")
-        lua.execute("step(600 - 31 + 0.1)")
-        self.assertIsNotNone(lua.eval("BuffButton0.scripts.OnUpdate"), "Fort's last 31 seconds")
-        lua.execute("playerBuffs.HELPFUL[1] = nil; playerBuffs.HARMFUL = {}; playerAuras()")
+        self.assertTrue(lua.eval("BuffButton24.flash:IsPlaying()"), "20 s left: it flashes")
+        self.assertIsNone(lua.eval("BuffButton24.scripts.OnUpdate"))
         self.assertIsNone(lua.eval("BuffFrame.scripts.OnUpdate"))
+        self.assertFalse(lua.eval("BuffButton0.flash:IsPlaying()"))
+        lua.execute("step(600 - 31 + 0.1)")
+        self.assertTrue(lua.eval("BuffButton0.flash:IsPlaying()"), "Fort's last 31 seconds")
+        self.assertIsNone(lua.eval("BuffButton0.scripts.OnUpdate"))
+        lua.execute("playerBuffs.HELPFUL[1] = nil; playerBuffs.HARMFUL = {}; playerAuras()")
+        self.assertFalse(lua.eval("BuffButton24.flash:IsPlaying()"))
         lua.execute("GameTooltip:SetOwner(BuffButton1); BuffButton1:GetScript('OnEnter')()")
         self.assertIsNotNone(lua.eval("BuffButton1.scripts.OnUpdate"))
+        self.assertIsNotNone(lua.eval("BuffFrame.scripts.OnUpdate"), "the tooltip's pace")
         lua.execute("GameTooltip:Hide(); BuffButton1:GetScript('OnLeave')()")
         self.assertIsNone(lua.eval("BuffButton1.scripts.OnUpdate"))
+        self.assertIsNone(lua.eval("BuffFrame.scripts.OnUpdate"))
 
     def test_the_tooltip_leaves_the_countdown_alone(self):
         lua = self.lua
@@ -109,7 +115,7 @@ class TopRight(unittest.TestCase):
             lua.execute(f"playerBuffs.HELPFUL[1].ends = now + 700 + {n}; playerAuras()")
         self.assertEqual(lua.eval("#timers"), before, "the wake is already sooner")
         lua.execute("step(700 + 4 - 31 + 0.1)")
-        self.assertIsNotNone(lua.eval("BuffButton0.scripts.OnUpdate"), "it still flashes on time")
+        self.assertTrue(lua.eval("BuffButton0.flash:IsPlaying()"), "it still flashes on time")
 
     def test_a_duration_that_arrives_later_reaches_the_icon(self):
         # 2026-11-18, Arathi Basin: the second Cheap Shot had no time at the top right.
@@ -124,6 +130,7 @@ class TopRight(unittest.TestCase):
     def test_a_buff_gone_before_it_flashes_wakes_nothing(self):
         lua = self.lua
         lua.execute("playerBuffs.HELPFUL = {}; playerBuffs.HARMFUL = {}; playerAuras(); step(600)")
+        self.assertFalse(lua.eval("BuffButton0.flash:IsPlaying()"))
         self.assertIsNone(lua.eval("BuffButton0.scripts.OnUpdate"))
         self.assertIsNone(lua.eval("BuffFrame.scripts.OnUpdate"))
 
@@ -176,8 +183,8 @@ class TopRight(unittest.TestCase):
     def test_debuff_borders_are_the_stock_dispel_border(self):
         lua = self.lua
         self.assertEqual(lua.eval("BuffButton24Border:GetAlpha()"), 1)
-        lua.execute("settingsWindow.use('UnitFrames_debuffBorders', false)")
-        self.assertEqual(lua.eval("BuffButton24Border:GetAlpha()"), 0)
+        self.assertFalse(lua.eval("BuffButton24.edge:IsShown()"))
+        self.assertTrue(lua.eval("BuffButton0.edge:IsShown()"), "a buff's dark edge")
 
 
 class Enchants(unittest.TestCase):
@@ -201,9 +208,11 @@ class Enchants(unittest.TestCase):
         # Review 2026-11-18: each poison charge re-anchored every buff and debuff button.
         self.assertEqual(lua.eval("(select(4, BuffButton0:GetPoint(1)))"), 7, "a charge moves only the enchants")
         lua.execute("step(1800 - 31 + 0.1)")
-        self.assertIsNotNone(lua.eval("TemporaryEnchantFrame.scripts.OnUpdate"), "it flashes")
+        self.assertTrue(lua.eval("TempEnchant2.flash:IsPlaying()"), "it flashes")
+        self.assertIsNone(lua.eval("TemporaryEnchantFrame.scripts.OnUpdate"), "drawn by the engine")
         lua.execute("enchant[16], enchant[17] = nil, nil; fire('WEAPON_ENCHANT_CHANGED')")
         self.assertFalse(lua.eval("TempEnchant1:IsShown() or TempEnchant2:IsShown()"))
+        self.assertFalse(lua.eval("TempEnchant2.flash:IsPlaying()"))
         self.assertIsNone(lua.eval("TemporaryEnchantFrame.scripts.OnUpdate"))
 
 

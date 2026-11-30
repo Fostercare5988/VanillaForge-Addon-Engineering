@@ -3,7 +3,7 @@ import unittest
 from ff_env import load, GLOBALS, MOCK
 
 SWITCHES = ("classColors", "targetCastbar", "energyTicks", "playerBuffs", "playerDebuffs", "targetBuffs",
-            "targetDebuffs", "topBuffs", "topDebuffs", "enchants", "buffBorders", "debuffBorders", "enchantBorders")
+            "targetDebuffs", "topBuffs", "topDebuffs", "enchants")
 
 
 class Page(unittest.TestCase):
@@ -24,6 +24,16 @@ class Page(unittest.TestCase):
             self.assertTrue(lua.eval(f"UnitFramesDB.{key}"), key)
         self.assertTrue(lua.eval("UnitFramesTopDebuffs:IsShown()"))
 
+    def test_a_retired_switch_is_cleared_and_the_saved_places_kept(self):
+        # The border switches retired 2026-11-30 (on for every character): the borders stay.
+        lua = load(saved="UnitFramesDB = { buffBorders = false, enchantBorders = true, castbar = { 700, -500 },"
+                         " minimapAngle = 40 }")
+        self.assertIsNone(lua.eval("UnitFramesDB.buffBorders"))
+        self.assertIsNone(lua.eval("UnitFramesDB.enchantBorders"))
+        self.assertEqual(lua.eval("UnitFramesDB.castbar[1]"), 700)
+        self.assertEqual(lua.eval("UnitFramesDB.minimapAngle"), 40)
+        self.assertIsNone(lua.eval("Settings.GetSetting('UnitFrames_buffBorders')"))
+
     def test_a_saved_choice_is_kept(self):
         lua = load(saved="UnitFramesDB = { enchants = false }")
         self.assertFalse(lua.eval("UnitFramesDB.enchants"))
@@ -38,7 +48,7 @@ class Page(unittest.TestCase):
 
 class AtRest(unittest.TestCase):
     def test_no_redraw_runs_each_frame_with_nothing_happening(self):
-        lua = load(setup="unit('player', 'Grom', 'WARRIOR', { power = 1 })")  # no tick line on rage
+        lua = load()  # a rogue: the energy line shows, drawn by the engine
         running = lua.eval("""(function()
             local out = {}
             for _, w in ipairs(widgets) do
@@ -63,7 +73,7 @@ class AtRest(unittest.TestCase):
             "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED",   # target cast bar
             "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
             "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
-            "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "UI_SCALE_CHANGED",
+            "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
             "SPELL_ENERGIZE_ON_SELF", "UNIT_DISPLAYPOWER", "UNIT_POWER_UPDATE",                  # energy ticks
             "UNIT_AURA_DELTA",                                                                   # auras
             "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED",                                     # enchants
