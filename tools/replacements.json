@@ -73,6 +73,7 @@
       "pattern": "\\bseterrorhandler\\s*\\(",
       "finding": "Replaces the Lua error handler, which hides errors from !ErrorLog.",
       "better": "Let errors through; !ErrorLog collects them (/err).",
+      "unless": "\\bGetErrorCallstackHeight\\s*\\(",
       "source": "VANILLAFORGE.md section 3"
     },
     {

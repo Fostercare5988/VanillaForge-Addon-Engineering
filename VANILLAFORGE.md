@@ -159,6 +159,10 @@ measuring tool:
   and which addon and line; garbage collections, whether they hit a stutter and
   inside which addon they started; Lua memory; and each addon's CPU and new Lua
   memory per second (the addons that make the most memory bring collections on).
+  The CPU is the game's own count (ClassicAPI's `C_AddOnProfiler`), always on:
+  even with the profiler off, `/lag` shows each addon's longest frame and its
+  frames of 100 ms or more since the game started (saved as `addons` and `game`).
+  The profiler times the game's own UI scripts too, as "FrameXML".
 - The data is saved in `WTF\Account\<account>\SavedVariables\!ErrorLog.lua` on
   `/reload` or logout, so it can be read directly.
 
