@@ -108,11 +108,32 @@ class Timing(unittest.TestCase):
 
     def test_a_handler_set_after_login_is_timed_and_one_removed_costs_nothing(self):
         lua = self.lua
-        lua.execute('late = addonFrame("Bags", "Bag.lua:9", "OnUpdate", function() spend(1) end) step(0.016)')
+        lua.execute('late = addonFrame("Bags", "Bag.lua:9", "OnUpdate", function() spend(1) end) '
+                    'for _ = 1, 20 do step(0.016) end')
         self.assertEqual(lua.eval("hooks(late)"), 2)
         lua.execute('late:SetScript("OnUpdate", nil) raidFrame:SetScript("OnEvent", nil) '
                     'step(0.016) spend(150) fire("UNIT_HEALTH", "party1") step(0.016)')
         self.assertEqual(lua.eval("ErrorLog_DB.hitches[1].lua"), 1, "PlayerFrame's OnUpdate only")
+
+    def test_after_the_first_pass_the_walk_is_slow(self):
+        # 1.0.0 as built walked 100 frames a tick for good: 34 ms/s of its own at
+        # 100 fps in play (2026-11-30). Now 100 a tick until a pass ends, then 10.
+        lua = load(profile=True, setup='for i = 1, 300 do CreateFrame("Frame") end')
+        lua.execute('''
+            calls = 0
+            local enumerate = EnumerateFrames
+            EnumerateFrames = function(f) calls = calls + 1 return enumerate(f) end
+            step(0.016) first = calls
+            for _ = 1, 10 do step(0.016) end
+            calls = 0 step(0.016)''')
+        self.assertEqual(lua.eval("first"), 100, "the first pass is fast")
+        self.assertLessEqual(lua.eval("calls"), 11, "then slow")
+
+    def test_a_slow_frame_without_events_has_no_event_pause(self):
+        lua = self.lua
+        lua.execute('spend(150) step(0.016)')
+        self.assertIsNone(lua.eval("ErrorLog_DB.hitches[1].evGap"))
+        self.assertNotIn("between events", lua.eval("report()"))
 
     def test_a_garbage_collection_names_the_innermost_call(self):
         lua = self.lua
@@ -128,7 +149,7 @@ class Timing(unittest.TestCase):
     def test_calls_over_5_ms_are_listed_up_to_200(self):
         lua = self.lua
         lua.execute('for i = 1, 210 do local f = addonFrame("Bags", "Bag.lua:" .. i, "OnShow", function() spend(6) end) '
-                    'f:Hide() end for _ = 1, 4 do step(0.016) end '
+                    'f:Hide() end for _ = 1, 30 do step(0.016) end '  # the slow walk reaches them
                     'for _, w in ipairs(widgets) do if w.source and string.find(w.source, "^Bag") then w:Show() end end')
         self.assertEqual(lua.eval("(function() local n = 0 for _ in pairs(ErrorLog_DB.slow) do n = n + 1 end return n end)()"), 200)
 
