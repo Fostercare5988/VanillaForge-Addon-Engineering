@@ -60,6 +60,7 @@ function Widget:CreateAnimationGroup()
     function g:Restart(reverse, offset) self:Play(reverse, offset) end
     function g:Stop() self.playing = nil end
     function g:IsPlaying() return self.playing and true or false end
+    function g:SetIgnoreFramerateThrottle(on) self.smooth = on end
     function g:CreateAnimation() return newWidget('Animation', nil, self) end
     return g
 end
@@ -359,6 +360,16 @@ function handleOf(f) for _, w in ipairs(widgets) do if w.parent == f and w.scrip
 function tickClock() for _, w in ipairs(widgets) do if w.parent == PlayerFrameManaBar and w.kind == 'StatusBar' then return w end end end
 function tickSpan() local s = tickClock().timer[1].span; return s[1], s[2] - s[1] end
 function tickFlash() for _, w in ipairs(widgets) do if w.kind == 'AnimationGroup' and w.parent.parent == PlayerFrameManaBar then return w end end end
+-- Each part of the tick flash: "<playing> <smooth>", one per part.
+function tickFlashes()
+    local out = {}
+    for _, w in ipairs(widgets) do
+        if w.kind == 'AnimationGroup' and w.parent.parent == PlayerFrameManaBar then
+            out[#out + 1] = tostring(w:IsPlaying()) .. ' ' .. tostring(w.smooth)
+        end
+    end
+    return table.concat(out, ',')
+end
 -- The class fill a frame's addon texture on BORDER shows: its red, or "hidden".
 function fill(f)
     for _, t in ipairs(f.textures or {}) do

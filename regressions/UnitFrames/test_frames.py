@@ -216,6 +216,9 @@ class EnergyTicks(unittest.TestCase):
         self.assertAlmostEqual(lua.eval("(tickSpan())"), 100.7)
         self.assertTrue(lua.eval("tickFlash():IsPlaying()"), "the tick flashes")
         self.assertAlmostEqual(lua.eval("tickFlash().offset"), 0.2)
+        # The player, 2026-11-30: "it used to flash more". The bright edge and a
+        # wash over the whole bar, each stepped every frame, not 30 times a second.
+        self.assertEqual(lua.eval("tickFlashes()"), "true true,true true")
         lua.execute("step(1.0); fire('SPELL_ENERGIZE_ON_SELF', '0xClaude', '0xClaude', 1, 3, 20, 0)")
         lua.execute("units.player.mana = 90; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
         self.assertAlmostEqual(lua.eval("(tickSpan())"), 100.7, msg="Relentless Strikes' energy is not a tick")
