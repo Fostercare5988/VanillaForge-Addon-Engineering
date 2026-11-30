@@ -2348,6 +2348,10 @@ C_UnitAuras.RegisterComboDuration
 C_UnitAuras.RegisterAuraDurationModifierByTrigger
 ```
 
+1.24.2: `RegisterAuraDurationModifierByTrigger` takes an optional last
+`requiredSpellID` (a talent rank the player must know when the trigger lands;
+follows talent changes without a new registration).
+
 Aura helpers:
 
 ```lua
@@ -3540,6 +3544,15 @@ right now. No API; README now lists soft interact, enemy and friend as one
 - `C_PlayerCache.GetPlayerInfoByName` adds a step after the friends list: the
   engine's session name cache (chat senders, group members, players seen).
   It works with the persistent cache off. Every step now ignores case.
+- 1.24.2: `GetPlayerInfoByGUID` and `UnitNameFromGUID` ask the server on a
+  miss. The call returns `nil` (or the persistent cache's entry); a later call
+  returns the player once the answer is in. One query per player, so calling
+  each frame is fine. An unknown GUID stays `nil`.
+- 1.24.2: `C_PlayerInfo.RequestLoadPlayerDataByGUID(guid)` asks for the name,
+  class, race and sex and fires `PLAYER_DATA_LOAD_RESULT(guid, success)` once per
+  call (during the call when cached; `false` after three unanswered queries).
+  `C_PlayerInfo.IsPlayerDataCachedByGUID(guid)` checks without asking. Use these
+  instead of polling when an addon must act the moment a name arrives.
 
 ## Binding modifiers
 

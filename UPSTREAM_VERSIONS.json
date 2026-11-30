@@ -1,21 +1,21 @@
 {
   "classicapi": {
-    "minimum_version": "1.24.1",
-    "reference_version": "1.24.1",
+    "minimum_version": "1.24.2",
+    "reference_version": "1.24.2",
     "repository": "brues-code/ClassicAPI",
-    "reference_commit": "19f2966b542d077829bad982f1e655e96df2b37c",
+    "reference_commit": "0a41928427f5589451ec6d4a701378051c06fbd0",
     "file_shas": {
-      "docs/API.md": "8e86a4790790c185ce7e429fa39ad27cc6eeb1ff",
-      "README.md": "ace1636b20e4a9016b3e29d5ee5e9c86b8883376"
+      "docs/API.md": "b847dd60c6deb0ee5a44fee8f82dedd486e80529",
+      "README.md": "0f7f43c005e83a6ab2ff084c8e3e3b9051ef15e9"
     },
     "release_provenance": {
-      "tag": "v1.24.1",
-      "tag_object": "5f58b7febbae4342481d2ba9109d96d2d7e44a74",
-      "commit": "19f2966b542d077829bad982f1e655e96df2b37c",
-      "published_at": "2026-11-29T05:28:50Z",
-      "dll_asset_id": 807225526,
-      "dll_size_bytes": 3494400,
-      "dll_sha256": "1cac9fa293348c141d1db8c0f4766388b0a701616f85b9039c5e464a6b7ebb7e"
+      "tag": "v1.24.2",
+      "tag_object": "1d329c6c662f9f5a99220dbaa5eb5f21fa2a4b0b",
+      "commit": "0a41928427f5589451ec6d4a701378051c06fbd0",
+      "published_at": "2026-11-30T02:01:25Z",
+      "dll_asset_id": 810699813,
+      "dll_size_bytes": 3500032,
+      "dll_sha256": "1b3155b5b862e378006065794a5e37736d1247e591da072c67d8cf7f5e27e6bf"
     }
   },
   "superwow": {
@@ -44,8 +44,7 @@
   "nampower": {
     "minimum_version": "4.6.1",
     "repository": "brues-code/nampower",
-    "branch": "brues",
-    "reference_commit": "99d8d36c75d994b879ee030e699e15ae08b94ec2",
+    "reference_commit": "2c7f51cd436e9b0ce88271e84ce5a77c19f2c23b",
     "file_shas": {
       "README.md": "ac68a5b0a51952a512c3703feaf0fc8b21845779",
       "SCRIPTS.md": "ca4b56093a9cbeafc64eeff67d9ef142e8922966",
@@ -56,9 +55,7 @@
       "nampower/misc_scripts.cpp": "a70ccf42e5102f4c6e61e8455481dc322dbb2a06",
       "nampower/spellevents.cpp": "e4b8085414a63e948006ef7248ceb70b9e0595c7"
     },
-    "minimum_version_scope": "the brues branch of brues-code/nampower is the only NamPower; no other fork or release is used",
     "reference_version": "4.6.1",
-    "runtime_version": "4.6.1",
     "tracked_files": [
       "README.md",
       "SCRIPTS.md",
@@ -68,7 +65,15 @@
       "nampower/main.hpp",
       "nampower/misc_scripts.cpp",
       "nampower/spellevents.cpp"
-    ]
+    ],
+    "release_provenance": {
+      "tag": "v4.6.1",
+      "commit": "2c7f51cd436e9b0ce88271e84ce5a77c19f2c23b",
+      "published_at": "2026-08-22T21:17:10Z",
+      "dll_asset_id": 525454585,
+      "dll_size_bytes": 1058816,
+      "dll_sha256": "304bdb35bc00b18ee092b3bc01195319f717c37d9c6babe6775e8fe278229d22"
+    }
   },
   "unitxp_sp3": {
     "minimum_version": "89",

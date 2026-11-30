@@ -11,7 +11,7 @@
 > - World of Warcraft 1.12.1, Build 5875, `Interface: 11200`
 > - ClassicAPI, the latest release (pinned in UPSTREAM_VERSIONS.json)
 > - SuperWoW v2.2+
-> - NamPower 4.6.1 (brues branch)
+> - NamPower, the latest release of brues-code/nampower (pinned in UPSTREAM_VERSIONS.json)
 > - UnitXP SP3 v89+
 > - DXVK runtime
 > - VanillaFixes / compatible DLL loader where required
@@ -293,13 +293,13 @@ here only if it is broadly reusable.
 
 ## 6. NamPower
 
-**Baseline:** 4.6.1 (brues branch)\
+**Baseline:** the latest release of brues-code/nampower (pinned in UPSTREAM_VERSIONS.json)\
 **Role:** casting/queueing and a large native API surface.
 
 NamPower is required in the canonical environment; it becomes an addon API
 dependency only when the addon consumes its capabilities.
 
-[SOURCE-VERIFIED] The only NamPower is the [brues branch of brues-code/nampower](https://github.com/brues-code/nampower/tree/brues), version 4.6.1 (its [version constants](https://github.com/brues-code/nampower/blob/99d8d36c75d994b879ee030e699e15ae08b94ec2/nampower/main.hpp#L28-L30), which `GetNampowerVersion()` returns). No other fork or release is used or documented here; the pinned commit is in `UPSTREAM_VERSIONS.json`.
+[SOURCE-VERIFIED] The only NamPower is [brues-code/nampower](https://github.com/brues-code/nampower) (branch `main`; its old `brues` branch was merged into it on 2026-11-30), taken by its releases like ClassicAPI: `python -B tools/upgrade_dll.py nampower` shows a new one, `--next` the unreleased work on `main`. The version comes from the release tag (`GetNampowerVersion()` returns it; a build off a tag reports 9999.99.99). No other fork is used or documented here; the pinned release is in `UPSTREAM_VERSIONS.json`.
 
 Current upstream documentation contains separate:
 
