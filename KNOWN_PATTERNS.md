@@ -463,6 +463,13 @@ while sharing an unsuitable draw layer.
 **Preferred direction:** use deliberate `BACKGROUND`, `BORDER`,
 `ARTWORK`, and `OVERLAY` placement plus frame levels where needed.
 
+A texture added to a stock StatusBar on `ARTWORK` shares the layer of the
+bar's own fill, which covers it wherever the bar is full. UnitFrames' energy
+line showed only on the empty part of the bar and never at 100% (2026-11-30,
+fixed with `OVERLAY`; the tests passed throughout, since the kit draws nothing).
+Before drawing on a stock frame, read its XML for the layer of what is
+already there.
+
 ------------------------------------------------------------------------
 
 ### KP-25 --- Dynamic Text Collision
