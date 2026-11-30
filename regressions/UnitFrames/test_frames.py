@@ -214,15 +214,23 @@ class EnergyTicks(unittest.TestCase):
         self.assertFalse(lua.eval("tickFlash():IsPlaying()"), "no flash before a real tick")
         lua.execute("step(0.7); units.player.mana = 70; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
         self.assertAlmostEqual(lua.eval("(tickSpan())"), 100.7)
-        self.assertTrue(lua.eval("tickFlash():IsPlaying()"), "the tick flashes")
-        self.assertAlmostEqual(lua.eval("tickFlash().offset"), 0.2)
-        # The player, 2026-11-30: "it used to flash more": the bright edge and a
-        # wash over the whole bar. With SetIgnoreFramerateThrottle (1.4.1) there
-        # was no flash at all in play, so the engine's own pace is kept.
-        self.assertEqual(lua.eval("tickFlashes()"), "true nil,true nil")
+        # The player, 2026-11-30: no flash at all in 1.4.0 to 1.4.2 (textures at
+        # alpha 0, restarted with an offset). Now as Auras' and Bags' animations,
+        # which show in play: shown at full alpha, played from the start, hidden after.
+        self.assertEqual(lua.eval("tickFlashes()"), "true true 1 0,true true 1 0")
+        lua.execute("finishFlashes()")
+        self.assertEqual(lua.eval("tickFlashes()"), "false false 1 0,false false 1 0")
         lua.execute("step(1.0); fire('SPELL_ENERGIZE_ON_SELF', '0xClaude', '0xClaude', 1, 3, 20, 0)")
         lua.execute("units.player.mana = 90; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
         self.assertAlmostEqual(lua.eval("(tickSpan())"), 100.7, msg="Relentless Strikes' energy is not a tick")
+
+    def test_each_tick_after_a_real_one_flashes_from_the_clock(self):
+        lua = load(setup="unit('player', 'Claude', 'ROGUE', { mana = 50 })")
+        lua.execute("step(0.7); units.player.mana = 70; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
+        lua.execute("finishFlashes(); step(1.8)")  # the next tick: no gain at full energy, the clock's wake
+        self.assertEqual(lua.eval("tickFlashes()"), "true true 1 0,true true 1 0")
+        lua.execute("settingsWindow.use('UnitFrames_energyTicks', false)")
+        self.assertEqual(lua.eval("tickFlashes()"), "false false 1 0,false false 1 0")
 
     def test_mana_spent_waits_five_seconds(self):
         lua = load(setup="unit('player', 'Ann', 'PRIEST', { power = 0, mana = 500, maxMana = 1000 })")
