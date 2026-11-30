@@ -48,7 +48,7 @@ class Page(unittest.TestCase):
 
 class AtRest(unittest.TestCase):
     def test_no_redraw_runs_each_frame_with_nothing_happening(self):
-        lua = load()  # a rogue: the energy line shows, drawn by the engine
+        lua = load(setup="unit('player', 'Grom', 'WARRIOR', { power = 1 })")  # no tick line on rage (it moves per frame)
         running = lua.eval("""(function()
             local out = {}
             for _, w in ipairs(widgets) do
@@ -73,7 +73,7 @@ class AtRest(unittest.TestCase):
             "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED",   # target cast bar
             "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
             "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
-            "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
+            "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "UI_SCALE_CHANGED",
             "SPELL_ENERGIZE_ON_SELF", "UNIT_DISPLAYPOWER", "UNIT_POWER_UPDATE",                  # energy ticks
             "UNIT_AURA_DELTA",                                                                   # auras
             "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED",                                     # enchants

@@ -60,8 +60,6 @@ function Widget:CreateAnimationGroup()
     function g:Restart(reverse, offset) self:Play(reverse, offset) end
     function g:Stop() self.playing = nil end
     function g:IsPlaying() return self.playing and true or false end
-    function g:SetIgnoreFramerateThrottle(on) self.smooth = on end
-    function g:Finish() self.playing = nil; if self.scripts.OnFinished then self.scripts.OnFinished(self) end end
     function g:CreateAnimation() return newWidget('Animation', nil, self) end
     return g
 end
@@ -120,7 +118,7 @@ function AbbreviateNumbers(n) if n >= 1000 then return string.format('%.1fK', ma
 Enum = { NumericRuleFormatRounding = { Up = 1 }, StatusBarInterpolation = { Immediate = 0 },
     StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 } }
 C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function(self, b) self.breakpoints = b end } end }
-C_DurationUtil = { CreateDuration = function() return { SetTimeSpan = function(self, a, b) self.span = { a, b }; hit('SetTimeSpan') end } end }
+C_DurationUtil = { CreateDuration = function() return { SetTimeSpan = function(self, a, b) self.span = { a, b } end } end }
 
 -- Spells: spells[id or name] = { name, icon, id }; book[id] = slot; cooldowns[slot] = { start, duration };
 -- base[id] = the spell's own cooldown in ms (GetSpellBaseCooldown; 0 for the global one only).
@@ -353,30 +351,10 @@ function listening(w)
     table.sort(out)
     return table.concat(out, ',')
 end
--- The frame that listens to `e`; a frame's Ctrl+Shift handle; the energy line's
--- clock (the unseen timer bar its line rides) and the start and period it shows.
--- The tick flash: the animation of the power bar's pulse texture.
+-- The frame that listens to `e`; a frame's Ctrl+Shift handle; the energy line.
 function listener(e) for _, w in ipairs(widgets) do if w.events[e] then return w end end end
 function handleOf(f) for _, w in ipairs(widgets) do if w.parent == f and w.scripts.OnMouseDown then return w end end end
-function tickClock() for _, w in ipairs(widgets) do if w.parent == PlayerFrameManaBar and w.kind == 'StatusBar' then return w end end end
-function tickSpan() local s = tickClock().timer[1].span; return s[1], s[2] - s[1] end
-function tickFlash() for _, w in ipairs(widgets) do if w.kind == 'AnimationGroup' and w.parent.parent == PlayerFrameManaBar then return w end end end
--- Each part of the tick flash: "<playing> <shown> <alpha> <offset>", one per part.
-function tickFlashes()
-    local out = {}
-    for _, w in ipairs(widgets) do
-        if w.kind == 'AnimationGroup' and w.parent.parent == PlayerFrameManaBar then
-            out[#out + 1] = tostring(w:IsPlaying()) .. ' ' .. tostring(w.parent:IsShown() and true or false)
-                .. ' ' .. w.parent:GetAlpha() .. ' ' .. w.offset
-        end
-    end
-    return table.concat(out, ',')
-end
-function finishFlashes()
-    for _, w in ipairs(widgets) do
-        if w.kind == 'AnimationGroup' and w.parent.parent == PlayerFrameManaBar and w.playing then w:Finish() end
-    end
-end
+function tickLine() for _, w in ipairs(widgets) do if w.parent == PlayerFrameManaBar and w.kind == 'Frame' then return w end end end
 -- The class fill a frame's addon texture on BORDER shows: its red, or "hidden".
 function fill(f)
     for _, t in ipairs(f.textures or {}) do
