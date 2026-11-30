@@ -182,6 +182,18 @@ class Timing(unittest.TestCase):
         self.assertEqual(lua.eval("ErrorLog_DB.slow['Raid Grid.lua:127 timer'].worst"), 7)
         self.assertEqual(lua.eval("EL and 1"), 1)
 
+    def test_a_timer_counts_for_its_addon_not_the_profiler(self):
+        # Review 2026-11-30: the game counts a timer for the addon that made it
+        # (### C_AddOnProfiler.GetAddOnMetric), and the real C_Timer is called by
+        # the profiler's wrapper, so the game put every addon's timers on !ErrorLog.
+        lua = self.lua
+        lua.execute('metrics["!ErrorLog"] = { [1] = 7 / 60 } '
+                    'C_Timer.After(0, tag(function() spend(7) end, "Raid")) '
+                    'for _ = 1, 60 do step(0.016) end fire("PLAYER_LOGOUT")')
+        db = "ErrorLog_DB"
+        self.assertAlmostEqual(lua.eval(f"{db}.cpu.Raid * {db}.seconds"), 7, places=3)
+        self.assertAlmostEqual(lua.eval(f"({db}.cpu['!ErrorLog'] or 0) * {db}.seconds"), 0, places=3)
+
     def test_an_error_in_a_timed_timer_reaches_the_log_and_stops_nothing(self):
         lua = self.lua
         lua.execute('C_Timer.After(0, tag(function() error("tick broke") end, "Raid")) '

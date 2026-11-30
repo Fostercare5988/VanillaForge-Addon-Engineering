@@ -53,6 +53,30 @@ class Window(unittest.TestCase):
         self.assertEqual(lua.eval("sw.text"), "Errors")
         self.assertIn("STUTTERS", lua.eval("report()"))
 
+    def test_an_error_repeating_on_the_page_stays_quiet(self):
+        # Review 2026-11-30: the page marked it read, so each repeat (an OnUpdate
+        # error: every frame) wrote an "again" line and redrew the window.
+        lua = load()
+        lua.execute('raise("loop") SlashCmdList.ERRORLOG("") before = #chat')
+        lua.execute('for _ = 1, 5 do raise("loop") end')
+        self.assertEqual(lua.eval("#chat - before"), 0, "no chat line per repeat while it is read")
+        self.assertEqual(lua.eval("EL.Unseen()"), 0)
+        self.assertEqual(lua.eval("ErrorLog_DB.errors[1].count"), 6)
+        lua.execute('ErrorLogWindow:Hide() raise("loop")')
+        self.assertIn("again in", lua.eval("chat[#chat]"), "closed: a repeat says so once")
+
+    def test_a_new_error_leaves_the_page_being_read(self):
+        lua = load()
+        three(lua)
+        lua.execute('EL.OpenErrors() for _, w in ipairs(widgets) do if w.text == "Older >" then run(w, "OnClick") end end '
+                    'raise("fourth") for _, w in ipairs(widgets) do if w.text == "Copy" then run(w, "OnClick") end end')
+        self.assertTrue(lua.eval("clipboard").startswith("Error 3 of 4  ?\nsecond\n"), lua.eval("clipboard")[:40])
+        lua.execute('builds, scrolls, report = 0, 0, EL.Report '
+                    'EL.Report = function() builds = builds + 1 return report() end '
+                    'ErrorLogScroll.SetVerticalScroll = function() scrolls = scrolls + 1 end '
+                    'EL.OpenStutters() builds, scrolls = 0, 0 raise("fifth")')
+        self.assertEqual((lua.eval("builds"), lua.eval("scrolls")), (0, 0), "the report is not rebuilt for an error")
+
     def test_the_counter_shows_p_while_profiling(self):
         lua = load(profile=True)
         self.assertTrue(lua.eval("ErrorLogButton:IsShown()"))
