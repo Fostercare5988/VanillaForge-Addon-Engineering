@@ -105,6 +105,13 @@ class BagBar(unittest.TestCase):
         self.assertEqual(lua.eval("BagsInventory.holders[-2].size"), 4, "the stock key button shows them")
         self.assertTrue(lua.eval("BagsInventory:IsShown()"))
 
+    def test_the_stock_key_button_opens_closed_bags_with_the_keys(self):
+        lua = load("BagsDB = { keys = true }", setup="bags[-2] = { size = 4, slots = {} }")
+        lua.execute("ToggleKeyRing()")
+        self.assertTrue(lua.eval("BagsInventory:IsShown()"))
+        self.assertTrue(lua.eval("BagsDB.keys"), "not hidden by the opening press")
+        self.assertEqual(lua.eval("BagsInventory.holders[-2].size"), 4)
+
     def test_the_toggle_is_kept_per_window(self):
         lua = opened()
         self.assertIsNone(lua.eval("BagsInventory.bar"), "hidden on a first login, made on first need")

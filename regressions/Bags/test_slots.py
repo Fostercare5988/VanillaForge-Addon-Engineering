@@ -59,8 +59,9 @@ class Slot(unittest.TestCase):
         b = "button('inventory', 0, 1)"
         self.assertEqual(lua.eval(f"{b}.icon:GetTexture()"), "Interface\\Icons\\Ability_Poisons")
         self.assertEqual(lua.eval(f"{b}.countText:GetText()"), 10)
-        self.assertFalse(lua.eval(f"{b}.edge:IsShown()"), "common: no border")
-        self.assertTrue(lua.eval("button('inventory', 0, 16).edge:IsShown()"))
+        self.assertFalse(lua.eval(f"bordered({b})"), "common: no border")
+        self.assertIsNone(lua.eval(f"{b}.edge"), "and no frame for one")
+        self.assertTrue(lua.eval("bordered(button('inventory', 0, 16))"))
         self.assertEqual(lua.eval("button('inventory', 1, 2).edge.edgeColor[2]"), 0.55, "legendary orange")
         self.assertFalse(lua.eval("button('inventory', 1, 2).countText:IsShown()"))
 
@@ -68,18 +69,18 @@ class Slot(unittest.TestCase):
         lua = opened("put(0, 3, { id = 777 })")
         b = "button('inventory', 0, 3)"
         self.assertEqual(lua.eval(f"{b}.icon:GetTexture()"), "Interface\\Icons\\INV_Misc_QuestionMark")
-        self.assertFalse(lua.eval(f"{b}.edge:IsShown()"))
+        self.assertFalse(lua.eval(f"bordered({b})"))
         lua.execute("items[777] = { name = 'Late', quality = 4, icon = 'late' }; fire('GET_ITEM_INFO_RECEIVED', 777, true)")
         frame(lua)
         self.assertEqual(lua.eval(f"{b}.icon:GetTexture()"), "late")
-        self.assertTrue(lua.eval(f"{b}.edge:IsShown()"))
+        self.assertTrue(lua.eval(f"bordered({b})"))
 
     def test_a_lock_greys_once_per_frame(self):
         lua = opened()
         lua.execute("forget(); bags[0].slots[1].locked = true; fire('ITEM_LOCK_CHANGED'); fire('ITEM_LOCK_CHANGED')")
         self.assertEqual(lua.eval("count('GetContainerItemInfo')"), 0)
         frame(lua)
-        self.assertEqual(lua.eval("count('GetContainerItemInfo')"), 36)
+        self.assertEqual(lua.eval("count('GetContainerItemInfo')"), 4, "the four filled slots: an empty one has no lock")
         self.assertTrue(lua.eval("button('inventory', 0, 1).icon.desaturated"))
         self.assertEqual(lua.eval("liveTimers()"), 0)
 

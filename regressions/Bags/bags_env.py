@@ -255,6 +255,8 @@ function onUpdates() local n = 0; for _, w in ipairs(widgets) do if w.scripts.On
 function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 function click(b, mouse) run(b, "OnClick", mouse or "LeftButton") end
 function enter(b) run(b, "OnEnter") end
+-- A quality border shown; the edge frame is made on a slot's first coloured item.
+function bordered(b) return b.edge ~= nil and b.edge:IsShown() and true or false end
 '''
 
 # Claude's bags in the shape the old record held them: a backpack and a 20-slot satchel.

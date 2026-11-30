@@ -68,13 +68,13 @@ class Items(unittest.TestCase):
     def test_quality_borders_off_and_on(self):
         lua = opened()
         legendary = "button('inventory', 1, 2)"
-        self.assertTrue(lua.eval(f"{legendary}.edge:IsShown()"))
+        self.assertTrue(lua.eval(f"bordered({legendary})"))
         lua.execute("settingsWindow.use('Bags_quality', false)")
         frame(lua)
-        self.assertFalse(lua.eval(f"{legendary}.edge:IsShown()"))
+        self.assertFalse(lua.eval(f"bordered({legendary})"))
         lua.execute("settingsWindow.use('Bags_quality', true)")
         frame(lua)
-        self.assertTrue(lua.eval(f"{legendary}.edge:IsShown()"))
+        self.assertTrue(lua.eval(f"bordered({legendary})"))
 
     def test_no_glow_with_the_switch_off(self):
         lua = load("BagsDB = { glow = false }", setup="newItems['0:16'] = true")
