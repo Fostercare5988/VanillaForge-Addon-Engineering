@@ -193,6 +193,16 @@ class EnergyTicks(unittest.TestCase):
         lua.execute("settingsWindow.use('UnitFrames_energyTicks', false)")
         self.assertIsNone(lua.eval("tickLine().scripts.OnUpdate"))
 
+    def test_the_line_draws_above_the_bars_fill(self):
+        # The player, 2026-11-30: the line showed only on the empty part of the bar,
+        # never at 100%: the bar's own fill (ARTWORK) covered it.
+        lua = load()
+        layers = lua.eval("""(function()
+            local out = {}
+            for _, t in ipairs(PlayerFrameManaBar.textures or {}) do out[#out + 1] = t.layer end
+            return table.concat(out, ',') end)()""")
+        self.assertEqual(layers, "OVERLAY,OVERLAY,OVERLAY")
+
     def test_rage_shows_no_line(self):
         lua = load(setup="unit('player', 'Grom', 'WARRIOR', { power = 1 })")
         self.assertIsNone(lua.eval("tickLine().scripts.OnUpdate"))
