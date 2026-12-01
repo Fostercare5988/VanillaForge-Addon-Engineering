@@ -1,7 +1,47 @@
 """Menus and one item (spec 4.5 tests 4 and 5): what a menu lists, how it
-closes, and a choice that cannot happen now waits."""
+closes, its buttons' look, and a choice that cannot happen now waits."""
 import unittest
-from gr_env import load
+from gr_env import load, values
+
+# A menu button's textures: draw layer, file and blend.
+TEXTURES = '''(function(b) local t = {} for _, w in ipairs(widgets) do
+    if w.parent == b and w.kind == "Texture" then
+        t[#t + 1] = tostring(w.layer) .. "=" .. tostring(w.texture) .. (w.blend and ("/" .. w.blend) or "") end end
+    table.sort(t) return table.concat(t, ",") end)(menuButton(1))'''
+
+
+class Look(unittest.TestCase):
+    def test_menu_items_wear_the_square_frame_the_glow_and_their_rarity_ring(self):
+        lua = load()
+        lua.execute("hover(GearRackGear16)")
+        self.assertEqual(lua.eval("menuButton(1).entry.guid"), "0xE")  # epic
+        self.assertEqual(values(lua, "menuButton(1).ring.border"), [0.85, 0.2, 1, 1])
+        self.assertEqual(lua.eval("menuButton(1).ring.backdrop.edgeSize"), 16)
+        textures = lua.eval(TEXTURES).split(",")
+        self.assertIn("ARTWORK=Interface\\Buttons\\UI-Quickslot2", textures)
+        self.assertIn("HIGHLIGHT=Interface\\Buttons\\ButtonHilight-Square/ADD", textures)
+        self.assertIn("BACKGROUND=icon:Anasterian's Legacy", textures)
+
+    def test_the_drawer_has_the_trinket_bars_smaller_ring(self):
+        lua = load()
+        lua.execute("hover(GearRackTrinket13)")
+        self.assertEqual(lua.eval("menuItems()"), "0x13")
+        self.assertEqual(lua.eval("menuButton(1).ring.backdrop.edgeSize"), 12)
+        self.assertEqual(values(lua, "menuButton(1).ring.border"), [0.85, 0.2, 1, 1])
+        lua.execute("leave(GearRackTrinket13) hover(GearRackGear16)")
+        self.assertEqual(lua.eval("menuButton(1).ring.backdrop.edgeSize"), 16, "a reused button takes the gear size")
+
+    def test_the_take_off_button_shows_the_empty_slot_and_no_ring(self):
+        # Entry 6 is an epic item's first, then the empty button's (a pooled entry).
+        lua = load(setup='item("0x19", 1016, "Spare Dagger", "INVTYPE_WEAPON", 4); carry(2, 1, "0x19")')
+        lua.execute("hover(GearRackGear16)")
+        self.assertEqual(len(lua.eval("menuItems()").split(",")), 7)
+        lua.execute("bags[2][1] = nil fire('BAG_UPDATE_DELAYED')")
+        self.assertEqual(lua.eval("menuItems()").split(",")[-1], "off")
+        off = "menuButton(6)"
+        self.assertTrue(lua.eval(f"{off}.entry.off"))
+        self.assertEqual(lua.eval(f"{off}.icon.texture"), "slotTex:MainHandSlot")
+        self.assertEqual(lua.eval(f"{off}.ring.border[4]"), 0)
 
 
 class Menu(unittest.TestCase):
@@ -31,7 +71,8 @@ class Menu(unittest.TestCase):
         lua = load(setup='makeSet("PVP", "I1", {}) makeSet("Instant", "I2", {})')
         lua.execute("for s = 1, 19 do sets[2].slots[s] = 'ignored' end hover(GearRackSets)")
         self.assertEqual(lua.eval("menuItems()"), "set:Instant,set:PVP")
-        self.assertEqual(lua.eval("menuButton(1).edge.border[1]"), 1)
+        self.assertEqual(values(lua, "menuButton(1).ring.border"), [1, 0.82, 0, 1], "the worn set: a gold ring")
+        self.assertEqual(lua.eval("menuButton(2).ring.border[4]"), 0)
         self.assertEqual(lua.eval("menuButton(1).label.text"), "Instant")
         lua.execute("click(menuButton(2))")
         self.assertEqual(lua.eval("usedSets[1]"), "PVP")

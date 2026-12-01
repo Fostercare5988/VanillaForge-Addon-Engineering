@@ -1,18 +1,42 @@
-"""A bar button (spec 4.5 test 3): icon, rarity edge, the slot's own texture
-when empty, one slot redrawn per change, the cooldown, the key text, use and
-link, and a tooltip filled again only while it counts."""
+"""A bar button (spec 4.5 test 3): icon, the classic square frame and the
+rarity ring of GearRack 1.x, the slot's own texture when empty, one slot
+redrawn per change, the cooldown, the key text, use and link, and a tooltip
+filled again only while it counts."""
 import unittest
-from gr_env import load
+from gr_env import load, values
+
+BORDER = "Interface\\Tooltips\\UI-Tooltip-Border"
 
 
 class Buttons(unittest.TestCase):
-    def test_icon_edge_and_empty_texture(self):
+    def test_icon_ring_and_empty_texture(self):
         lua = load()
         self.assertEqual(lua.eval("GearRackGear16Icon.texture"), "icon:The Ripper")
-        self.assertEqual(lua.eval("GearRackGear16.edge.border[1]"), 0.3)  # rare
+        self.assertEqual(values(lua, "GearRackGear16.ring.border"), [0, 0.7, 1, 1], "rare: 1.x's sky blue")
+        self.assertEqual(lua.eval("GearRackGear16.ring.backdrop.edgeFile"), BORDER)
+        self.assertEqual(lua.eval("GearRackGear16.ring.backdrop.edgeSize"), 16)
+        self.assertEqual(values(lua, "GearRackGear16.ring.points[1]")[2:], ["TOPLEFT", -2, 2], "2 px out")
         lua.execute("worn[18] = nil fire('PLAYER_EQUIPMENT_CHANGED', 18)")
         self.assertEqual(lua.eval("GearRackGear18Icon.texture"), "slotTex:RangedSlot")
-        self.assertEqual(lua.eval("GearRackGear18.edge.border[1]"), 0)
+        self.assertEqual(lua.eval("GearRackGear18.ring.border[4]"), 0, "an empty slot has no ring")
+
+    def test_the_classic_square_frame_and_the_trinkets_smaller_ring(self):
+        lua = load()
+        for name in ("GearRackGear16", "GearRackTrinket13", "GearRackSets", "GearRackEvents"):
+            self.assertEqual(lua.eval(f"{name}NormalTexture:GetAlpha()"), 1, name)  # the template's UI-Quickslot2
+        self.assertEqual(lua.eval("GearRackTrinket13.ring.backdrop.edgeSize"), 12)
+        self.assertEqual(values(lua, "GearRackTrinket14.ring.border"), [0.85, 0.2, 1, 1], "epic: 1.x's purple")
+        self.assertIsNone(lua.eval("GearRackSets.ring"), "a set has no rarity")
+        self.assertIsNone(lua.eval("GearRackEvents.ring"))
+
+    def test_a_common_or_poor_item_has_the_plain_frame(self):
+        lua = load("GearRackDB = { slots = { 15, 1 } }",
+                   setup='item("0x30", 1030, "Plain Cloak", "INVTYPE_CLOAK", 1); wear(15, "0x30")'
+                         ' item("0x31", 1031, "Torn Hat", "INVTYPE_HEAD", 0); wear(1, "0x31")')
+        self.assertEqual(lua.eval("GearRackGear15.ring.border[4]"), 0)
+        self.assertEqual(lua.eval("GearRackGear1.ring.border[4]"), 0)
+        lua.execute("worn[15] = '0x18' fire('PLAYER_EQUIPMENT_CHANGED', 15)")
+        self.assertEqual(values(lua, "GearRackGear15.ring.border"), [0.05, 1, 0.15, 1], "uncommon: 1.x's green")
 
     def test_one_slot_is_redrawn_per_change(self):
         lua = load()

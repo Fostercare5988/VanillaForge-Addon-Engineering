@@ -340,7 +340,7 @@ class SecondPlay(unittest.TestCase):
         lua.execute("hover(GearRackGear16) leave(GearRackGear16) hover(GearRackSets)")
         self.assertEqual(lua.eval("menuItems()"), "set:Instant,set:PVP no stealth")
         for i in (1, 2):
-            self.assertEqual(lua.eval(f"menuButton({i}).edge.border[1]"), 0, i)
+            self.assertEqual(lua.eval(f"menuButton({i}).ring.border[4]"), 0, i)
             self.assertIsNone(lua.eval(f"menuButton({i}).cooldown.cd"), i)
 
     def test_a_trinket_slot_anywhere_is_left_upper_right_lower(self):
