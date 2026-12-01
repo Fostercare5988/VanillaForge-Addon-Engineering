@@ -152,8 +152,9 @@ function C_Item.GetItemTempEnchantInfo(loc)
     return true, math.max(0, (p["until"] - now) * 1000), p.charges, p.enchant
 end
 function C_Item.GetEnchantInfo(id) return { enchantID = id, name = "Instant Poison VI", spellID = id == 625 and 11340 or nil } end
-targeting = false
+targeting, repairing = false, false
 function SpellIsTargeting() return targeting end
+function InRepairMode() return repairing end
 Minimap = newWidget("Minimap", "Minimap", UIParent)
 Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
 Minimap.left, Minimap.top = 800, 700

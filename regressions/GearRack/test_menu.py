@@ -62,6 +62,22 @@ class Menu(unittest.TestCase):
         lua.execute("leave(GearRackGear17) dualWield = true hover(GearRackGear17)")
         self.assertIn("0xF1", lua.eval("menuItems()"))
 
+    def test_with_the_repair_hammer_no_menu_and_a_click_repairs(self):
+        lua = load(setup="repairing = true")
+        lua.execute("hover(GearRackGear16)")
+        self.assertFalse(lua.eval("GearRackMenu:IsShown()"), "as 1.x: no menu over the hammer")
+        lua.execute("click(GearRackTrinket14)")
+        self.assertEqual(lua.eval("cursor"), "0x12", "the character window's pickup, which repairs")
+        self.assertIsNone(lua.eval("used[1]"), "the trinket is not used")
+        lua.execute("cursor = nil leave(GearRackGear16) repairing = false hover(GearRackGear16)")
+        self.assertTrue(lua.eval("GearRackMenu:IsShown()"))
+
+    def test_an_open_menu_hears_no_swap_event_of_its_own(self):
+        lua = load()
+        lua.execute("hover(GearRackGear16)")
+        self.assertTrue(lua.eval("GearRackMenu:IsEventRegistered('PLAYER_EQUIPMENT_CHANGED')"))
+        self.assertFalse(lua.eval("GearRackMenu:IsEventRegistered('EQUIPMENT_SWAP_FINISHED')"))
+
     def test_no_empty_button_for_an_empty_slot_and_no_menu_with_nothing(self):
         lua = load(setup="worn[18] = nil")
         lua.execute("hover(GearRackGear18)")

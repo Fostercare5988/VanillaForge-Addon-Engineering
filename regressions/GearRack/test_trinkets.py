@@ -140,6 +140,12 @@ class Window(unittest.TestCase):
         self.assertTrue(lua.eval("GearRackTrinkets:IsShown()"))
         return lua
 
+    def test_its_rows_glow_under_the_pointer(self):
+        lua = self.open()
+        self.assertEqual(lua.eval("(function(f) for _, w in ipairs(widgets) do if w.parent == f and w.layer == 'HIGHLIGHT'"
+                                  " then return w.texture .. '/' .. tostring(w.blend) end end end)(trow(1))"),
+                         "Interface\\QuestFrame\\UI-QuestTitleHighlight/ADD")
+
     def test_the_list_fills_with_the_worn_and_carried_trinkets_and_the_stop_line(self):
         lua = self.open()
         self.assertEqual(lua.eval("tlist()").split(",")[:2], ["1008", "1009"])

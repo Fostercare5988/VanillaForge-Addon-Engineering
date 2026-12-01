@@ -120,6 +120,16 @@ class Window(unittest.TestCase):
         lua.execute("click(GearRackMinimapGear, 'RightButton')")
         self.assertEqual(lua.eval("settingsWindow.opened.name"), "GearRack")
 
+    def test_its_rows_slots_and_icons_glow_under_the_pointer(self):
+        lua = self.open()
+        glow = ("(function(f) for _, w in ipairs(widgets) do if w.parent == f and w.layer == 'HIGHLIGHT' then"
+                " return w.texture .. '/' .. tostring(w.blend) end end end)")
+        self.assertEqual(lua.eval(f"{glow}(row('Instant'))"), "Interface\\QuestFrame\\UI-QuestTitleHighlight/ADD")
+        self.assertEqual(lua.eval(f"{glow}(slotButton(16))"), "Interface\\Buttons\\ButtonHilight-Square/ADD")
+        self.assertEqual(lua.eval(f"{glow}(slotButton(0))"), "Interface\\Buttons\\ButtonHilight-Square/ADD")
+        self.assertFalse(lua.eval("GearRackSetsWindow:IsEventRegistered('EQUIPMENT_SWAP_FINISHED')"),
+                         "a set swap redraws it through each slot's own event")
+
     def test_twenty_slots_and_the_sets_by_name(self):
         lua = self.open()
         self.assertEqual(lua.eval("rows()"), "Instant,PVP no stealth")
