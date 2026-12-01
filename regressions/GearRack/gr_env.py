@@ -139,10 +139,25 @@ function GetItemCooldown(id)
     for guid, c in pairs(cooldowns) do if items[guid].id == id then return c[1], c[2], 1 end end
     return 0, 0, 0
 end
-casting = nil -- the end of a cast, in GetTime() seconds
+casting, channeling = nil, nil -- the end of a cast or a channel, in GetTime() seconds
 C_Spell = { CastingInfo = function() if casting then return "Cast", "Cast", 1, 0, casting * 1000 end end,
-    ChannelInfo = function() end,
+    ChannelInfo = function() if channeling then return "Channel", "Channel", 1, 0, channeling * 1000 end end,
     GetSpellTexture = function(id) return id == 11340 and "Interface\\Icons\\Ability_Poisons" or nil end }
+function C_Spell.UnitCastingInfo(unit) if unit == "player" then return C_Spell.CastingInfo() end end
+-- ClassicAPI's set button, its own code (Util/EquipmentManager.lua): WEAR_EQUIPMENT_SET
+-- calls the global EquipmentManager_EquipSet, which refuses while casting or with a
+-- locked item of the set. Made before the addon loads, as ClassicAPI is.
+ERR_CLIENT_LOCKED_OUT = "You can't do that right now."
+function EquipmentManager_EquipSet(setID)
+    if C_EquipmentSet.EquipmentSetContainsLockedItems(setID) or C_Spell.UnitCastingInfo("player") then
+        UIErrorsFrame:AddMessage(ERR_CLIENT_LOCKED_OUT, 1.0, 0.1, 0.1, 1.0)
+        return
+    end
+    C_EquipmentSet.UseEquipmentSet(setID)
+end
+local setButtons = CreateFrame("Frame")
+setButtons:SetScript("OnEvent", function() EquipmentManager_EquipSet(arg1) end)
+setButtons:RegisterEvent("WEAR_EQUIPMENT_SET")
 -- Temporary enchants (### C_Item.GetItemTempEnchantInfo): guid -> { until = time, charges, enchant }.
 poisons = {}
 function C_Item.GetItemTempEnchantInfo(loc)
@@ -280,7 +295,7 @@ C_EquipmentSet = {
     end,
     UseEquipmentSet = function(id)
         usedSets[#usedSets + 1] = sets[id] and sets[id].name or tostring(id)
-        if swapping or not sets[id] then return false end
+        if swapping or cursor or not sets[id] then return false end -- nor with an item on the cursor
         swapping = true
         fire("EQUIPMENT_SWAP_PENDING", id)
         for s = 1, 19 do

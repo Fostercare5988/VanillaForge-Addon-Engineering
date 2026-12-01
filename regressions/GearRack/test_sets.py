@@ -55,8 +55,8 @@ class Sets(unittest.TestCase):
 
     def test_an_action_bar_set_button_in_combat_is_finished_after_it(self):
         lua = load(setup=SETS + "combat = true")
-        # The button fires the event, and ClassicAPI's handler equips (Util/EquipmentManager.lua).
-        lua.execute("fire('WEAR_EQUIPMENT_SET', 2) C_EquipmentSet.UseEquipmentSet(2) step(0)")
+        # The button fires the event; ClassicAPI's handler calls EquipmentManager_EquipSet.
+        lua.execute("fire('WEAR_EQUIPMENT_SET', 2) step(0)")
         self.assertEqual(lua.eval("worn[1]"), "0x16", "armor waits in combat")
         lua.execute("combat = false fire('PLAYER_REGEN_ENABLED') step(0)")
         self.assertEqual(lua.eval("worn[1]"), "0x17")
@@ -98,6 +98,89 @@ class Sets(unittest.TestCase):
         self.assertIsNone(lua.eval("usedSets[1]"))
         lua.execute("dead = false fire('PLAYER_UNGHOST')")
         self.assertEqual(lua.eval("usedSets[1]"), "Instant")
+
+
+class Casts(unittest.TestCase):
+    """While you cast or channel (mounting, gathering a herb). GearRack 1.x measured
+    in play that a cast does not stop a weapon swap; the armor follows at the cast's
+    end. A set button is GearRack's: ClassicAPI's own refuses while casting."""
+    WAYS = ("fire('WEAR_EQUIPMENT_SET', 2)",  # a set button on an action bar
+            "GearRack.EquipSet('PVP no stealth')")  # /gr equip, the Sets menu, Gear sets
+
+    def test_the_weapons_go_at_once_and_the_rest_at_the_casts_end(self):
+        for way in self.WAYS:
+            lua = load(setup=SETS + "casting = 10")
+            lua.execute(way)
+            self.assertEqual(lua.eval("worn[16]"), "0xD", f"{way}: the weapon at once")
+            self.assertEqual(lua.eval("worn[1]"), "0x16", f"{way}: the head waits")
+            self.assertIsNone(lua.eval("errors[1]"), f"{way}: no \"You can't do that right now\"")
+            self.assertEqual(lua.eval("GearRackDB.current"), "PVP no stealth", way)
+            lua.execute("casting = nil fire('UNIT_SPELLCAST_STOP', 'player') step(0)")
+            self.assertEqual(lua.eval("worn[1]"), "0x17", f"{way}: the head after the cast")
+            self.assertEqual(lua.eval("#usedSets"), 1, f"{way}: one set swap, at the end")
+            lua.execute("step(0)")
+            self.assertNotIn("ITEM_LOCK_CHANGED", lua.eval("allEvents()"), f"{way}: nothing waits")
+
+    def test_a_channel_holds_the_armor_too(self):
+        lua = load(setup=SETS + "channeling = 10")
+        lua.execute("GearRack.EquipSet('PVP no stealth')")
+        self.assertEqual((lua.eval("worn[16]"), lua.eval("worn[1]")), ("0xD", "0x16"))
+        lua.execute("channeling = nil fire('UNIT_SPELLCAST_CHANNEL_STOP', 'player') step(0)")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+
+    def test_an_armor_piece_from_a_menu_waits_for_the_cast_and_a_weapon_does_not(self):
+        lua = load("GearRackDB = { slots = { 16, 17, 18, 1 } }", setup="casting = 10")
+        lua.execute("hover(GearRackGear1) pick('0x17')")
+        self.assertEqual(lua.eval("worn[1]"), "0x16")
+        lua.execute("for i = 1, 4 do fire('ITEM_LOCK_CHANGED') end")
+        self.assertNotIn("Could not put on", lua.eval("chatText()"), "waiting for the cast is no refusal")
+        lua.execute("leave(GearRackGear1) hover(GearRackGear16) pick('0xD')")
+        self.assertEqual(lua.eval("worn[16]"), "0xD", "a weapon goes through the cast")
+        lua.execute("casting = nil fire('UNIT_SPELLCAST_STOP', 'player') step(0)")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+
+
+class Moments(unittest.TestCase):
+    """A set chosen when a swap cannot start goes on as soon as it can."""
+    def test_a_second_set_waits_for_the_first_swap_and_goes_on_after_it(self):
+        lua = load(setup=SETS)
+        lua.execute("GearRack.EquipSet('Instant') GearRack.EquipSet('PVP no stealth')")
+        self.assertEqual(lua.eval("#usedSets"), 1, "no call while the first swap runs")
+        lua.execute("step(0) step(0)")
+        self.assertEqual(lua.eval("usedSets[2]"), "PVP no stealth")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+        self.assertEqual(lua.eval("GearRackDB.current"), "PVP no stealth")
+
+    def test_with_an_item_on_the_cursor_it_goes_on_when_the_item_is_put_down(self):
+        lua = load(setup=SETS)
+        lua.execute("cursor = '0x15' GearRack.EquipSet('PVP no stealth')")
+        self.assertIsNone(lua.eval("usedSets[1]"))
+        lua.execute("cursor = nil fire('ITEM_LOCK_CHANGED')")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+
+    def test_a_set_button_with_a_locked_item_waits_for_the_lock(self):
+        lua = load(setup=SETS)
+        lua.execute("locked['0x17'] = true fire('WEAR_EQUIPMENT_SET', 2)")
+        self.assertIsNone(lua.eval("errors[1]"), "no \"You can't do that right now\"")
+        self.assertIsNone(lua.eval("usedSets[1]"))
+        lua.execute("locked['0x17'] = nil fire('ITEM_LOCK_CHANGED')")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+
+    def test_in_combat_a_weapon_left_behind_is_tried_again(self):
+        lua = load(setup=SETS + "combat = true")
+        lua.execute("refuse['0xD'] = true GearRack.EquipSet('PVP no stealth')")
+        lua.execute("refuse['0xD'] = nil step(0) step(0)")
+        self.assertEqual(lua.eval("worn[16]"), "0xD", "the MC case, for a set by hand too")
+        lua.execute("combat = false fire('PLAYER_REGEN_ENABLED') step(0)")
+        self.assertEqual(lua.eval("worn[1]"), "0x17")
+        self.assertNotIn("Could not put on", lua.eval("chatText()"))
+
+    def test_in_combat_three_refusals_still_leave_the_armor_for_after_combat(self):
+        lua = load(setup=SETS + "combat = true")
+        lua.execute("refuse['0xD'] = true GearRack.EquipSet('PVP no stealth') for i = 1, 5 do step(0) end")
+        self.assertEqual(lua.eval("#usedSets"), 3, "three goes in combat")
+        lua.execute("refuse['0xD'] = nil combat = false fire('PLAYER_REGEN_ENABLED') step(0)")
+        self.assertEqual((lua.eval("worn[16]"), lua.eval("worn[1]")), ("0xD", "0x17"))
 
 
 class Window(unittest.TestCase):
@@ -191,7 +274,8 @@ class Window(unittest.TestCase):
         self.assertIsNone(lua.eval("slotButton(0).icon.desaturated"))
         lua.execute("click(slotButton(0)) click(windowButton('Save'))")
         self.assertIsNone(lua.eval("GearRackDB.ammo.Instant"))
-        lua.execute('bags[2][1] = "0x30" worn[0] = "0x31" GearRack.EquipSet("Hunt")')
+        # Instant's swap (the row click) is still running: Hunt follows when it ends.
+        lua.execute('bags[2][1] = "0x30" worn[0] = "0x31" GearRack.EquipSet("Hunt") step(0)')
         self.assertEqual(lua.eval("worn[0]"), "0x30", "the set's arrows go on after it")
         lua.execute('click(row("Hunt")) click(windowButton("Delete")) accept() step(0)')
         self.assertIsNone(lua.eval("GearRackDB.ammo.Hunt"), "a deleted set's ammo goes with it")
