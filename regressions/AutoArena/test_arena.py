@@ -138,7 +138,7 @@ class Finding(unittest.TestCase):
 
     def test_combat_and_aura_events_name_an_enemy_never_an_ally(self):
         lua = self.lua
-        self.assertEqual(lua.eval("cvars.NP_EnableSpellGoEvents"), "1")
+        self.assertIsNone(lua.eval("cvars.NP_EnableSpellGoEvents"))  # registered is enabled (NamPower 4.5.0+)
         hold(lua)
         lua.execute(f"enemy('{FOE}', {{ name = 'Foe', class = 'MAGE', visible = false }});"
                     f" fire('SPELL_GO_OTHER', 0, 133, '{MATE}', '{FOE}')")
@@ -350,9 +350,11 @@ class Finding(unittest.TestCase):
         lua.execute(f"enemy('{FOE}', {{ name = 'Hunt', class = 'HUNTER' }});"
                     f" unit('0xF140000000000D01', {{ name = 'Wolf', enemy = true, owner = '{FOE}' }}); plate('0xF140000000000D01')")
         lua.execute("pet = (function() for _, w in ipairs(widgets) do if w.parent == AutoArena_Pets and w:IsShown() then return w end end end)();"
-                    " writes = 0; local set = pet.text.SetText; pet.text.SetText = function(s, t) writes = writes + 1; set(s, t) end")
+                    " writes = 0; local set = pet.text.SetText; pet.text.SetText = function(s, t) writes = writes + 1; set(s, t) end;"
+                    " looks = 0; local seen = UnitIsVisible; UnitIsVisible = function(u) looks = looks + 1; return seen(u) end")
         lua.execute("units['0xF140000000000D01'].hp = 30; fireGUID('UNIT_HEALTH', '0xF140000000000D01'); fireGUID('UNIT_HEALTH', '0xF140000000000D01')")
         self.assertEqual(lua.eval("writes"), 0)
+        self.assertEqual(lua.eval("looks"), 0)  # its view comes with its own event
         self.assertAlmostEqual(lua.eval("pet.health.value"), 0.3)
         self.assertEqual(lua.eval("pet.text.text"), "Wolf  |cffaaaaaaHunt|r")
 
@@ -387,7 +389,6 @@ class Zone(unittest.TestCase):
         # The zone text catches up half a second after the loading screen: the timers read it again.
         lua.execute("zone = { name = 'Blood Ring', kind = 'pvp', map = 0, inside = true, arena = true }; step(0.7)")
         self.assertTrue(lua.eval("AutoArena_Frame:IsShown()"))
-        self.assertEqual(lua.eval("cvars.NP_EnableSpellGoEvents"), "1")
         lua.execute(f"enemy('{FOE}', {{ name = 'Foe', class = 'MAGE', visible = false }});"
                     f" fire('DEBUFF_ADDED_OTHER', '{FOE}', 1, 172, 1, 60, 33, 0); fire('ZONE_CHANGED_NEW_AREA'); step(5)")
         self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 1)
@@ -628,18 +629,13 @@ class Rows(unittest.TestCase):
         lua.execute(f"units['{FOE}'].blocked = true; step(0.6)")
         self.assertEqual(lua.eval("row(1).yards.text"), "|cff80808025 yd|r")
 
-    def test_a_zero_distance_is_a_distance_only_for_a_unit_in_view(self):
-        """ClassicAPI 1.24.1: a group unit with no known distance gives (0, true)
-        (### UnitDistanceSquared(unit)); that is no distance, not 0 yards. A group
-        unit out of view at his last sent spot, you, and an enemy in view at your
-        feet are."""
+    def test_a_zero_distance_is_a_distance_only_for_an_enemy_in_view(self):
+        """### UnitDistanceSquared(unit): for a unit not of your group the second
+        answer is true only in view, so an enemy at your feet is 0 yards and one out
+        of view has none, with no visibility call in the 0.1 s look (audit
+        2026-12-02; only enemies are measured)."""
         lua = self.lua
         yards = lambda u: lua.eval(f"__addon_ns.Yards('{u}')")
-        lua.execute(f"units['{MATE}'].visible = false")
-        self.assertIsNone(yards(MATE))
-        lua.execute(f"units['{MATE}'].lastYards = 40")
-        self.assertEqual(yards(MATE), 40)
-        self.assertEqual(yards("player"), 0)
         lua.execute(f"units['{FOE}'].yards = 0")
         self.assertEqual(yards(FOE), 0)
         lua.execute(f"units['{FOE}'].visible = false")
@@ -650,6 +646,9 @@ class Rows(unittest.TestCase):
         lua.execute(f"units['{FOE}'].mark = 8; fire('RAID_TARGET_UPDATE'); setTarget('{FOE}')")
         self.assertEqual(lua.eval("row(1).mark.markIndex"), 8)
         self.assertTrue(lua.eval("row(1).edge:IsShown()"))
+        lua.execute("setTarget(nil)")
+        self.assertFalse(lua.eval("row(1).edge:IsShown()"))
+        lua.execute(f"setTarget('{FOE}')")
         lua.execute(f"units['{MATE}'].target = '{FOE}'; tokens.party1target = '{FOE}'; fire('UNIT_TARGET', 'party1'); step()")
         self.assertEqual(lua.eval("row(1).count.text"), "2")
 
