@@ -126,6 +126,14 @@ class Watched(unittest.TestCase):
         self.assertEqual(lua.eval("count('GetSpellCooldown')"), reads)
         self.assertFalse(lua.eval("watchIcon('player', 'Slice and Dice'):IsShown()"))
 
+    def test_a_spell_you_do_not_know_has_no_cooldown_to_show(self):
+        # A name finds only a spell in your book (### GetSpellInfo): one with a
+        # cooldown that is not yours (another class's Evasion) shows none.
+        lua = load(saved=ROGUE_WATCH, setup="spell(5277, 'Evasion', 'eva'); base[5277] = 300000")
+        self.assertFalse(lua.eval("A.HasCooldown('Evasion')"))
+        lua.execute("book[5277] = 12; fire('SPELLS_CHANGED')")
+        self.assertTrue(lua.eval("A.HasCooldown('Evasion')"), "learned: read again")
+
     def test_an_aura_finds_its_entry_by_name_or_by_spell_id(self):
         lua = load(saved=ROGUE_WATCH, setup="aura('player', 'HELPFUL', { name = 'SnD', icon = 'snd', id = 5171 })"
                                              "; aura('player', 'HELPFUL', { name = 'Evasion', icon = 'eva', id = 26669 })")

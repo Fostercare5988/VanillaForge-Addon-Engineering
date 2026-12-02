@@ -122,12 +122,13 @@ C_DurationUtil = { CreateDuration = function() return { SetTimeSpan = function(s
 
 -- Spells: spells[id or name] = { name, icon, id }; book[id] = slot; cooldowns[slot] = { start, duration [, isOnGCD] };
 -- base[id] = the spell's own cooldown in ms (GetSpellBaseCooldown; 0 for the global one only).
+-- GetSpellInfo answers any ID, but a name only for a spell in your book (### GetSpellInfo).
 spells, book, cooldowns, base = {}, {}, {}, {}
 function spell(id, name, icon) local s = { name = name, icon = icon, id = id }; spells[id] = s; spells[name] = s; return s end
 function GetSpellInfo(x)
     hit('GetSpellInfo')
     local s = spells[x]
-    if s then return s.name, '', s.icon, 0, false, 0, 0, 0, 0, s.id end
+    if s and (type(x) ~= 'string' or book[s.id]) then return s.name, '', s.icon, 0, false, 0, 0, 0, 0, s.id end
 end
 function FindSpellBookSlotByID(id) if book[id] then return book[id], 'spell' end end
 function GetSpellBaseCooldown(id) return base[id] or (spells[id] and 0 or nil) end
