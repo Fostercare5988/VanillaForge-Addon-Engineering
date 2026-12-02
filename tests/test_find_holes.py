@@ -349,6 +349,49 @@ class RuleShapes2026_12_02(unittest.TestCase):
         self.assertEqual(leads["nampower-deprecated-toggle"], ["Go.lua:1"])
 
 
+class RuleShapesGearRack(unittest.TestCase):
+    """GearRack's audit, 2026-12-02: four rules hit code their findings do not
+    describe (a gate that keeps the stock click from running, an Alt read at the
+    click, a loop that makes one row per form, a slot's own pickup). The shapes
+    they are about still hit."""
+
+    def leads(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\n" + "\n".join(files) + "\n"}))
+            return {x["id"]: x["where"] for x in HOLES.replacements(HOLES.Addon(root / "Toy"))}
+
+    def test_quiet_on_what_the_findings_do_not_describe(self):
+        leads = self.leads({
+            "Sheet.lua": 'local stock = b:GetScript("OnClick")\n'
+                         'b:SetScript("OnClick", function(...)\n'
+                         '    if not IsAltKeyDown() then return stock(...) end\n'
+                         '    Toggle()\nend)\n',
+            "Rows.lua": "for i = 1, GetNumShapeshiftForms() do Add(select(2, GetShapeshiftFormInfo(i))) end\n"
+                        "local now = GetShapeshiftForm()\n",
+            "Menu.lua": "if SpellIsTargeting() then PickupInventoryItem(16) end\n"
+                        "local free = C_Container.GetContainerNumFreeSlots(0)\nPickupInventoryItem(s) PutItemInBackpack()\n",
+        })
+        for rule in ("hand-rolled-hookscript", "modifier-release-polled", "shapeshift-form-loop",
+                     "bag-walk-to-pick-up-item"):
+            self.assertNotIn(rule, leads)
+
+    def test_the_shapes_they_are_about_still_hit(self):
+        leads = self.leads({
+            "Hook.lua": 'local old = GameTooltip:GetScript("OnShow")\n'
+                        'GameTooltip:SetScript("OnShow", function() if old then old() end Mine() end)\n',
+            "Poll.lua": 'f:SetScript("OnUpdate", function()\n    if not IsShiftKeyDown() then Done() end\nend)\n',
+            "Form.lua": "for i = 1, GetNumShapeshiftForms() do\n"
+                        "    local _, name, active = GetShapeshiftFormInfo(i) if active then return name end\nend\n",
+            "Walk.lua": "for bag = 0, 4 do for slot = 1, GetContainerNumSlots(bag) do\n"
+                        "    if GetContainerItemLink(bag, slot) == want then PickupContainerItem(bag, slot) end\nend end\n",
+        })
+        self.assertEqual(leads["hand-rolled-hookscript"], ["Hook.lua:1"])
+        self.assertEqual(leads["modifier-release-polled"], ["Poll.lua:1"])
+        self.assertEqual(leads["shapeshift-form-loop"], ["Form.lua:1"])
+        self.assertEqual(leads["bag-walk-to-pick-up-item"], ["Walk.lua:2"])
+
+
 class RuleRequires(unittest.TestCase):
     """AutoBG's audit, 2026-12-02: the spell-cast rule's finding is a lead only
     beside SuperWoW's UNIT_CASTEVENT, but it hit AutoBG's GUID-registered

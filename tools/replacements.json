@@ -157,9 +157,10 @@
     {
       "id": "shapeshift-form-loop",
       "pattern": "for\\s+\\w+\\s*=\\s*1\\s*,\\s*GetNumShapeshiftForms\\(\\)",
-      "finding": "Loops over the stance bar to find the active form.",
+      "finding": "Loops over the stance bar to find the active form. Not one: a file that already reads the active form by GetShapeshiftForm() loops for another reason (GearRack's one row per form, 2026-12-02).",
       "better": "GetShapeshiftForm() returns the active stance-bar index, 0 for none; GetShapeshiftFormInfo(index) then gives its name.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#v11712-to-v1185-api-and-behavior-contracts"
+      "source": "CLASSICAPI_MASTER_REFERENCE.md#v11712-to-v1185-api-and-behavior-contracts",
+      "unless": "\\bGetShapeshiftForm\\s*\\(\\s*\\)"
     },
     {
       "id": "gcd-duration-guess",
@@ -389,8 +390,8 @@
     },
     {
       "id": "hand-rolled-hookscript",
-      "pattern": "local\\s+\\w+\\s*=\\s*[\\w.]+:GetScript\\(",
-      "finding": "Keeps a frame's old script and sets a wrapper that calls it and then its own (a hand-made HookScript), often decoding the arguments per call.",
+      "pattern": "local\\s+(\\w+)\\s*=\\s*([\\w.]+):GetScript\\(([\\\"']\\w+[\\\"'])\\)\\s+\\2:SetScript\\(\\3,\\s*function\\s*\\([^)]*\\)\\s*(?:if\\s+\\1\\s+then\\s+)?\\1\\(",
+      "finding": "Keeps a frame's old script and sets a wrapper that calls it first and then its own (a hand-made HookScript), often decoding the arguments per call. A wrapper that decides whether the old script runs at all is not one: HookScript cannot stop it (GearRack's Alt-click, Mail's name list, 2026-12-02).",
       "better": "frame:HookScript(script, handler): the old handler runs first, both get the same arguments, and an error in the hook reaches the error handler. A closure that names its frame needs no arguments at all.",
       "source": "ClassicAPI docs/API.md#framehookscriptscripttype-handler"
     },
@@ -451,9 +452,9 @@
     },
     {
       "id": "bag-walk-to-pick-up-item",
-      "pattern": "PickupContainerItem\\s*\\(|PickupInventoryItem\\s*\\(",
+      "pattern": "\\b(?:C_Container\\.)?GetContainerItem(?:Link|Info|ID)\\s*\\((?=[\\s\\S]*?\\bPickup(?:Container|Inventory)Item\\s*\\()",
       "unless": "\\bC_Item\\.PickupItem\\s*\\(|\\bC_Item\\.GetItemLocation\\s*\\(",
-      "finding": "Scans equipment and bags for an item ID to know whether it is carried and where, then picks it up by bag and slot.",
+      "finding": "Scans equipment and bags for an item ID to know whether it is carried and where, then picks it up by bag and slot (the line is the bag read). A slot's own pickup with no item read (a poison on a weapon, taking an item off) is not one (GearRack, 2026-12-02).",
       "better": "C_Item.GetItemCount(id) (equipped items count) and C_Item.PickupItem(id) (equipment first, then bags; a locked item stays put). Keep the walk where the bag and slot themselves matter. An addon that follows one exact copy by GUID (C_Item.GetItemLocation) picks it up at that location: PickupItem cannot tell two copies apart.",
       "source": "ClassicAPI docs/API.md#c_itemgetitemcountiteminfo-includebank-includeuses, #c_itempickupitemiteminfo"
     },
@@ -475,9 +476,9 @@
     },
     {
       "id": "modifier-release-polled",
-      "pattern": "\\bnot\\s+Is(?:Alt|Shift|Control)KeyDown\\s*\\(",
+      "pattern": "(?:OnUpdate|NewTicker|NewTimer|C_Timer\\.After)[^\\n]*(?:\\n[^\\n]*){0,12}?\\bnot\\s+Is(?:Alt|Shift|Control)KeyDown\\s*\\(",
       "unless": "\"MODIFIER_STATE_CHANGED\"",
-      "finding": "Waits for a modifier key to be let go by checking it again on a timer or OnUpdate (a lead: read where the check runs).",
+      "finding": "Waits for a modifier key to be let go by checking it again on a timer or OnUpdate (the line is the timer's; a check up to 12 lines below it). A check at a click or a wheel turn is not one (GearRack's Alt-click, 2026-12-02).",
       "better": "MODIFIER_STATE_CHANGED(key, down): LSHIFT/RSHIFT/LCTRL/RCTRL/LALT/RALT, on press and release only, also reconciled after alt-tab; IsLeftAltKeyDown and the others read the same state (GearRack 2026-11-15).",
       "source": "ClassicAPI docs/API.md#modifier_state_changed-event, #isleftaltkeydown--isrightaltkeydown"
     },
