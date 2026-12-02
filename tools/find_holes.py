@@ -797,9 +797,10 @@ def piecemeal_cleanup(addon):
 
 # Report ----------------------------------------------------------------------
 
-def unreferenced_functions(addon, everyone=()):
+def unreferenced_functions(addon, everyone=(), game=frozenset()):
     """Global functions the addon defines and nothing in its Lua, XML or TOC, or in
-    another installed addon, mentions again."""
+    another installed addon, mentions again. One the game defines is a replaced stock
+    function: the game's own code calls it (ActionBars' ActionButtonDown, 2026-12-02)."""
     stripped = {rel: strip_lua(text, keep_strings=True) for rel, text in addon.lua()}
     # The client loads Bindings.xml itself (no TOC line); its bodies call our globals.
     bindings = addon.folder / "Bindings.xml"
@@ -815,7 +816,7 @@ def unreferenced_functions(addon, everyone=()):
     for rel, code in stripped.items():
         for m in re.finditer(r"^function\s+([A-Za-z_]\w*)\s*\(", code, re.M):
             name = m.group(1)
-            if name in HANDLER_GLOBALS or name.startswith(("SLASH_", "BINDING_")):
+            if name in HANDLER_GLOBALS or name in game or name.startswith(("SLASH_", "BINDING_")):
                 continue
             if len(re.findall(r"\b%s\b" % re.escape(name), everything)) <= 1 and not others_use(name):
                 findings.append({"name": name, "where": "%s:%d" % (rel, code.count(chr(10), 0, m.start()) + 1)})
@@ -916,7 +917,7 @@ def main(argv=None):
         "addon": addon.name,
         "unused_files": unused_files(addon),
         "saved_settings": saved_settings(addon, wtf),
-        "unreferenced_functions": unreferenced_functions(addon, everyone),
+        "unreferenced_functions": unreferenced_functions(addon, everyone, game),
         "duplicate_functions": duplicate_functions(addon),
         "repeating_work": repeating_work(addon),
         "stock_per_frame": stock_per_frame(addon),

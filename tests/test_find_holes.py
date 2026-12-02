@@ -383,6 +383,15 @@ class RuleShapes2026_12_02(unittest.TestCase):
         for rule in ("countdown-text-per-frame", "cast-bar-value-per-frame", "visibility-polled"):
             self.assertNotIn(rule, leads)
 
+    def test_hidden_numbers_beside_a_formatter_are_no_lead(self):
+        # ActionBars' red loss swipe hides its numbers; its cooldowns already count with
+        # the formatter the rule advises (audit 2026-12-02).
+        leads = self.leads({"Look.lua": "cd:SetCountdownFormatter(f)\n",
+                            "Loss.lua": "loss:SetHideCountdownNumbers(true)\n"})
+        self.assertNotIn("countdown-text-ticker", leads)
+        leads = self.leads({"Text.lua": "cd:SetHideCountdownNumbers(true)\n"})
+        self.assertEqual(leads["countdown-text-ticker"], ["Text.lua:1"])
+
     def test_the_shapes_they_are_about_still_hit(self):
         leads = self.leads({
             "Clock.lua": 'f:SetScript("OnUpdate", function() t:SetText(Left()) end)\n',
@@ -526,6 +535,16 @@ class FalseAlarms2026_11_14(unittest.TestCase):
             write(root / "User", {"User.toc": "## Title: User\nUser.lua\n", "User.lua": "Lib_Shared()\n"})
             lib, user = HOLES.Addon(root / "Lib"), HOLES.Addon(root / "User")
             self.assertEqual([f["name"] for f in HOLES.unreferenced_functions(lib, [lib, user])], ["Lib_Dead"])
+
+    def test_a_replaced_stock_function_is_not_dead(self):
+        # The game's Bindings.xml calls ActionButtonDown; ActionBars replaces it (2026-12-02).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "Bars", {"Bars.toc": "## Title: Bars\nBars.lua\n",
+                                  "Bars.lua": "function ActionButtonDown(i)\nend\nfunction Bars_Dead()\nend\n"})
+            bars = HOLES.Addon(root / "Bars")
+            found = HOLES.unreferenced_functions(bars, [bars], {"ActionButtonDown"})
+            self.assertEqual([f["name"] for f in found], ["Bars_Dead"])
 
     def test_saved_data_keys_are_not_stale_settings(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -321,19 +321,18 @@ for _, name in ipairs({ 'CharacterMicroButton', 'SpellbookMicroButton', 'TalentM
 casts, ranMacros, usedItems, equippedSets, spellUsable, spellRange, spellRanged = {}, {}, {}, {}, {}, {}, {}
 spellCooldowns, itemCooldowns, ranks = {}, {}, {}
 function GetSpellInfo(id) if spellDB[id] then return spellDB[id], ranks[id] or '' end end
-local READY = { 0, 0 }
-function GetSpellCooldown(slot, book) local c = spellCooldowns[spells[slot]] or READY; return c[1], c[2], 1 end
-function CastSpellByName(name) casts[#casts + 1] = name end
+function CastSpellByID(id) casts[#casts + 1] = id end
 function RunMacroText(text) ranMacros[#ranMacros + 1] = text end
 function GetMacroSpell(index) local m = macros[index]; if m and m.spell then return spellDB[m.spell], '', m.spell end end
 function IsUsableSpell(id) if spellUsable[id] == false then return nil, nil end; return 1 end
 function IsUsableItem(id) return C_Item.GetItemCount(id) > 0 and 1 or nil end
 function UnitExists(unit) return unit == 'target' and hasTarget and 1 or nil end
 rangeAsked = 0
+local READY = { 0, 0 } -- one table: a fresh one per call would be the kit's garbage
 C_Spell = {
     GetSpellTexture = function(id) return 'spellTex:' .. id end,
-    GetSpellCooldown = function(id) local c = spellCooldowns[id] or { 0, 0 }
-        return { startTime = c[1], duration = c[2], isEnabled = true } end,
+    GetSpellCooldown = function(id, buf) local c = spellCooldowns[id] or READY
+        buf = buf or {}; buf.startTime, buf.duration, buf.isEnabled = c[1], c[2], true; return buf end,
     GetSpellCastCount = function(id) return reagentSpells[id] or 0 end,
     SpellHasRange = function(id) return spellRanged[id] == true end,
     IsSpellInRange = function(id, unit) rangeAsked = rangeAsked + 1; return spellRange[id] end,

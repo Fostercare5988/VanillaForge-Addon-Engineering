@@ -52,7 +52,7 @@ class ExtraBars(unittest.TestCase):
         self.assertEqual(lua.eval("button('extra5', 1).icon.texture"), "spellTex:13920")
         for i in range(1, 5):
             lua.execute(f"run(button('extra5', {i}), 'OnClick', 'LeftButton')")
-        self.assertEqual(lua.eval("casts[1]"), "Blind(Rank 1)", "the saved rank")
+        self.assertEqual(lua.eval("casts[1]"), 13920, "the saved rank, by its ID")
         self.assertEqual(lua.eval("usedItems[1]"), 21151)
         self.assertEqual(lua.eval("ranMacros[1]"), "/cast Kick")
         self.assertEqual(lua.eval("equippedSets[1]"), "PvP")
@@ -86,8 +86,20 @@ class ExtraBars(unittest.TestCase):
         lua = load(saved, "learn(1)")
         lua.execute("spellCooldowns[1] = { 100, 8 } fire('SPELL_UPDATE_COOLDOWN')")
         self.assertEqual(lua.eval("button('extra5', 1).cooldown.cd"), "100+8")
-        lua.execute("spellUsable[1] = false fire('UNIT_POWER_UPDATE', 'player')")
+        lua.execute("spellUsable[1] = false fire('ACTIONBAR_UPDATE_USABLE')")
         self.assertEqual(lua.eval("button('extra5', 1).icon.color[1]"), 0.4)
+
+    def test_usable_follows_a_stance_or_a_proc(self):
+        # The stock buttons' cues (ActionButton.lua:140-145): power and stance come
+        # with ACTIONBAR_UPDATE_USABLE, an Overpower or Revenge window with the auras.
+        # 1.2.1 heard only power, the target and the bags: a free Overpower stayed grey.
+        saved = "ActionBarsDB = { extraBars = 4, free = { [5] = { [1] = { kind = 'spell', id = 1 } } } }"
+        lua = load(saved, "learn(1) spellUsable[1] = false")
+        self.assertEqual(lua.eval("button('extra5', 1).icon.color[1]"), 0.4)
+        lua.execute("spellUsable[1] = nil fire('PLAYER_AURAS_CHANGED')")
+        self.assertEqual(lua.eval("button('extra5', 1).icon.color[1]"), 1, "the proc lights it")
+        lua.execute("spellUsable[1] = false fire('ACTIONBAR_UPDATE_USABLE')")
+        self.assertEqual(lua.eval("button('extra5', 1).icon.color[1]"), 0.4, "a stance change greys it")
 
     def test_range_checks_only_with_a_target_and_a_ranged_button(self):
         saved = "ActionBarsDB = { extraBars = 4, free = { [5] = { [1] = { kind = 'spell', id = 1 } } } }"
@@ -146,7 +158,7 @@ class ExtraBars(unittest.TestCase):
         lua = load(saved, "learn(3, 'Blind')")
         lua.execute("shift = true ActionBars.Press('extra5', 1, 'down') ActionBars.Press('extra5', 1, 'up') "
                     "ActionBars.Press('extra5', 2, 'up') shift = nil")
-        self.assertEqual(lua.eval("casts[1]"), "Blind")
+        self.assertEqual(lua.eval("casts[1]"), 3)
         self.assertEqual(lua.eval("ActionBarsDB.free[5][1].id"), 3, "still on the bar")
         self.assertIsNone(lua.eval("cursor"))
 

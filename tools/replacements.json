@@ -347,6 +347,8 @@
     {
       "id": "countdown-text-ticker",
       "pattern": "SetHideCountdownNumbers\\(\\s*true",
+      "unless": "SetCountdownFormatter",
+      "unless_scope": "addon",
       "finding": "Hides a Cooldown frame's native numbers to draw its own countdown text (a prefix such as ~, a color, minutes) on a timer.",
       "better": "cooldown:SetCountdownFormatter(C_StringUtil.CreateNumericRuleFormatter()) with breakpoints such as { threshold = 0, step = 1, rounding = Up, format = \"~%d\" } and { threshold = 60, format = \"~%dm\", components = { { div = 60, step = 1, rounding = Up } } }; OnCooldownDone for the end. Numbers show unless SetHideCountdownNumbers(true).",
       "source": "ClassicAPI docs/API.md#c_stringutilcreatenumericruleformatter, Cooldown methods (SetCountdownFormatter)"

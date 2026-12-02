@@ -34,7 +34,7 @@ class Page(unittest.TestCase):
             return table.concat(out, '|')
         end)()''')
         self.assertEqual(names, "Profile|Load|Save over it|Delete|New profile|Minimap button|Bars|Extra bars|Move bars|"
-                         "Hide Gryphons|Floating Actionbar|Reduced Actionbar Size|Reagent Counter|"
+                         "Hide Gryphons|Floating Actionbar|Reduced Actionbar Size|"
                          "Hide Stealth / Stance Bar")
         self.assertTrue(lua.eval(f"{PAGE}.addon"), "listed on the AddOns tab")
 

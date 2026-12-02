@@ -177,15 +177,42 @@ class SlotBars(unittest.TestCase):
         lua.execute("cursor = nil fire('CURSOR_CHANGED')")
         self.assertFalse(lua.eval("button('bottomleft', 1):IsShown()"))
 
-    def test_reagent_counts_follow_the_bags_and_the_switch(self):
+    def test_reagent_counts_follow_the_bags(self):
         lua = load(setup="bars[1] = { kind = 'spell', id = 1 } reagentSpells[1] = 4 "
                          "bars[2] = { kind = 'item', id = 50 } give(50, 3)")
         self.assertEqual(lua.eval("button('main', 1).count.text"), 4)
         self.assertEqual(lua.eval("button('main', 2).count.text"), 3)
         lua.execute("reagentSpells[1] = 2 fire('BAG_UPDATE_DELAYED')")
         self.assertEqual(lua.eval("button('main', 1).count.text"), 2)
-        lua.execute("settingsWindow.use('ActionBars_reagents', false)")
-        self.assertEqual(lua.eval("button('main', 1).count.text"), "")
+
+    def test_counts_and_the_checked_look_are_written_only_when_they_change(self):
+        # Every bag and inventory event and every ACTIONBAR_UPDATE_STATE redraws
+        # each button; a write that changes nothing is work and, for a number, a string.
+        lua = load(setup="bars[1] = { kind = 'item', id = 50 } give(50, 3) bars[2] = { kind = 'spell', id = 1 }")
+        lua.execute("""
+            local b = button('main', 1)
+            writes = 0
+            local count, check = b.count.SetText, Widget.SetChecked
+            b.count.SetText = function(self, text) writes = writes + 1; count(self, text) end
+            b.SetChecked = function(self, on) writes = writes + 1; check(self, on) end
+            fire('BAG_UPDATE_DELAYED') fire('UNIT_INVENTORY_CHANGED', 'player') fire('ACTIONBAR_UPDATE_STATE')""")
+        self.assertEqual(lua.eval("writes"), 0)
+        lua.execute("current[2] = 1 fire('ACTIONBAR_UPDATE_STATE')")
+        self.assertTrue(lua.eval("button('main', 2):GetChecked()"))
+        # A click flips a CheckButton by itself; the redraw after it puts the truth back.
+        lua.execute("current[2] = nil fire('ACTIONBAR_UPDATE_STATE') "
+                    "button('main', 2):SetChecked(1) run(button('main', 2), 'OnClick', 'LeftButton')")
+        self.assertFalse(lua.eval("button('main', 2):GetChecked()"))
+
+    def test_reagent_counter_is_no_switch_and_its_saved_key_goes(self):
+        # Every character had it on, and the modern client shows reagent counts
+        # unasked: retired (audit 2026-12-02). The sweep clears keys nothing owns.
+        lua = load("ActionBarsDB = { reagents = false, someOldKey = 1, minimapAngle = 90 }",
+                   "bars[1] = { kind = 'spell', id = 1 } reagentSpells[1] = 4")
+        self.assertEqual(lua.eval("button('main', 1).count.text"), 4)
+        self.assertIsNone(lua.eval("ActionBarsDB.reagents"))
+        self.assertIsNone(lua.eval("ActionBarsDB.someOldKey"))
+        self.assertEqual(lua.eval("ActionBarsDB.minimapAngle"), 90)
 
     def test_an_equipped_item_has_the_green_border(self):
         lua = load(setup="bars[1] = { kind = 'item', id = 50 }")
@@ -224,7 +251,7 @@ class SlotBars(unittest.TestCase):
             local function burst()
                 fire('ACTIONBAR_UPDATE_COOLDOWN') fire('ACTION_USABLE_CHANGED', changes)
                 fire('ACTION_RANGE_CHECK_UPDATE', 3, true, true) fire('ACTIONBAR_UPDATE_STATE')
-                fire('SPELL_UPDATE_COOLDOWN') fire('UNIT_POWER_UPDATE', 'player') step(0.2)
+                fire('SPELL_UPDATE_COOLDOWN') fire('ACTIONBAR_UPDATE_USABLE') step(0.2)
             end
             burst() burst()
             collectgarbage() collectgarbage("stop")
