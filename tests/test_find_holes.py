@@ -311,6 +311,42 @@ class RuleShapes2026_11_25(unittest.TestCase):
         self.assertEqual(leads["ui-scale-poll"], ["Poll.lua:1"])
 
 
+class RuleShapes2026_12_02(unittest.TestCase):
+    """AutoArena's audit, 2026-12-02: three rules hit code their findings do not
+    describe (a drag's OnUpdate and its clears, a cast bar that another file
+    fills by SetTimerDuration, the visibility event handled through a table of
+    handlers). A deprecated NamPower toggle is a new rule."""
+
+    def leads(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\n" + "\n".join(files) + "\n"}))
+            return {x["id"]: x["where"] for x in HOLES.replacements(HOLES.Addon(root / "Toy"))}
+
+    def test_quiet_on_what_the_findings_do_not_describe(self):
+        leads = self.leads({
+            "Drag.lua": 'b:SetScript("OnDragStart", function() this:SetScript("OnUpdate", Drag) end)\n'
+                        'b:SetScript("OnDragStop", function() this:SetScript("OnUpdate", nil) end)\n',
+            "Read.lua": "local name = C_Spell.UnitCastingInfo(g)\n",
+            "Fill.lua": "bar:SetTimerDuration(span, 0, 0)\n",
+            "Seen.lua": "local HANDLE = { UNIT_VISIBILITY_CHANGED = function(e) end }\nlocal v = UnitIsVisible(g)\n",
+        })
+        for rule in ("countdown-text-per-frame", "cast-bar-value-per-frame", "visibility-polled"):
+            self.assertNotIn(rule, leads)
+
+    def test_the_shapes_they_are_about_still_hit(self):
+        leads = self.leads({
+            "Clock.lua": 'f:SetScript("OnUpdate", function() t:SetText(Left()) end)\n',
+            "Cast.lua": "local name = UnitCastingInfo(u)\n",
+            "Poll.lua": "C_Timer.NewTicker(1, function() return UnitIsVisible(g) end)\n",
+            "Go.lua": 'SetCVar("NP_EnableSpellGoEvents", "1")\n',
+        })
+        self.assertEqual(leads["countdown-text-per-frame"], ["Clock.lua:1"])
+        self.assertEqual(leads["cast-bar-value-per-frame"], ["Cast.lua:1"])
+        self.assertEqual(leads["visibility-polled"], ["Poll.lua:1"])
+        self.assertEqual(leads["nampower-deprecated-toggle"], ["Go.lua:1"])
+
+
 class XmlScriptGhosts(unittest.TestCase):
     def test_a_function_an_xml_script_calls_that_nothing_defines_is_a_ghost(self):
         with tempfile.TemporaryDirectory() as tmp:

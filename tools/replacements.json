@@ -303,7 +303,8 @@
       "unless": ":SetTimerDuration\\(",
       "finding": "Reads cast times and sets a status bar's value (and a countdown text) on every frame.",
       "better": "UnitCastingDuration(unit) / UnitChannelDuration(unit) give a duration object. statusBar:SetTimerDuration(duration, interpolation, direction) fills the bar by itself, and C_DurationUtil.CreateDurationTextBinding() writes the countdown text. Call again on UNIT_SPELLCAST_DELAYED / CHANNEL_UPDATE. Anchor a spark to the bar's texture so it needs no OnUpdate.",
-      "source": "ClassicAPI docs/API.md#durationutil"
+      "source": "ClassicAPI docs/API.md#durationutil",
+      "unless_scope": "addon"
     },
     {
       "id": "proc-glow-by-aura-scan",
@@ -417,8 +418,8 @@
     },
     {
       "id": "countdown-text-per-frame",
-      "pattern": "SetScript\\([\"']OnUpdate[\"']",
-      "finding": "An OnUpdate script. A lead when it rewrites a countdown's text (or checks for its end) every frame.",
+      "pattern": "(?m)^(?![^\\n]*OnDragStart)[^\\n]*?SetScript\\([\"']OnUpdate[\"']\\s*,(?!\\s*nil\\b)",
+      "finding": "An OnUpdate script. A lead when it rewrites a countdown's text (or checks for its end) every frame. Not one: clearing it (nil), or one set in OnDragStart, which runs only while dragged (VANILLAFORGE.md section 2).",
       "better": "C_DurationUtil.CreateDurationTextBinding with a C_StringUtil.CreateNumericRuleFormatter writes the text in the engine (whole seconds, m:ss, a color for the last seconds); a C_Timer at the end replaces the per-frame expiry check.",
       "source": "ClassicAPI docs/API.md#c_durationutilcreatedurationtextbinding, #c_stringutilcreatenumericruleformatter",
       "unless": "CreateDurationTextBinding"
@@ -531,10 +532,17 @@
     {
       "id": "visibility-polled",
       "pattern": "\\bUnitIsVisible\\s*\\(|\\bUnitExists\\s*\\([^)]*guid",
-      "unless": "\"UNIT_VISIBILITY_CHANGED\"",
+      "unless": "\"UNIT_VISIBILITY_CHANGED\"|\\bUNIT_VISIBILITY_CHANGED\\s*=",
       "finding": "Asks whether a unit is still in view, usually from a ticker over the units it tracks by GUID.",
       "better": "UNIT_VISIBILITY_CHANGED (unitTarget, isVisible) at the end of the frame, once per unit; frame:RegisterGUIDEvent(event, ...guids) gets it (and UNIT_HEALTH and the other unit events) for units with no token. Read UnitIsVisible once at PLAYER_ENTERING_WORLD: a loading screen fires nothing.",
       "source": "ClassicAPI docs/API.md#unit_visibility_changed-event, #frameregisterguideventevent-guids (1.23.1)"
+    },
+    {
+      "id": "nampower-deprecated-toggle",
+      "pattern": "[\"']NP_Enable(SpellGo|SpellStart|AuraCast|AutoAttack|SpellHeal|SpellEnergize)Events[\"']",
+      "finding": "Turns on a NamPower event family by its CVar. The CVar is client-wide and stays on after the addon stops needing it.",
+      "better": "Register the event: since NamPower 4.5.0 a registered event is enabled, and these CVars are deprecated compatibility toggles.",
+      "source": "NamPower README.md (CVars: NP_EnableSpellGoEvents and the other Enable...Events)"
     },
     {
       "id": "roster-event-pair",
