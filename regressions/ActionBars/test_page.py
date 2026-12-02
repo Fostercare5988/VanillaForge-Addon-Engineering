@@ -35,7 +35,7 @@ class Page(unittest.TestCase):
         end)()''')
         self.assertEqual(names, "Profile|Load|Save over it|Delete|New profile|Minimap button|Bars|Extra bars|Move bars|"
                          "Hide Gryphons|Floating Actionbar|Reduced Actionbar Size|"
-                         "Hide Stealth / Stance Bar")
+                         "Hide Stealth / Stance Bar|Red Out Of Range")
         self.assertTrue(lua.eval(f"{PAGE}.addon"), "listed on the AddOns tab")
 
     def test_the_list_holds_the_profiles_and_the_first_is_chosen(self):

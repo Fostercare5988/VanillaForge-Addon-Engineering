@@ -70,6 +70,30 @@ class SlotBars(unittest.TestCase):
         lua.execute("fire('ACTION_RANGE_CHECK_UPDATE', 3, false, false)")
         self.assertFalse(lua.eval("hotkeyRed(button('main', 3))"), "no check is not out of range")
 
+    def test_red_out_of_range_tints_the_icon_while_the_switch_is_on(self):
+        # The user's wish, 2026-12-02 (Bartender's and Dominos' red icon), as a switch, on at first.
+        lua = load(setup="bars[3] = { kind = 'spell', id = 1 } bars[4] = { kind = 'spell', id = 2 }")
+        self.assertTrue(lua.eval("ActionBarsDB.redRange"), "on at first")
+        b = "button('main', 3)"
+        lua.execute("fire('ACTION_USABLE_CHANGED', { { slot = 3, usable = false, noMana = true } }) "
+                    "fire('ACTION_RANGE_CHECK_UPDATE', 3, false, true)")
+        self.assertEqual(lua.eval(f"table.concat({b}.icon.color, ',', 1, 3)"), "0.8,0.1,0.1", "red wins over blue")
+        self.assertEqual(lua.eval("button('main', 4).icon.color[1]"), 1, "only the slot named")
+        lua.execute("fire('ACTION_USABLE_CHANGED', { { slot = 3, usable = true, noMana = false } })")
+        self.assertEqual(lua.eval(f"{b}.icon.color[2]"), 0.1, "usable but still out of range")
+        lua.execute("settingsWindow.use('ActionBars_redRange', false)")
+        self.assertEqual(lua.eval(f"{b}.icon.color[2]"), 1, "off: at once the usable colour")
+        self.assertTrue(lua.eval(f"hotkeyRed({b})"), "the key stays red either way")
+        lua.execute("settingsWindow.use('ActionBars_redRange', true)")
+        self.assertEqual(lua.eval(f"{b}.icon.color[2]"), 0.1)
+        lua.execute("fire('ACTION_RANGE_CHECK_UPDATE', 3, false, false)")
+        self.assertEqual(lua.eval(f"{b}.icon.color[2]"), 1, "no check is not out of range")
+        lua.execute(f"writes = 0 local set = {b}.icon.SetVertexColor "
+                    f"{b}.icon.SetVertexColor = function(...) writes = writes + 1 return set(...) end "
+                    "fire('ACTION_RANGE_CHECK_UPDATE', 3, true, true) "
+                    "fire('ACTION_USABLE_CHANGED', { { slot = 3, usable = true, noMana = false } })")
+        self.assertEqual(lua.eval("writes"), 0, "nothing changed, nothing written")
+
     def test_a_hidden_bar_gives_its_range_checks_back(self):
         lua = load()
         self.assertEqual(lua.eval("rangeChecks[25]"), 1)
