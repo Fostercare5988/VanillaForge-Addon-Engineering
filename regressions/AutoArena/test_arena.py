@@ -501,15 +501,21 @@ class Stealth(unittest.TestCase):
         lua.execute(f"step(9); fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 1856)")
         self.assertEqual(lua.eval("row(1).status.text"), "|cffd2c2ffVANISH|r")
 
-    def test_a_hider_seen_while_an_ambush_card_shows_waits_for_it(self):
+    def test_a_hider_seen_while_an_ambush_card_shows_takes_the_card_at_once(self):
+        """2026-12-02, the player: "if the user sees an enemy in stealth/prowl/meld etc,
+        they get the card immediately and can click it to target". It waited up to
+        4.5 s behind an ambush card. Fails on 33cea81 (1.2.7)."""
         lua = self.lua
         lua.execute(f"enemy('{FOE}', {{ name = 'Elf', class = 'ROGUE', visible = false }}); aura('{FOE}', 1787);"
                     f" fire('BUFF_ADDED_OTHER', '{FOE}', 1, 1787, 1, 60, 3, 0); fire('SPELL_GO_OTHER', 0, 11297, '{FOE}', '{MATE}')")
         self.assertIn("on Mate", lua.eval("AutoArena_AlertCard.line.text"))
         lua.execute(f"enemy('{TWO}', {{ name = 'Two', class = 'ROGUE' }}); aura('{TWO}', 1787);"
                     f" fire('BUFF_ADDED_OTHER', '{TWO}', 1, 1787, 1, 60, 3, 0)")
-        self.assertIn("on Mate", lua.eval("AutoArena_AlertCard.line.text"))
-        lua.execute("step(5)")
+        self.assertIn("Two", lua.eval("AutoArena_AlertCard.line.text"))
+        lua.execute("AutoArena_AlertCard:Click('LeftButton')")
+        self.assertTrue(lua.eval("said('^target:Two$')"))
+        lua.execute("step(5)")  # it stands while you see him: the ambush card's end does not take it
+        self.assertTrue(lua.eval("AutoArena_AlertCard:IsShown()"))
         self.assertIn("Two", lua.eval("AutoArena_AlertCard.line.text"))
 
     def test_two_rogues_detected_together_are_two_cards_and_a_sap_is_not_held_back(self):
