@@ -173,18 +173,16 @@ class Spy(unittest.TestCase):
         lua.execute(f"aura('{self.SNEAK}', 1787, 'Stealth'); fireGUID('UNIT_AURA_DELTA', '{self.SNEAK}', {{ isFullUpdate = true }})")
         self.assertTrue(lua.eval(self.SHOWN))
 
-    def test_a_stealth_far_off_is_the_lists_not_the_cards(self):
-        """2026-12-02, the player: the card only for enemies near (within 40 yards).
-        Fails on 842c30d (1.1.2)."""
+    def test_a_stealth_seen_far_off_pops_the_card_too(self):
+        """2026-12-02, the player: "a user of the addon does not need a limit"
+        (Perception, Catseye Elixir and the anti-stealth items show a hider farther
+        off). Fails on bf58e9c (1.1.3, its 40-yard rule)."""
         lua = load("AutoBGDB = { queueOnLogin = false }")
         lua.execute(f"enemy('{self.SNEAK}', {{ name = 'Sneak', class = 'ROGUE', yards = 70 }}); aura('{self.SNEAK}', 1787);"
                     f" fire('BUFF_ADDED_OTHER', '{self.SNEAK}', 1, 1787, 1, 60, 3, 0); step(0.2)")
-        self.assertFalse(lua.eval(self.SHOWN))
-        self.assertFalse(lua.eval("said('sound:RaidWarning')"))
-        stealth = "(function() for _, w in ipairs(widgets) do if w.parent == AutoBG_SpyFrame and w.entry then return w.entry.stealth end end end)()"
-        self.assertEqual(lua.eval(stealth), "STEALTH")
-        lua.execute(f"units['{self.SNEAK}'].yards = 30; step(0.2)")
         self.assertTrue(lua.eval(self.SHOWN))
+        self.assertIn("70 yd", lua.eval("AutoBG_SpyAlertWindow.line.text"))
+        self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)
 
     def test_the_newest_seen_is_on_the_card_and_the_next_takes_his_place(self):
         """2026-11-27, the player: the card appears whenever we see a hidden enemy

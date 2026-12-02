@@ -217,20 +217,20 @@ class Rows(unittest.TestCase):
         lua.execute(f"removeAura('{ROGUE}', sid); auraEvent('{ROGUE}', nil, {{ sid }})")
         self.assertFalse(lua.eval(shown))
 
-    def test_only_a_hidden_enemy_near_you_pops_the_card(self):
-        """2026-12-02, the player: "I need it just to pop when we actually find enemies
-        near us so we can sap fast"; picked: within 40 yards, standing while you see
-        him. Farther off, his row says STEALTH and nothing pops. Fails on 842c30d (1.1.2)."""
+    def test_a_hidden_enemy_you_see_pops_the_card_at_any_distance(self):
+        """2026-12-02, the player: "a user of the addon does not need a limit". Seen
+        at 70 yards, the card stands while he moves and goes only when you lose
+        sight of him. Fails on bf58e9c (1.1.3, its 40-yard rule)."""
         lua = self.lua
         shown = "AutoBG_SpyAlertWindow:IsShown()"
         lua.execute(f"units['{ROGUE}'].yards = 70; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); step(0.2)")
-        self.assertFalse(lua.eval(shown))
-        self.assertFalse(lua.eval("said('sound:RaidWarning')"))
-        self.assertEqual(lua.eval(f"{self.r}.status.text"), "|cffc7b5ffSTEALTH|r")
-        lua.execute(f"units['{ROGUE}'].yards = 38; step(0.2)")
         self.assertTrue(lua.eval(shown))
         self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)
-        lua.execute(f"units['{ROGUE}'].yards = 45; step(0.2)")
+        self.assertEqual(lua.eval(f"{self.r}.status.text"), "|cffc7b5ffSTEALTH|r")
+        lua.execute(f"units['{ROGUE}'].yards = 120; step(0.2)")
+        self.assertTrue(lua.eval(shown))
+        self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)  # one sound per sighting
+        lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false)")
         self.assertFalse(lua.eval(shown))
 
     def test_a_cast_only_stealth_ends_when_an_aura_goes_in_view(self):
