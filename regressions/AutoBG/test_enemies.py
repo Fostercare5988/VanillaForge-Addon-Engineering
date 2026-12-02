@@ -495,6 +495,25 @@ class Carriers(unittest.TestCase):
                     " fireGUID('UNIT_VISIBILITY_CHANGED', '0x0000000000000051', true); step(0.2)")
         self.assertEqual(lua.eval(f"{y}.text"), "|cffffffff40 yd|r")
 
+    def test_the_look_asks_nothing_of_the_view(self):
+        """UNIT_VISIBILITY_CHANGED tells each card and row when he comes into view or
+        leaves it (### UNIT_VISIBILITY_CHANGED event); the ten-a-second look read
+        UnitIsVisible for each carrier besides. Fails on 8cd1d52."""
+        lua = load()
+        lua.execute("unit('0x0000000000000051', { name = 'Grom', player = true, inGroup = true, visible = false, far = 120 });"
+                    " tokens.raid2 = '0x0000000000000051'; aura('0x0000000000000051', 23335, 'Silverwing Flag')")
+        match(lua)
+        seen(lua, ROGUE, ", yards = 30")
+        lua.execute("line('The Horde flag was picked up by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE'); step(0.1)")
+        lua.execute("asked = 0; local is = UnitIsVisible; UnitIsVisible = function(u) asked = asked + 1; return is(u) end; step(1)")
+        self.assertEqual(lua.eval("asked"), 0)
+        self.assertEqual(lua.eval("AutoBG_HordeFC.yards.text"), "|cff808080120 yd|r")
+        self.assertIn("30 yd", lua.eval("AutoBG_AllianceFC.yards.text"))
+        lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step(0.2)")
+        self.assertEqual(lua.eval("AutoBG_AllianceFC.yards.text"), "")
+        lua.execute(f"units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true); step(0.2)")
+        self.assertIn("30 yd", lua.eval("AutoBG_AllianceFC.yards.text"))
+
     def test_a_flag_picked_up_in_sight_of_the_group(self):
         lua = load()
         lua.execute("unit('0x0000000000000051', { name = 'Grom', player = true, inGroup = true }); tokens.raid2 = '0x0000000000000051'")

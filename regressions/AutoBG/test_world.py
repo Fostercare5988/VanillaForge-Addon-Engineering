@@ -131,6 +131,25 @@ class Spy(unittest.TestCase):
         self.assertIn("Sneak", lua.eval("AutoBG_SpyAlertWindow.line.text"))
         self.assertTrue(lua.eval("said('sound:RaidWarning')"))
 
+    def test_a_loading_screen_ends_what_you_saw_before_it(self):
+        """A loading screen fires no UNIT_VISIBILITY_CHANGED (### UNIT_VISIBILITY_CHANGED):
+        read UnitIsVisible at PLAYER_ENTERING_WORLD. Enemies seen before a portal, a
+        boat or a dungeon stayed "in view": never dimmed or forgotten, the stealth
+        card stood, and the distance look ran ten times a second for good. Fails on 8cd1d52."""
+        lua = load("AutoBGDB = { queueOnLogin = false }")
+        lua.execute("enemy('0x0000000000000C01', { name = 'Leuka', class = 'PALADIN', yards = 30 }); plate('0x0000000000000C01')")
+        lua.execute("enemy('0x0000000000000C07', { name = 'Sneak', class = 'ROGUE', yards = 25 }); aura('0x0000000000000C07', 1787);"
+                    " fire('BUFF_ADDED_OTHER', '0x0000000000000C07', 1, 1787, 1, 60, 3, 0); step(1)")
+        self.assertTrue(lua.eval("AutoBG_SpyAlertWindow:IsShown()"))
+        lua.execute("units['0x0000000000000C01'].visible = false; units['0x0000000000000C07'].visible = false;"
+                    " zone = { name = 'Wailing Caverns', kind = 'party', map = 43, inside = true };"
+                    " fire('PLAYER_ENTERING_WORLD'); fire('ZONE_CHANGED_NEW_AREA'); step(0.1)")
+        self.assertFalse(lua.eval("AutoBG_SpyAlertWindow:IsShown()"))
+        self.assertEqual(lua.eval("AutoBG_SpyFrame.title.text"), "Spy  2")
+        lua.execute("step(31)")
+        self.assertFalse(lua.eval("AutoBG_SpyFrame:IsShown()"))
+        self.assertEqual(lua.eval("liveTimers()"), 0)
+
     def test_the_newest_seen_is_on_the_card_and_the_next_takes_his_place(self):
         """2026-11-27, the player: the card appears whenever we see a hidden enemy
         and goes when we cannot."""
@@ -182,12 +201,16 @@ class Spy(unittest.TestCase):
         lua.execute("units['0x0000000000000C09'].name = 'Late'; units['0x0000000000000C09'].enemy = true; fire('UNIT_NAME_UPDATE', token)")
         self.assertEqual(lua.eval("AutoBG_SpyFrame.title.text"), "Spy  1")
 
-    def test_far_casts_are_switched_on_with_the_list(self):
-        """2026-11-23, fails on the first build: NamPower sends SPELL_GO_OTHER only
-        while NP_EnableSpellGoEvents is 1 (EVENTS.md, default 0) and nothing set it,
-        so a fresh install saw no far casters."""
-        self.assertEqual(load().eval("cvars.NP_EnableSpellGoEvents"), "1")
-        self.assertIsNone(load("AutoBGDB = { spy = false }").eval("cvars.NP_EnableSpellGoEvents"))
+    def test_far_casts_come_with_the_list_and_no_client_setting(self):
+        """NamPower README (CVars): since 4.5.0 a registered event is enabled, and
+        NP_EnableSpellGoEvents is a deprecated toggle that stays on client-wide.
+        The first build set it after EVENTS.md (2026-11-23); the list now registers
+        SPELL_GO_OTHER and leaves the client's settings alone."""
+        go = "(function() for _, w in ipairs(widgets) do if w.events['SPELL_GO_OTHER'] then return true end end return false end)()"
+        lua = load()
+        self.assertTrue(lua.eval(go))
+        self.assertIsNone(lua.eval("cvars.NP_EnableSpellGoEvents"))
+        self.assertFalse(load("AutoBGDB = { spy = false }").eval(go))
 
     def test_health_moves_its_bar_and_another_aura_going_keeps_the_stealth(self):
         """2026-11-23, the stealth part fails on the first build: any aura removed

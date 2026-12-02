@@ -217,6 +217,24 @@ class AfterTheMatch(unittest.TestCase):
         lua.execute("soulstone = nil; enter('Lordaeron Arena', true); fire('PLAYER_DEAD')")
         self.assertFalse(lua.eval("said('RepopMe')"))
 
+    def test_deserter_is_read_into_one_table_and_rests_through_a_match(self):
+        """The aura getters fill a table given as `buf` (### C_UnitAuras.GetAuraDataByIndex,
+        "Fill a table instead"). The Deserter read runs at each aura you gain or lose:
+        it made a new table each time while Deserter lasted, and it ran through every
+        fight of a match, where Deserter cannot come. Fails on 8cd1d52."""
+        lua = load("AutoBGDB = { queueOnLogin = false }")
+        lua.execute("bufs = {}; local get = C_UnitAuras.GetAuraDataBySpellName;"
+                    " C_UnitAuras.GetAuraDataBySpellName = function(u, n, f, b) bufs[#bufs + 1] = b or false; return get(u, n, f, b) end")
+        lua.execute("local id = aura(me.guid, 1, 'Deserter', 'HARMFUL'); fire('UNIT_AURA_DELTA', 'player', { addedAuraInstanceIDs = { id } });"
+                    " fire('UNIT_AURA_DELTA', 'player', { addedAuraInstanceIDs = { aura(me.guid, 2, 'Thorns') } })")
+        self.assertIsNotNone(lua.eval("heard('no queueing until it ends')"))
+        self.assertTrue(lua.eval("#bufs == 2 and type(bufs[1]) == 'table' and bufs[1] == bufs[2]"))
+        lua.execute("me.auras = {}; enter('Warsong Gulch'); bufs = {}; fire('UNIT_AURA_DELTA', 'player', { addedAuraInstanceIDs = { 7 } })")
+        self.assertEqual(lua.eval("#bufs"), 0)
+        lua.execute("enter(nil); for i = #chat, 1, -1 do chat[i] = nil end;"
+                    " local id = aura(me.guid, 1, 'Deserter', 'HARMFUL'); fire('UNIT_AURA_DELTA', 'player', { addedAuraInstanceIDs = { id } })")
+        self.assertIsNotNone(lua.eval("heard('no queueing until it ends')"))
+
     def test_deserter_end_rings(self):
         lua = load()
         lua.execute("local id = aura(me.guid, 1, 'Deserter', 'HARMFUL'); fire('UNIT_AURA_DELTA', 'player', { addedAuraInstanceIDs = { id } })")
