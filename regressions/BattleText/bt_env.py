@@ -82,6 +82,8 @@ function Widget:SetText(text)
     self.text = text
     if self.kind == "FontString" and self.font then said[#said + 1] = self end
 end
+-- ### fontstring:SetFormattedText: SetText(string.format(format, ...)), one string.
+function Widget:SetFormattedText(format, ...) self:SetText(string.format(format, ...)) end
 function forget() for i = #said, 1, -1 do said[i] = nil end end
 
 -- Animation groups: timing only.
@@ -197,9 +199,16 @@ icons = { [133] = "Interface\\Icons\\Spell_Fire_FlameBolt", [116] = "Interface\\
 known = {}    -- name -> icon, the spells in your book
 reactive = {} -- name -> { ready, comboTargetGUID }
 cooldowns = {} -- spell ID -> { startTime, duration, isOnGCD }; every known spell is ID 1
+-- A known spell's name by ID (### GetSpellInfo's 10th value; a test knows one at a time).
+local function knownName(id)
+    if type(id) ~= "number" then return id end
+    if id == 1 then for name in pairs(known) do return name end end
+end
 C_Spell = {
-    GetSpellTexture = function(id) return icons[id] end,
-    IsSpellReactiveReady = function(name)
+    GetSpellTexture = function(id) return icons[id] or known[knownName(id) or ""] end,
+    -- ### C_Spell.IsSpellReactiveReady: "Accepts a spellID, a spell link, or a spell name."
+    IsSpellReactiveReady = function(spell)
+        local name = knownName(spell)
         local r = reactive[name]
         if not known[name] then return false end
         if r then return r[1], r[2] end

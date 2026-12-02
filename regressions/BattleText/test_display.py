@@ -124,6 +124,43 @@ class Garbage(unittest.TestCase):
         many = lua.eval("grown")
         self.assertLess(many - few, 0.5, f"{few:.1f} KB for 50 rounds, {many:.1f} KB for 500")
 
+    def test_a_line_makes_one_string_its_own_text(self):
+        # In a fight the numbers differ from line to line, so each string built for a
+        # line is new garbage. The amount, its colour, the name and the tail go into
+        # the line's one text (### fontstring:SetFormattedText): a line costs its
+        # text (a 5.1 string: 24 bytes and its length + 1), and less than one more string.
+        lua = load(setup="playerClass = 'MAGE' players['0xPRIEST'] = 'PRIEST'")
+        lua.execute("C_Timer.After = function(_, fn) due = fn end "
+                    "function window() local f = due; due = nil; if f then f() end end")
+        code = ("k = k or 100000 collectgarbage('collect') collectgarbage('stop') "
+                "before, own, lines = collectgarbage('count'), 0, 0 "
+                "for i = 1, {n} do k = k + 10 "
+                "cleu('SPELL_DAMAGE', you, mob, 133, 'Fireball', 4, k, 0, 4, nil, nil, nil, 1) "
+                "cleu('SWING_DAMAGE', mob, you, k + 1, 0, 1, nil, nil, 20) "
+                "cleu('SWING_DAMAGE', you, mob2, k + 2, 0, 1) cleu('SWING_DAMAGE', you, mob2, k + 3, 0, 1, nil, nil, nil, 1) "
+                "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, k + 4, 0, 0) "
+                "window() for _, w in ipairs(said) do own = own + 24 + #w.text + 1; lines = lines + 1 end forget() end "
+                "extra = ((collectgarbage('count') - before) * 1024 - own) / lines collectgarbage('restart')")
+        lua.execute(code.replace("{n}", "20"))  # the pools and the formats are made once
+        lua.execute(code.replace("{n}", "50"))
+        self.assertEqual(lua.eval("lines"), 200)
+        self.assertLess(lua.eval("extra"), 24, "bytes a line makes beyond its own text")
+        lua.execute("forget() cleu('SWING_DAMAGE', mob, you, 61, 0, 1, nil, nil, 20) "
+                    "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, 400, 0, 0) cleu('SWING_DAMAGE', you, mob2, 5, 0, 1) "
+                    "cleu('SWING_DAMAGE', you, mob2, 6, 0, 1, nil, nil, nil, 1) window()")
+        self.assertEqual(lua.eval("texts()"), "|cffff0000-|r61|cffFAFA00 (20 absorbed)|r|+400 (|cffffffffHalfwit|r)"
+                                              "|11 [2 Hits, 1 Crit]")
+
+    def test_a_name_is_looked_up_only_for_a_line_that_shows_it(self):
+        lua = load(setup="players['0xMOB'] = 'WARRIOR' looked = 0 local get = GetPlayerInfoByGUID "
+                         "function GetPlayerInfoByGUID(guid) looked = looked + 1 return get(guid) end")
+        lua.execute("forget() cleu('SWING_DAMAGE', you, mob, 100, 0, 1) cleu('SWING_DAMAGE', mob, you, 50, 0, 1) step(0.3)")
+        self.assertEqual(lua.eval("texts()"), "100|" + "|cffff0000-|r50")
+        self.assertEqual(lua.eval("looked"), 0)
+        lua.execute("forget() cleu('SPELL_HEAL', mob, you, 2054, 'Heal', 2, 400, 0, 0) step(0.3)")
+        self.assertEqual(lua.eval("texts()"), "+400 (|cffc79c6eDefias Thug|r)")
+        self.assertEqual(lua.eval("looked"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
