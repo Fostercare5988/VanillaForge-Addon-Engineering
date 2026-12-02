@@ -60,6 +60,8 @@ class Queue(unittest.TestCase):
         lua.execute("fire('UNIT_AURA_DELTA', 'player', { removedAuraInstanceIDs = { 8 } }) step(0)")
         self.assertEqual(lua.eval("worn[13]"), "0x40")
         self.assertNotIn("UNIT_AURA_DELTA", lua.eval("allEvents()"))
+        self.assertGreater(lua.eval("auraReads"), 0)
+        self.assertEqual(lua.eval("auraTables"), 0, "each buff read fills one table (ClassicAPI's buf)")
 
     def test_pause_while_worn(self):
         lua = self.start("1020, 1008, 0", stats="{ [1008] = { pause = true } }")

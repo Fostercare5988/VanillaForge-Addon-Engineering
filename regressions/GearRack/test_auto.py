@@ -109,6 +109,7 @@ class Automatic(unittest.TestCase):
         self.assertEqual(lua.eval("auraReads"), reads, "the target's auras wake nothing")
         lua.execute("fire('UNIT_AURA_DELTA', 'player', { updatedAuraInstanceIDs = { 3 } })")
         self.assertEqual(lua.eval("auraReads"), reads, "a refresh: no aura came or went")
+        self.assertEqual(lua.eval("auraTables"), 0, "each aura read fills one table (ClassicAPI's buf)")
 
     def test_under_water_on_and_off(self):
         lua = load('GearRackDB = { auto = true, when = { water = "Ride" } }', setup=SETS)

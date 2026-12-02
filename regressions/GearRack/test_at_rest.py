@@ -5,13 +5,12 @@ from gr_env import load, MOCK, GEAR, ROOT, GLOBALS
 
 # The events at rest (spec 4.1 "Events at rest"), with the switch off.
 AT_REST = sorted([
-    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_EQUIPMENT_CHANGED",  # Core, Bars, Ready
+    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_EQUIPMENT_CHANGED",  # Bars, Ready
     "PLAYER_EQUIPMENT_CHANGED", "WEAPON_ENCHANT_CHANGED",  # Poison
     "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN",  # Bars, Ready
     "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SETS_CHANGED",  # Core, Bars
-    "EQUIPMENT_SWAP_FINISHED",  # Core: what waits on a swap; Bars reads the slots' own events
     "EQUIPMENT_SWAP_PENDING",  # Core: a set another hand started
-    "WEAR_EQUIPMENT_SET", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS",
+    "WEAR_EQUIPMENT_SET", "UPDATE_BINDINGS",
     "MODIFIER_STATE_CHANGED",  # the bars' handles
     "PLAYER_ENTERING_WORLD", "PLAYER_ENTERING_WORLD", "PLAYER_ENTERING_WORLD",  # Bars, Auto, Ready
 ])
@@ -51,6 +50,9 @@ class AtRest(unittest.TestCase):
         self.assertEqual(lua.eval("timerCount()"), 0)
         self.assertNotIn("OnUpdate", lua.eval("allEvents()"))
         self.assertNotIn("ITEM_LOCK_CHANGED", lua.eval("allEvents()"))
+        # Core hears combat's and a swap's end only while something waits for them.
+        self.assertEqual(lua.eval("allEvents()").split(","), sorted(AT_REST + [
+            "PLAYER_MOUNT_DISPLAY_CHANGED", "ZONE_CHANGED_NEW_AREA"]))  # the mounted row's own
 
     def test_a_mounted_situation_makes_no_garbage_per_event(self):
         lua = load('GearRackDB = { auto = true, when = { mounted = "Ride" } }',

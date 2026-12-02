@@ -323,9 +323,10 @@ function IsResting() return player.resting and 1 or nil end
 function GetNumShapeshiftForms() return #player.forms end
 function GetShapeshiftFormInfo(i) return "formIcon", player.forms[i], player.form == i and 1 or nil, 1 end
 function GetShapeshiftForm() return player.form end
-auraReads = 0
+auraReads, auraTables = 0, 0 -- the reads, and those that made a new table (no buf)
 C_UnitAuras = { GetAuraDataBySpellName = function(unit, name, filter, buf)
     auraReads = auraReads + 1
+    if not buf then auraTables = auraTables + 1 end
     if not player.auras[name] then return nil end
     local t = buf or {}
     t.name = name
