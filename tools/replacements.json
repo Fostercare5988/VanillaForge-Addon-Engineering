@@ -527,7 +527,8 @@
       "id": "reactive-spell-by-hand",
       "pattern": "\\b(Overpower|Riposte|Revenge|Counterattack|Mongoose Bite|Execute|Hammer of Wrath)\\b",
       "unless": "IsSpellReactiveReady",
-      "finding": "Guesses when a reactive spell is ready: a dodge or parry in the combat log, or the target's health under 20%. It cannot see the window close, nor that the dodge was on another unit.",
+      "unless_scope": "addon",
+      "finding": "Guesses when a reactive spell is ready: a dodge or parry in the combat log, or the target's health under 20%. It cannot see the window close, nor that the dodge was on another unit. Not one: a spell's name in a tip or a test line of an addon that asks IsSpellReactiveReady elsewhere (BattleText, 2026-12-02).",
       "better": "C_Spell.IsSpellReactiveReady(spell) gives isReady and comboTargetGUID from the spell record (combo point, aura state on you, target under 20%), in any stance; SPELL_UPDATE_USABLE fires when an input changes. Compare comboTargetGUID with UnitGUID(\"target\") for Overpower.",
       "source": "ClassicAPI docs/API.md#c_spellisspellreactivereadyspell (1.23.1)"
     },

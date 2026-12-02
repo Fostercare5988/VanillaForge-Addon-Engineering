@@ -212,6 +212,40 @@ class StockPerFrame(unittest.TestCase):
             # A helper of the same file without the prefix is not the frame's family.
             self.assertEqual(HOLES.stock_per_frame(HOLES.Addon(root / "Plain"), work), [])
 
+    def test_a_frame_counts_only_where_the_addon_changes_it(self):
+        # BattleText's audit, 2026-12-02: Minimap_OnUpdate was listed for every
+        # addon with a minimap button, from a label or a parent argument.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "game", {
+                "Interface/FrameXML/Minimap.lua": "function Minimap_OnUpdate(e) end\nfunction Minimap_Update() end\n",
+                "Interface/FrameXML/Minimap.xml": (
+                    '<Ui><Frame name="MinimapCluster"><Frames><Minimap name="Minimap"><Scripts><OnUpdate>'
+                    'Minimap_OnUpdate(arg1);</OnUpdate></Scripts></Minimap><Button name="MinimapZoomIn"/>'
+                    "</Frames></Frame></Ui>"),
+            })
+            work = HOLES.stock_frame_work(root / "game")
+            self.assertEqual(work["Minimap_OnUpdate"]["frames"], {"Minimap", "MinimapCluster", "MinimapZoomIn"})
+
+            def touched(files):
+                write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\n" + "\n".join(files) + "\n"}))
+                found = HOLES.stock_per_frame(HOLES.Addon(root / "Toy"), work)
+                return found[0]["touched"] if found else []
+            self.assertEqual(touched({
+                "Button.lua": ('local b = CreateFrame("Button", "Toy_Minimap", Minimap)\n'
+                               'b:SetPoint("CENTER", Minimap, "CENTER", 0, 0)\n'
+                               "local x, y = Minimap:GetCenter()\nlocal s = Minimap:GetEffectiveScale()\n"
+                               'Setting(cat, "minimap", "Minimap button")\nlocal ROWS = { "Minimap", { "minimap" } }\n'),
+                "Toy.xml": '<Ui><Button name="ToyButton" parent="Minimap"/></Ui>\n',
+            }), [])
+            self.assertEqual(touched({
+                "Map.lua": ("Minimap:SetMaskTexture(path)\nMinimapCluster.ignore = true\n"
+                            '_G["MinimapZoomIn"]:Hide()\n'),
+            }), [("Minimap", "Map.lua:1"), ("MinimapCluster", "Map.lua:2"), ("MinimapZoomIn", "Map.lua:3")])
+            # A function of the family counts wherever it is named.
+            self.assertEqual(touched({"Hook.lua": 'hooksecurefunc("Minimap_Update", f)\n'}),
+                             [("Minimap_Update", "Hook.lua:1")])
+
 
 class PiecemealCleanup(unittest.TestCase):
     def test_saved_keys_cleared_one_by_one_are_listed(self):
@@ -280,6 +314,19 @@ class ReplacementUnless(unittest.TestCase):
             write(root / "Old", {"Old.toc": "## Title: Old\nBar.lua\n", "Bar.lua": "PickupInventoryItem(16)\n"})
             leads = {x["id"] for x in HOLES.replacements(HOLES.Addon(root / "Old"))}
             self.assertIn("own-set-swap-engine", leads)
+
+    def test_a_reactive_spell_named_in_a_tip_is_no_guess(self):
+        # BattleText 2026-12-02: Riposte in a test line and a tip; Notices.lua
+        # asks C_Spell.IsSpellReactiveReady.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = {"Ready.lua": "local ready = C_Spell.IsSpellReactiveReady(id)\n",
+                     "Page.lua": 'local tip = "Riposte!, Overpower! and the like"\n'}
+            write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\nReady.lua\nPage.lua\n"}))
+            self.assertNotIn("reactive-spell-by-hand", {x["id"] for x in HOLES.replacements(HOLES.Addon(root / "Toy"))})
+            write(root / "Old", {"Old.toc": "## Title: Old\nOld.lua\n",
+                                 "Old.lua": 'if arg1 == "DODGE" then Show("Overpower") end\n'})
+            self.assertIn("reactive-spell-by-hand", {x["id"] for x in HOLES.replacements(HOLES.Addon(root / "Old"))})
 
 
 class RuleShapes2026_11_25(unittest.TestCase):

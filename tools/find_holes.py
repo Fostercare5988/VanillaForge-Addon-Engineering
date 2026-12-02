@@ -702,7 +702,8 @@ def stock_frame_work(framexml=FRAMEXML):
     """The game's own per-frame work: {function: {"xml", "lua", "family"}} for each
     function an <OnUpdate> or <OnUpdateModel> of FrameXML calls. Its family is
     what shares its prefix (ActionButton_OnUpdate: ActionButton_Update,
-    ActionButton1): the functions of its Lua file and the frames of its XML."""
+    ActionButton1): the functions of its Lua file and the frames of its XML;
+    "frames" names the frames among them."""
     defined, functions = {}, {}
     for path in framexml.rglob("*.lua"):
         names = set(re.findall(r"^function\s+([A-Za-z_]\w*)\s*\(", path.read_text("latin-1"), re.M))
@@ -722,11 +723,27 @@ def stock_frame_work(framexml=FRAMEXML):
                 if not lua:
                     continue
                 prefix = name.split("_")[0]
-                entry = work.setdefault(name, {"xml": set(), "lua": lua.name, "family": set()})
+                entry = work.setdefault(name, {"xml": set(), "lua": lua.name, "family": set(), "frames": set()})
                 entry["xml"].add(path.name)
                 entry["family"] |= {n for n in functions[lua] | frames
                                     if n != name and n.startswith(prefix)}
+                entry["frames"] |= {n for n in frames - functions[lua] if n != name and n.startswith(prefix)}
     return work
+
+
+# After a frame's name: a method that is no read, or a field or key set on it.
+FRAME_CHANGE = re.compile(r"\s*(?::\s*(?!Get|Is|Has|Can)\w+\s*\(|(?:\.\w+|\[[^\]\n]*\])\s*=(?!=))")
+
+
+def changes_frame(text, match):
+    """Whether the frame name at `match` is changed there (a method that is no
+    read, a field set) or looked up as a whole string (_G["Name"],
+    getglobal("Name")); a string elsewhere is a label (a page header "Minimap")."""
+    before, after = text[match.start() - 1:match.start()], text[match.end():match.end() + 1]
+    if before in ("\"", "'"):
+        return after == before and re.search(r"(?:\b_G\s*\[|\bgetglobal\s*\()\s*$",
+                                             text[max(0, match.start() - 40):match.start() - 1]) is not None
+    return before not in (".", ":") and FRAME_CHANGE.match(text, match.end()) is not None
 
 
 def stock_per_frame(addon, work=None):
@@ -734,7 +751,14 @@ def stock_per_frame(addon, work=None):
     runs every frame on a shown frame whether or not anything changed. Each hit
     is a question (section 4, question 6): can an event, a native widget or a
     script set only while needed do it? `names` says the addon names the
-    per-frame function itself (it may already handle it)."""
+    per-frame function itself (it may already handle it).
+
+    A function of the family counts wherever it is named (a call or a hook). A
+    frame counts only where the addon changes it: a method that is no read
+    (Minimap:SetMaskTexture, not Minimap:GetCenter), a field set on it, or a
+    string that is its whole name (_G["MinimapZoomIn"]). A frame named as a
+    parent or an anchor, or a word in a label ("Minimap button"), is not taken
+    over: every minimap button hit Minimap_OnUpdate (BattleText's audit, 2026-12-02)."""
     work = stock_frame_work() if work is None else work
     code = {rel: strip_lua(text, keep_strings=True) if rel.lower().endswith(".lua") else text
             for rel, text in addon.files.items() if rel.lower().endswith((".lua", ".xml"))}
@@ -746,7 +770,9 @@ def stock_per_frame(addon, work=None):
                 names = True
             for m in IDENT.finditer(text):
                 if m.group(0) in entry["family"] and len(touched) < 3 \
-                        and all(t[0] != m.group(0) for t in touched):
+                        and all(t[0] != m.group(0) for t in touched) \
+                        and (m.group(0) not in entry["frames"]
+                             or rel.lower().endswith(".lua") and changes_frame(text, m)):
                     touched.append((m.group(0), "%s:%d" % (rel, text.count("\n", 0, m.start()) + 1)))
         if touched:
             findings.append({"function": name, "xml": sorted(entry["xml"]), "lua": entry["lua"],
