@@ -673,6 +673,8 @@ def repeating_work(addon):
     `stops` tells whether the same file ever cancels a ticker or clears an
     OnUpdate. One that never stops runs while nothing changes; one that does may
     still run longer than it needs to. Both are questions (section 4), not verdicts.
+    An OnUpdate set on an OnDragStart line runs only while dragged, which section 2
+    allows: it is not listed (the minimap buttons, Auras audit 2026-12-02).
     """
     findings = []
     for rel, text in addon.files.items():
@@ -686,8 +688,12 @@ def repeating_work(addon):
             continue
         for kind, start, stop in kinds:
             stops = bool(stop.search(code))
+            lines = code.split("\n")
             for m in start.finditer(code):
-                findings.append({"kind": kind, "where": "%s:%d" % (rel, code.count("\n", 0, m.start()) + 1),
+                number = code.count("\n", 0, m.start())
+                if kind == "OnUpdate" and "OnDragStart" in lines[number]:
+                    continue
+                findings.append({"kind": kind, "where": "%s:%d" % (rel, number + 1),
                                  "stops": stops})
     return findings
 

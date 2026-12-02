@@ -165,13 +165,15 @@ class DeadAndDuplicateFunctions(unittest.TestCase):
 
 class RepeatingWork(unittest.TestCase):
     def test_every_ticker_and_on_update_is_listed_with_whether_it_stops(self):
+        # Not one set in OnDragStart: it runs only while dragged (section 2).
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write(root / "Toy", {
                 "Toy.toc": "## Title: Toy\nForever.lua\nStops.lua\nToy.xml\n",
                 "Forever.lua": ("-- C_Timer.NewTicker(1, f) in a comment is no timer\n"
                                 "C_Timer.NewTicker(1, function() end)\n"
-                                "frame:SetScript('OnUpdate', function() end)\n"),
+                                "frame:SetScript('OnUpdate', function() end)\n"
+                                "b:SetScript('OnDragStart', function() this:SetScript('OnUpdate', Drag) end)\n"),
                 "Stops.lua": ("local t = C_Timer.NewTicker(1, function() end)\nt:Cancel()\n"
                               "f:SetScript(\"OnUpdate\", step)\nf:SetScript(\"OnUpdate\", nil)\n"),
                 "Toy.xml": "<Ui><Frame name='F'><Scripts><OnUpdate>Step()</OnUpdate></Scripts></Frame></Ui>",
