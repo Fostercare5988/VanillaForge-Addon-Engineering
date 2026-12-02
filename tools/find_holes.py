@@ -618,6 +618,10 @@ def replacements(addon):
         files = [(rel, strip_lua(text, keep_strings=True)) for rel, text in addon.lua()]
         if unless and entry.get("unless_scope") == "addon" and any(unless.search(code) for _, code in files):
             continue
+        # "requires": a lead only in an addon that also does this somewhere (two
+        # sources of one thing: the hit alone is the right way).
+        if entry.get("requires") and not any(re.search(entry["requires"], code) for _, code in files):
+            continue
         hits = []
         for rel, code in files:
             if unless and unless.search(code):

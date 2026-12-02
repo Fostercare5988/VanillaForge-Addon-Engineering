@@ -367,6 +367,7 @@
     {
       "id": "spellcast-succeeded-beside-castevent",
       "pattern": "[\"']UNIT_SPELLCAST_SUCCEEDED[\"']",
+      "requires": "UNIT_CASTEVENT",
       "finding": "Registers ClassicAPI UNIT_SPELLCAST_SUCCEEDED for other units. A lead only when the addon also reads SuperWoW UNIT_CASTEVENT: that reports the same casts (SMSG_SPELL_GO, instants included) for every unit, so the token events add only de-duplication work.",
       "better": "Keep one cast source: UNIT_CASTEVENT when swings matter too, otherwise NamPower SPELL_GO_OTHER; UNIT_SPELLCAST_* for the player or token-bound frames.",
       "source": "ClassicAPI docs/API.md#unit_spellcast_-events; SuperWoW wiki Features.md (UNIT_CASTEVENT)"

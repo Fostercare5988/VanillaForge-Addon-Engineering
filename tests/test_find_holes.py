@@ -347,6 +347,27 @@ class RuleShapes2026_12_02(unittest.TestCase):
         self.assertEqual(leads["nampower-deprecated-toggle"], ["Go.lua:1"])
 
 
+class RuleRequires(unittest.TestCase):
+    """AutoBG's audit, 2026-12-02: the spell-cast rule's finding is a lead only
+    beside SuperWoW's UNIT_CASTEVENT, but it hit AutoBG's GUID-registered
+    UNIT_SPELLCAST_SUCCEEDED, its only cast source. "requires" makes it ask."""
+
+    def leads(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\n" + "\n".join(files) + "\n"}))
+            return {x["id"]: x["where"] for x in HOLES.replacements(HOLES.Addon(root / "Toy"))}
+
+    def test_one_cast_source_is_no_lead(self):
+        leads = self.leads({"Casts.lua": 'f:RegisterGUIDEvent("UNIT_SPELLCAST_SUCCEEDED", g)\n'})
+        self.assertNotIn("spellcast-succeeded-beside-castevent", leads)
+
+    def test_two_cast_sources_are_one(self):
+        leads = self.leads({"Casts.lua": 'f:RegisterGUIDEvent("UNIT_SPELLCAST_SUCCEEDED", g)\n',
+                            "Swing.lua": 'f:RegisterEvent("UNIT_CASTEVENT")\n'})
+        self.assertEqual(leads["spellcast-succeeded-beside-castevent"], ["Casts.lua:1"])
+
+
 class XmlScriptGhosts(unittest.TestCase):
     def test_a_function_an_xml_script_calls_that_nothing_defines_is_a_ghost(self):
         with tempfile.TemporaryDirectory() as tmp:
