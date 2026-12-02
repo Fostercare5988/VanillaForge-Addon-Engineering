@@ -324,9 +324,12 @@ function GetNumShapeshiftForms() return #player.forms end
 function GetShapeshiftFormInfo(i) return "formIcon", player.forms[i], player.form == i and 1 or nil, 1 end
 function GetShapeshiftForm() return player.form end
 auraReads = 0
-C_UnitAuras = { GetAuraDataBySpellName = function(unit, name)
+C_UnitAuras = { GetAuraDataBySpellName = function(unit, name, filter, buf)
     auraReads = auraReads + 1
-    if player.auras[name] then return { name = name } end
+    if not player.auras[name] then return nil end
+    local t = buf or {}
+    t.name = name
+    return t
 end }
 function UnitCanAttack() return target.enemy and 1 or nil end
 function UnitIsDead() return target.dead and 1 or nil end

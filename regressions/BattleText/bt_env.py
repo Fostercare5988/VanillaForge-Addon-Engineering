@@ -205,10 +205,12 @@ C_Spell = {
         if r then return r[1], r[2] end
         return false
     end,
-    -- ### C_Spell.GetSpellCooldown: a new table per call; no entry is off cooldown.
-    GetSpellCooldown = function(id)
+    -- ### C_Spell.GetSpellCooldown: buf filled, or a new table; no entry is off cooldown.
+    GetSpellCooldown = function(id, buf)
         local c = cooldowns[id] or { 0, 0 }
-        return { startTime = c[1], duration = c[2], isEnabled = true, modRate = 1, isOnGCD = c[3] or false }
+        local t = buf or {}
+        t.startTime, t.duration, t.isEnabled, t.modRate, t.isOnGCD = c[1], c[2], true, 1, c[3] or false
+        return t
     end,
 }
 spellNames = { [2457] = "Battle Stance" }

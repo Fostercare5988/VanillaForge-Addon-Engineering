@@ -1,21 +1,21 @@
 {
   "classicapi": {
-    "minimum_version": "1.24.2",
-    "reference_version": "1.24.2",
+    "minimum_version": "1.24.3",
+    "reference_version": "1.24.3",
     "repository": "brues-code/ClassicAPI",
-    "reference_commit": "0a41928427f5589451ec6d4a701378051c06fbd0",
+    "reference_commit": "fab5b443f205ae33e711891eb4889f1f878f74ba",
     "file_shas": {
-      "docs/API.md": "b847dd60c6deb0ee5a44fee8f82dedd486e80529",
-      "README.md": "0f7f43c005e83a6ab2ff084c8e3e3b9051ef15e9"
+      "docs/API.md": "9ef7aabbf6d9d42c781f0aedbd88cb46a9b6da85",
+      "README.md": "238f28639652867179c146640005bdcfd95ae9e3"
     },
     "release_provenance": {
-      "tag": "v1.24.2",
-      "tag_object": "1d329c6c662f9f5a99220dbaa5eb5f21fa2a4b0b",
-      "commit": "0a41928427f5589451ec6d4a701378051c06fbd0",
-      "published_at": "2026-11-30T02:01:25Z",
-      "dll_asset_id": 810699813,
-      "dll_size_bytes": 3500032,
-      "dll_sha256": "1b3155b5b862e378006065794a5e37736d1247e591da072c67d8cf7f5e27e6bf"
+      "tag": "v1.24.3",
+      "tag_object": "f1b50559c898b520246b90d0c4d64c309717561c",
+      "commit": "fab5b443f205ae33e711891eb4889f1f878f74ba",
+      "published_at": "2026-12-01T21:36:04Z",
+      "dll_asset_id": 819336361,
+      "dll_size_bytes": 3508736,
+      "dll_sha256": "ba78b0bc87f2cbeda57f14497db8e18ea4201cc2703c6ff32ab5cb3d3231f4e4"
     }
   },
   "superwow": {

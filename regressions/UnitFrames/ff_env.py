@@ -120,7 +120,7 @@ Enum = { NumericRuleFormatRounding = { Up = 1 }, StatusBarInterpolation = { Imme
 C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function(self, b) self.breakpoints = b end } end }
 C_DurationUtil = { CreateDuration = function() return { SetTimeSpan = function(self, a, b) self.span = { a, b } end } end }
 
--- Spells: spells[id or name] = { name, icon, id }; book[id] = slot; cooldowns[slot] = { start, duration };
+-- Spells: spells[id or name] = { name, icon, id }; book[id] = slot; cooldowns[slot] = { start, duration [, isOnGCD] };
 -- base[id] = the spell's own cooldown in ms (GetSpellBaseCooldown; 0 for the global one only).
 spells, book, cooldowns, base = {}, {}, {}, {}
 function spell(id, name, icon) local s = { name = name, icon = icon, id = id }; spells[id] = s; spells[name] = s; return s end
@@ -134,6 +134,13 @@ function GetSpellBaseCooldown(id) return base[id] or (spells[id] and 0 or nil) e
 function GetSpellCooldown(slot) hit('GetSpellCooldown'); local c = cooldowns[slot]; if c then return c[1], c[2], 1 end; return 0, 0, 1 end
 casts = {}
 C_Spell = {
+    GetSpellCooldown = function(id, buf)
+        hit('GetSpellCooldown')
+        local c = book[id] and cooldowns[book[id]] or { 0, 0 }
+        local t = buf or {}
+        t.startTime, t.duration, t.isEnabled, t.modRate, t.isOnGCD = c[1], c[2], true, 1, c[3] or false
+        return t
+    end,
     UnitCastingInfo = function(x) local c = casts[x]; if c and not c.channel then
         return c.name, c.name, c.icon, c.start, c.finish, false, 1, c.locked end end,
     UnitChannelInfo = function(x) local c = casts[x]; if c and c.channel then

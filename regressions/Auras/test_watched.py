@@ -114,7 +114,7 @@ class Watched(unittest.TestCase):
 
     def test_the_global_cooldown_is_not_shown(self):
         lua = load(saved=ROGUE_WATCH, setup="spell(5277, 'Evasion', 'eva'); book[5277] = 12; base[5277] = 300000")
-        lua.execute("cooldowns[12] = { now, 1 }; fire('SPELL_UPDATE_COOLDOWN')")
+        lua.execute("cooldowns[12] = { now, 1.5, true }; fire('SPELL_UPDATE_COOLDOWN')")
         self.assertFalse(lua.eval("watchIcon('player', 'Evasion'):IsShown()"))
 
     def test_a_spell_with_no_cooldown_of_its_own_is_not_read_at_each_cast(self):

@@ -311,10 +311,14 @@ C_UnitAuras = {
         for k, v in pairs(a) do buf[k] = v end
         return buf
     end,
-    GetAuraDataBySpellName = function(u, name, filter)
+    GetAuraDataBySpellName = function(u, name, filter, buf)
         local x = d(u)
         for _, a in ipairs(x and x.auras or {}) do
-            if a.name == name and (filter ~= "HARMFUL" or a.harmful) then return a end
+            if a.name == name and (filter ~= "HARMFUL" or a.harmful) then
+                if not buf then return a end
+                for k, v in pairs(a) do buf[k] = v end
+                return buf
+            end
         end
     end,
     GetAuraSlots = function(u, filter, _, _, t)
@@ -325,7 +329,12 @@ C_UnitAuras = {
         t.n = n
         return nil, n
     end,
-    GetAuraDataBySlot = function(u, slot) return d(u).auras[slot] end,
+    GetAuraDataBySlot = function(u, slot, buf)
+        local a = d(u).auras[slot]
+        if not (a and buf) then return a end
+        for k, v in pairs(a) do buf[k] = v end
+        return buf
+    end,
 }
 function removeAura(guid, id)
     for i, a in ipairs(units[guid].auras) do if a.auraInstanceID == id then table.remove(units[guid].auras, i) end end
@@ -419,7 +428,11 @@ function SetBattlefieldScoreFaction(f) note("ScoreFaction:" .. tostring(f)) end
 -- ClassicAPI: the GUIDs of every unit with a nameplate (### C_NamePlate.GetNamePlateGUIDs).
 plateGUIDs = {}
 C_NamePlate = C_NamePlate or {}
-C_NamePlate.GetNamePlateGUIDs = function() return plateGUIDs end
+C_NamePlate.GetNamePlateGUIDs = function(buf)
+    if not buf then return plateGUIDs end
+    for i = 1, math.max(#buf, #plateGUIDs) do buf[i] = plateGUIDs[i] end
+    return buf
+end
 -- The arena's own scoreboard (Turtle_ArenaUI.lua): a TW_ARENA addon message answers.
 function RequestArenaScoreInfo() note("ArenaScore") end
 cvars = {}

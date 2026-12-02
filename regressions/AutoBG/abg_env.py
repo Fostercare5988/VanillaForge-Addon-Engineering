@@ -273,10 +273,14 @@ C_UnitAuras = {
         for k, v in pairs(a) do buf[k] = v end
         return buf
     end,
-    GetAuraDataBySpellName = function(u, name, filter)
+    GetAuraDataBySpellName = function(u, name, filter, buf)
         local x = d(u)
         for _, a in ipairs(x and x.auras or {}) do
-            if a.name == name and (filter ~= "HARMFUL" or a.harmful) then return a end
+            if a.name == name and (filter ~= "HARMFUL" or a.harmful) then
+                if not buf then return a end
+                for k, v in pairs(a) do buf[k] = v end
+                return buf
+            end
         end
     end,
     GetAuraSlots = function(u, filter, _, _, t)
