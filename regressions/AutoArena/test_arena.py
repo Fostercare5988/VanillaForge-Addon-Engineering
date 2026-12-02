@@ -53,17 +53,19 @@ class Finding(unittest.TestCase):
         self.assertEqual(lua.eval("AutoArena_Frame.title.text"), "Enemies 5/5")
         self.assertEqual(lua.eval("AutoArena_Frame:GetHeight()"), 18 + 5 * (32 + 9))
 
-    def test_the_roster_from_sightings_power_drinking_and_callouts(self):
+    def test_the_roster_from_sightings_power_drinking_and_no_callouts(self):
         lua = self.lua
         lua.execute(f"enemy('{FOE}', {{ name = 'Foe', class = 'MAGE', power = 40 }}); plate('{FOE}')")
         lua.execute(f"units['{FOE}'].power = 70; fireGUID('UNIT_POWER_UPDATE', '{FOE}')")
         self.assertAlmostEqual(lua.eval("row(1).power.value"), 0.7)
         lua.execute(f"auraEvent('{FOE}', {{ aura('{FOE}', 1137, 'Drink') }}); auraEvent('{FOE}', {{ aura('{FOE}', 1137, 'Drink') }})")
         self.assertEqual(lua.eval("count('error:Foe is drinking')"), 1)
-        lua.execute(f"units['{FOE}'].hp = 20; fireGUID('UNIT_HEALTH', '{FOE}'); fireGUID('UNIT_HEALTH', '{FOE}')")
-        self.assertEqual(lua.eval("count('say:PARTY:Foe is at 25%%')"), 1)
-        lua.execute(f"units['{FOE}'].dead = true; fireGUID('UNIT_HEALTH', '{FOE}')")
-        self.assertTrue(lua.eval("said('say:PARTY:Foe is dead')"))
+        # Callouts were retired (the player, 2026-12-02): nothing goes to chat, and
+        # a character's old switch is cleared at load.
+        lua.execute(f"units['{FOE}'].hp = 20; fireGUID('UNIT_HEALTH', '{FOE}');"
+                    f" units['{FOE}'].dead = true; fireGUID('UNIT_HEALTH', '{FOE}')")
+        self.assertFalse(lua.eval("said('say:')"))
+        self.assertIsNone(lua.eval("AutoArenaDB.callouts"))
 
     def test_a_hostile_player_or_a_teammate_is_never_mixed_up(self):
         lua = self.lua

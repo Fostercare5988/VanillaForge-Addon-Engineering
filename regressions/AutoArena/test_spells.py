@@ -70,7 +70,7 @@ class Returns(unittest.TestCase):
         self.assertIn("dr Foe stun 2: 2.0 of 4.0 s", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
 
     def test_a_proven_rule_shortens_each_hold_and_its_window_closes_15_s_after_the_last(self):
-        lua = load("AutoArenaDB = { callouts = true, dr = { stun = { 2, 0 } } }", setup="partySize = 1")
+        lua = load("AutoArenaDB = { dr = { stun = { 2, 0 } } }", setup="partySize = 1")
         lua.execute(f"unit('{MATE}', {{ name = 'Mate', player = true, inGroup = true }}); enter('Blood Ring', true);"
                     f" spells[{STUN}] = {{ mechanic = 12 }}; setTarget('{MATE}'); enemy('{FOE}', {{ name = 'Foe' }}); plate('{FOE}')")
         one = put(lua, STUN, 4)

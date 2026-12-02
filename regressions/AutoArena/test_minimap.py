@@ -1,5 +1,5 @@
 """AutoArena 1.1.0: the minimap button (the user's choice, 2026-11-29). A click opens
-its menu: Show enemy frame, Preview frames, Warning sounds and Callouts as ticks,
+its menu: Show enemy frame, Preview frames and Warning sounds as ticks,
 Settings; a right-click opens the page; a drag moves it round the minimap and
 saves the angle; the page's switch hides it, and it shows from the first login.
 """
@@ -15,16 +15,15 @@ def open_menu(lua):
 class Menu(unittest.TestCase):
     def test_the_switches_go_through_the_page(self):
         lua = load()
-        self.assertEqual(open_menu(lua), "AutoArena|Show enemy frame|Preview frames|Warning sounds|"
-                         "Callouts to your team|-|Settings")
+        self.assertEqual(open_menu(lua), "AutoArena|Show enemy frame|Preview frames|Warning sounds|-|Settings")
         self.assertTrue(lua.eval("menu:item('Show enemy frame'):selected()"))
         lua.execute("menu:item('Show enemy frame'):pick()")
         self.assertFalse(lua.eval("AutoArenaDB.show"))
         self.assertFalse(lua.eval("Settings.GetSetting('AutoArena_show'):GetValue()"))
         open_menu(lua)
-        self.assertFalse(lua.eval("menu:item('Callouts to your team'):selected()"))
-        lua.execute("menu:item('Callouts to your team'):pick()")
-        self.assertTrue(lua.eval("AutoArenaDB.callouts"))
+        self.assertTrue(lua.eval("menu:item('Warning sounds'):selected()"))
+        lua.execute("menu:item('Warning sounds'):pick()")
+        self.assertFalse(lua.eval("AutoArenaDB.sounds"))
 
     def test_preview_starts_and_ends(self):
         lua = load()
