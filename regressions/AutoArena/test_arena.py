@@ -111,6 +111,31 @@ class Finding(unittest.TestCase):
         self.assertEqual(lua.eval("#__addon_ns.Roster.list"), 2)
         self.assertEqual(lua.eval("row(1).name.text"), "Foe")
 
+    def test_a_team_that_came_in_short_ends_the_search_once_the_scoreboard_names_it(self):
+        """Audit 2026-12-02: a team may enter an arena short-handed. Its slot could
+        never fill, so the sweep ran all match and moved your target every 3 s
+        whenever you had none. The scoreboard names the whole other team when the
+        gates open (servers/octowow.md, 2026-11-28); the server's list too."""
+        lua = self.lua  # Claude and Mate: a team of two
+        lua.execute(f"enemy('{FOE}', {{ name = 'Hunt', class = 'HUNTER' }}); plate('{FOE}')")
+        lua.execute("scores = { { 'Claude', 0, 'Orc', 'Rogue' }, { 'Mate', 0, 'Orc', 'Priest' },"
+                    " { 'Hunt', 1, 'Human', 'Hunter' } }; fire('UPDATE_BATTLEFIELD_SCORE'); step()")
+        self.assertEqual(lua.eval("AutoArena_Frame.title.text"), "Enemies 1/1")
+        self.assertFalse(lua.eval("row(2) and row(2):IsShown()"))
+        lua.execute("log = {}; step(30)")
+        self.assertEqual(lua.eval("count('ClearTarget')"), 0)
+        self.assertFalse(lua.eval("said('RequestScores')"))
+        self.assertIn("team 1", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
+        other = arena()
+        other.execute(f"enemy('{FOE}', {{ name = 'Hunt', class = 'HUNTER' }}); plate('{FOE}');"
+                      " fire('CHAT_MSG_ADDON', 'TW_ARENA', 'S2C_SCOREBOARD;0;3;Claude|1|0:Hunt|2|0:Mate|1|0', 'GUILD', ''); step()")
+        self.assertEqual(other.eval("AutoArena_Frame.title.text"), "Enemies 1/1")
+        other.execute("log = {}; step(30)")
+        self.assertEqual(other.eval("count('ClearTarget')"), 0)
+        # A new match goes back to your team's size.
+        other.execute(f"units['{FOE}'].visible = false; enter('Blood Ring', true)")
+        self.assertEqual(other.eval("AutoArena_Frame.title.text"), "Enemies 2/2")
+
     def test_combat_and_aura_events_name_an_enemy_never_an_ally(self):
         lua = self.lua
         self.assertEqual(lua.eval("cvars.NP_EnableSpellGoEvents"), "1")
