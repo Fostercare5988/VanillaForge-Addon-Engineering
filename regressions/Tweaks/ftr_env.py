@@ -214,14 +214,11 @@ function GetPlayerMapPosition(unit) record('mapPos', unit); return mapPos[1], ma
 function GetCursorPosition() return cursorAt[1], cursorAt[2] end
 function WorldMapButton:GetWidth() return 100 end
 function WorldMapButton:GetHeight() return 100 end
--- The kit keeps a widget's name in `.name`; the map's group buttons use `.name` for a
--- member's name (FrameXML WorldMapFrame.lua), so these keep theirs apart.
 function mapButtons(prefix)
     for _, kind in ipairs({ 'Party', 'Raid' }) do
         for i = 1, kind == 'Party' and 4 or 40 do
             local b = CreateFrame('Button', prefix .. kind .. i)
-            b:Hide(); b.frameName, b.name = b.name, nil
-            function b:GetName() return self.frameName end
+            b:Hide()
             CreateFrame('Texture', prefix .. kind .. i .. 'Icon')
         end
     end

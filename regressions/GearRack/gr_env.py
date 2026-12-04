@@ -508,7 +508,7 @@ function allEvents()
     local out = {}
     for _, w in ipairs(widgets) do
         for e in pairs(w.events) do out[#out + 1] = e end
-        if w.scripts.OnUpdate then out[#out + 1] = "OnUpdate:" .. tostring(w.name) end
+        if w.scripts.OnUpdate then out[#out + 1] = "OnUpdate:" .. tostring(w:GetName()) end
     end
     table.sort(out)
     return table.concat(out, ",")

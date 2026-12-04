@@ -30,7 +30,7 @@ class AtRest(unittest.TestCase):
                                   "UNIT_AURA_DELTA", "SPELLS_CHANGED", "LOSS_OF_CONTROL_UPDATE"})
         running = lua.eval("""(function() local n = 0
             for _, w in ipairs(widgets) do  -- ours: unnamed, or named Auras*
-                local ours = type(w.name) ~= 'string' or string.find(w.name, '^Auras')
+                local ours = not w:GetName() or string.find(w:GetName(), '^Auras')
                 if ours and w.scripts.OnUpdate and w:IsVisible() then n = n + 1 end
             end
             return n end)()""")

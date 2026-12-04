@@ -67,7 +67,7 @@ popups = {}
 function StaticPopup_Show(which, a1, a2, data)
     local info = StaticPopupDialogs[which]
     local dialog = newWidget('Frame', 'StaticPopup_' .. which)
-    local box = newWidget('EditBox', dialog.name .. 'EditBox', dialog)
+    local box = newWidget('EditBox', dialog:GetName() .. 'EditBox', dialog)
     local accept = newWidget('Button', nil, dialog)
     dialog.text, dialog.data, dialog.accept, dialog.box = string.format(info.text, a1 or '', a2 or ''), data, accept, box
     popups[which] = dialog

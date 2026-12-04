@@ -425,7 +425,7 @@ class SecondPlay(unittest.TestCase):
         lua = load()
         self.assertIsNone(lua.eval("GearRackSheetButton"))
         n = lua.eval("(function() local n = 0 for _, w in ipairs(widgets) do"
-                     " if w.parent == PaperDollFrame and w.kind == 'Button' and not string.find(w.name or '', '^Character') then"
+                     " if w.parent == PaperDollFrame and w.kind == 'Button' and not string.find(w:GetName() or '', '^Character') then"
                      " n = n + 1 end end return n end)()")
         self.assertEqual(n, 0)
 

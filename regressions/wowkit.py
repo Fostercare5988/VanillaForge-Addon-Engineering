@@ -89,7 +89,7 @@ end }
 
 local layoutRead -- the client has read layout-cache.txt (Positions, below)
 function newWidget(kind, name, parent)
-    local w = setmetatable({ kind = kind or "Frame", name = name, parent = parent, shown = true,
+    local w = setmetatable({ kind = kind or "Frame", called = name, parent = parent, shown = true,
         enabled = true, scripts = {}, events = {}, units = {}, points = {} }, WidgetMeta)
     if name then rawset(_G, name, w) end
     widgets[#widgets + 1] = w
@@ -115,7 +115,7 @@ function Widget:StartMoving() self.moving = true; self.userPlaced = true end
 function Widget:StopMovingOrSizing() self.moving = nil end
 local function restore()
     for i = 1, #restoring do
-        local w, at = restoring[i], layoutCache[restoring[i].name]
+        local w, at = restoring[i], layoutCache[restoring[i].called]
         restoring[i] = nil
         w:ClearAllPoints()
         w:SetPoint("TOPLEFT", UIParent, "TOPLEFT", at[1], at[2])
@@ -137,7 +137,7 @@ local function runScript(w, script, ...)
 end
 run = runScript
 
-function Widget:GetName() return self.name end
+function Widget:GetName() return self.called end
 function Widget:GetObjectType() return self.kind end
 function Widget:IsObjectType(kind) return flag(self.kind == kind) end
 function Widget:GetParent() return self.parent end
@@ -188,7 +188,7 @@ function Widget:GetMinMaxValues() return self.min or 0, self.max or 0 end
 -- The client refuses text on a font string made without a template before its
 -- SetFont or SetFontObject ("<unnamed>:SetText(): Font not set", Nameplates 2026-11-22).
 function Widget:SetText(text)
-    if self.noFont then error((self.name or "<unnamed>") .. ":SetText(): Font not set") end
+    if self.noFont then error((self.called or "<unnamed>") .. ":SetText(): Font not set") end
     self.text = text
     if self.fontString then self.fontString:SetText(text) end
 end
