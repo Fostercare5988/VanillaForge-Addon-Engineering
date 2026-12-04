@@ -19,6 +19,9 @@ does not end with a list: it ends with the fixes made, tested and pushed.
   code for things that do not exist, and options nobody turns on are holes.
 - **The DLLs first.** When a DLL does it, ours goes. Ask the docs before
   writing a line, and again when reading old code: they grow every release.
+- **A copy goes stale.** What the game, a DLL or its docs already hold is read
+  there, not kept again. NamPower 5.0 threw out its copies and caches of client
+  state: 14,005 lines became 8,561, and the bugs the copies caused went with them.
 - **Low coupling, high cohesion.** Each addon owns its data; each module does
   one job. Every connection between addons is visible, narrow and deliberate.
   A hidden connection is a hole.
@@ -208,7 +211,9 @@ below, in this order, and write the answers in `.private/audit-<Addon>-<date>.md
    ranks of one spell)?
 2. **What is unused?** Files, functions, images, options no character turns on,
    saved settings no code reads.
-3. **What does a DLL do now?** Search the docs for the job, not just the name.
+3. **What does a DLL, or the game itself, do or keep now?** Search the docs and the
+   FrameXML for the job, not just the name. Our own version of it goes, and so
+   does a cache of a value that can be read.
    Add each new find to [tools/replacements.json](tools/replacements.json). Ask
    it of every `-- GAP:` the hole finder lists: a gap a DLL now covers is deleted.
 4. **What reaches into another addon?** Globals read across addons, aliases,
@@ -233,6 +238,9 @@ below, in this order, and write the answers in `.private/audit-<Addon>-<date>.md
    of the addon's own (its options move to ClassicAPI's Settings window).
 9. **Of each finding: is it a kind?** Search the whole addon by pattern for the
    rest of that kind (§2).
+
+Each fix uncovers more: ask questions 2, 3 and 8 again after the fixes, until a pass
+finds nothing.
 
 Then fix everything the audit found, in one pass of coherent batches: the
 bugs, the old code, the options that should not exist, the settings window. Each
@@ -304,6 +312,7 @@ take away something players rely on.
   Addons check that a DLL is loaded in code (a guard file), never its version,
   and their TOC (no `## Dependencies: !!!ClassicAPI`: the tooltip shows it), README
   and headers name no version, so a release changes no addon file by itself.
+- The references hold what the DLL docs do not say. A function list here is a copy.
 - Add a known pattern only when a hazard recurs and is not covered already.
 - Facts about one addon belong in that addon's `CLAUDE.md`, not here. That file
   stays local: every repo, this one too, ignores `CLAUDE.md`, `AGENTS.md` and
