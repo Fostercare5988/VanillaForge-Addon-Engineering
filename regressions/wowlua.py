@@ -18,7 +18,7 @@ differences that change results are fixed here:
   same function.
 * `table.setn` and `table.getn`. 5.1 throws on `setn`; the game keeps it, and
   `getn` answers an explicit numeric `t.n` first, then the stored size
-  (CLASSICAPI_MASTER_REFERENCE 4.6). A stored size whose last slot is empty is
+  (API.md, Stale table lengths). A stored size whose last slot is empty is
   healed to a border; a stored size of 0 stays 0.
 * `table.insert` and `table.remove` count with `getn` and store the new size,
   as Lua 5.0 does; `#` reads a border and ignores the stored size. So a list
@@ -36,8 +36,8 @@ differences that change results are fixed here:
   and `gmatch`. Trigonometry aliases are left out on purpose: the game's take
   degrees.
 
-Not modelled: ClassicAPI's table-length healing (CLASSICAPI_MASTER_REFERENCE
-4.6) and the engine's widgets and events (wowkit.py has the shared widget
+Not modelled: ClassicAPI's table-length healing (API.md, Stale table
+lengths) and the engine's widgets and events (wowkit.py has the shared widget
 model). A suite still mocks every game function it calls.
 """
 from lupa import lua51

@@ -138,7 +138,7 @@ math.mod(a, b)
 
 Preserve intentional Lua 5.0 stored-length contracts, including weak-valued
 tables after GC. Syntax support alone does not make these replacements
-equivalent; see [ClassicAPI table lengths](CLASSICAPI_MASTER_REFERENCE.md#46-table-lengths-and-weak-values).
+equivalent; see [Table lengths](CLASSICAPI_MASTER_REFERENCE.md#table-lengths).
 
 ------------------------------------------------------------------------
 
@@ -656,11 +656,9 @@ C_Container.SortBags()
 C_Container.SortBankBags()
 ```
 
-prefer it when its ordering meets the addon's requirements. Equipment-slot
-grouping is part of that ordering; see the
-[canonical container contract](CLASSICAPI_MASTER_REFERENCE.md#equipment-slot-grouping-in-sortbags)
-for its semantics and constraints. Different ordering requirements can still
-justify addon logic using verified native movement APIs.
+prefer it when its ordering (`docs/API.md`, `C_Container.SortBags`) meets the
+addon's requirements. Different ordering requirements can still justify addon
+logic using verified native movement APIs.
 
 For bank operations, still verify the actual UI/state preconditions
 required by the addon and client.
@@ -1138,7 +1136,7 @@ In the game's Lua 5.0, `table.remove` and `table.insert` count with the stored s
 (`table.getn`) and write it back (`setn`); `#` (ClassicAPI's backport) reads a border
 and never touches the stored size. Each removal lowers the stored size, each `#`
 append leaves it alone; once it reaches 0, `table.remove` removes nothing and returns
-nothing, silently. ClassicAPI's healing (CLASSICAPI_MASTER_REFERENCE 4.6) does not
+nothing, silently. ClassicAPI's healing (`docs/API.md`, Stale table lengths) does not
 save a stored size of 0. Seen in play in Mail on 2026-11-17 (a MailTrace recording):
 the first round of attach and take-off worked, then taken-off items stayed in the
 list, shown in the bags and the mail slots at once. The test Lua used 5.1's
@@ -1191,7 +1189,7 @@ Before adding a new pattern:
     when false-positive risk is acceptable.
 6.  Remove or revise patterns invalidated by newer ClassicAPI/SuperWoW
     releases.
-7.  Keep detailed API catalogs in `ENGINE_REFERENCE.md`, not here.
+7.  Keep API catalogs out: the DLL docs are the catalog.
 
 A bug being annoying is not sufficient reason to make it a global law.
 

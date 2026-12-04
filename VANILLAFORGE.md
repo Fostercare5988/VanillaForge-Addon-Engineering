@@ -87,7 +87,7 @@ forms they replace: `%` not `mod`, `gmatch` not `gfind`, `#s` not `string.len`,
 `...` not `unpack(arg)` (linter rule A4). `#` is not `table.getn`; leave
 `table.getn` where code relies on it. Handlers always get `this`, `event` and
 `arg1`...; positional `(self, event, ...)` arguments usually work too. Follow
-the addon's existing convention. Details: CLASSICAPI_MASTER_REFERENCE.md §4.
+the addon's existing convention. Details: ClassicAPI's `docs/API.md`, section Lua.
 
 ## 2. How the addons are written
 
@@ -284,8 +284,8 @@ take away something players rely on.
 
 | Need | Where |
 | --- | --- |
-| A ClassicAPI function, event or argument | [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md) |
-| SuperWoW, NamPower, UnitXP, native UI behaviour | [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md) |
+| A DLL function, event or argument | `.private/upstream/`; where to look in ClassicAPI's: [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md) |
+| What the DLL docs do not say; native UI behaviour | [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md) |
 | A recurring bug or performance hazard | [KNOWN_PATTERNS.md](KNOWN_PATTERNS.md) |
 | Old ways a DLL now does better | [tools/replacements.json](tools/replacements.json), read by `tools/find_holes.py` |
 | Server facts and data sources | [servers/](servers/) |

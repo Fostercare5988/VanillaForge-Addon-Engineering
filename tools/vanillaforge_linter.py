@@ -456,7 +456,7 @@ class VanillaForgeAuditor:
             # 8. Rule A4: Obsolete Lua 5.0 Constructs
             # A3 retired: getn/setn preserve intentional stored-length contracts,
             # including weak-valued pools. Syntax alone cannot justify replacement.
-            # ClassicAPI's 5.1 backports replace these (CLASSICAPI_MASTER_REFERENCE 4).
+            # ClassicAPI's 5.1 backports replace these (API.md, Lua).
             if not self._is_suppressed(raw_line, "A4"):
                 if re.search(r'(?<![\w.:])(?:math\.)?mod\s*\(', code_line):
                     warnings.append(f"[Rule A4 - Legacy mod] Line {idx}: 'mod(a, b)' detected. Use the '%' operator (equal for non-negative numbers; '%' takes the sign of b).")

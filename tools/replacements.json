@@ -109,7 +109,7 @@
       "pattern": "TextLeft\\d*\\s*:\\s*Get(Text|TextColor)\\b|TextLeft\"\\s*\\.\\.",
       "finding": "Reads information by filling a hidden tooltip and scanning its text.",
       "better": "The structured C_ API for that data (C_Item, C_Spell, C_UnitAuras).",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md"
+      "source": "ClassicAPI docs/API.md (Item, Spell, UnitAuras)"
     },
     {
       "id": "aura-by-index",
@@ -124,42 +124,42 @@
       "unless": "\"countdownForCooldowns\"|SetDrawSwipe\\(false\\)",
       "finding": "Draws its own countdown text over cooldown frames.",
       "better": "Native Cooldown frames draw countdown numbers by default (ClassicAPI 1.23.7: no CVar gates them); SetHideCountdownNumbers, GetCountdownFontString and the thresholds set them per frame. The stock buttons' sweeps are 1.12 Models with none: give each a native Cooldown child with SetDrawSwipe(false), SetDrawBling(false) and the formatter, set from the CooldownFrame_SetTimer hook, with no timer (ActionBars Look.lua; first in FostercareTweaks, 2026-11-13).",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#cooldown-api-1179"
+      "source": "ClassicAPI docs/API.md (Frame: Cooldown countdown numbers)"
     },
     {
       "id": "aura-full-reread",
       "pattern": "Register(Unit)?Event\\(\\s*\"UNIT_AURA\"",
       "finding": "Rereads every aura of the unit on each UNIT_AURA.",
       "better": "UNIT_AURA_DELTA lists the added, updated and removed auraInstanceIDs; read each with C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id, buf). Reread all only on isFullUpdate and when a token names another unit.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#aura-instance-ids-and-unit_aura_delta-11710"
+      "source": "ClassicAPI docs/API.md (UNIT_AURA_DELTA)"
     },
     {
       "id": "offhand-weapon-compare",
       "pattern": "OffhandHasWeapon\\s*\\(\\s*\\)\\s*[=~]=",
       "finding": "Compares OffhandHasWeapon() with a value. The engine returns 1 or nil, so a comparison with true or false is never right.",
       "better": "Test its truth; IsDualWielding() when the question is whether the player dual wields.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#small-changes-11710"
+      "source": "ClassicAPI docs/API.md (IsDualWielding)"
     },
     {
       "id": "lowered-sort-compare",
       "pattern": "return\\s+string\\.lower\\([^)]*\\)\\s*<\\s*string\\.lower\\(|local\\s+l?a\\s*=\\s*string\\.lower\\(\\s*a\\b",
       "finding": "Sorts by lowering both strings, which builds two new strings on every comparison.",
       "better": "strcmputf8i(a, b) < 0: case-insensitive, makes no strings.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#string-helpers-11711"
+      "source": "ClassicAPI docs/API.md (strcmputf8i)"
     },
     {
       "id": "strsplit-into-table",
       "pattern": "\\{\\s*strsplit\\(",
       "finding": "Packs strsplit's returns into a table; the returns go through the Lua stack first.",
       "better": "strsplittable(sep, str [, pieces]) returns the array directly, with no stack limit.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#string-helpers-11711"
+      "source": "ClassicAPI docs/API.md (strsplittable)"
     },
     {
       "id": "shapeshift-form-loop",
       "pattern": "for\\s+\\w+\\s*=\\s*1\\s*,\\s*GetNumShapeshiftForms\\(\\)",
       "finding": "Loops over the stance bar to find the active form. Not one: a file that already reads the active form by GetShapeshiftForm() loops for another reason (GearRack's one row per form, 2026-12-02).",
       "better": "GetShapeshiftForm() returns the active stance-bar index, 0 for none; GetShapeshiftFormInfo(index) then gives its name.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#v11712-to-v1185-api-and-behavior-contracts",
+      "source": "ClassicAPI docs/API.md (GetShapeshiftForm)",
       "unless": "\\bGetShapeshiftForm\\s*\\(\\s*\\)"
     },
     {
@@ -167,21 +167,21 @@
       "pattern": "dur(ation)?\\s*>\\s*1\\.5\\b|dur(ation)?\\s*<=\\s*1\\.5\\b|1\\.5\\s*>=\\s*dur",
       "finding": "Guesses the global cooldown from a 1.5 s duration; a rogue's or cat's GCD is 1 s.",
       "better": "C_Spell.GetSpellCooldown(spell).isOnGCD says whether the reported cooldown is the GCD.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#v11712-to-v1185-api-and-behavior-contracts"
+      "source": "ClassicAPI docs/API.md (C_Spell.GetSpellCooldown)"
     },
     {
       "id": "range-target-precheck",
       "pattern": "(UnitCanAttack|UnitIsFriend|UnitCanAssist)\\([^)]*\\).*Is(Spell|Item)InRange|Is(Spell|Item)InRange.*(UnitCanAttack|UnitIsFriend|UnitCanAssist)\\(",
       "finding": "Checks the target's reaction next to a range check.",
       "better": "C_Spell.IsSpellInRange / C_Item.IsItemInRange return nil for a unit the spell cannot be cast on.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#v11712-to-v1185-api-and-behavior-contracts"
+      "source": "ClassicAPI docs/API.md (C_Spell.IsSpellInRange)"
     },
     {
       "id": "hand-made-crit-chance",
       "pattern": "chance to crit|function\\s+[\\w.:]+[.:]Get(Ranged)?CritChance\\s*\\(",
       "finding": "Works out melee or ranged crit by hand (spellbook tooltips, agility formulas).",
       "better": "GetCritChance() / GetRangedCritChance() return the engine's value with gear, buffs, talents and forms.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#v11712-to-v1185-api-and-behavior-contracts"
+      "source": "ClassicAPI docs/API.md (GetCritChance)"
     },
     {
       "id": "pcall-stock-function",
@@ -216,7 +216,7 @@
       "pattern": "\\barg1_param\\b|type\\s*\\(\\s*arg1_param\\s*\\)",
       "finding": "A handler works out whether it got this/event/arg1 or positional arguments.",
       "better": "function(self, event, arg1, ...) : positional script arguments are the ClassicAPI default; XML bodies pass (this, event, arg1) explicitly.",
-      "source": "CLASSICAPI_MASTER_REFERENCE.md#44-modern-script-handler-arguments"
+      "source": "ClassicAPI docs/API.md (SetModernScriptArgs)"
     },
     {
       "id": "superwow-spellinfo",

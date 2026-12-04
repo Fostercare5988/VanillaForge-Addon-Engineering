@@ -17,12 +17,12 @@ does not only guard against mistakes; it hunts for what can be done better.
 | --- | --- |
 | [VANILLAFORGE.md](VANILLAFORGE.md) | The contract: target, rules, how addons are written, how work is checked |
 | [servers/](servers/) | One profile per server: identity, trusted data sources, known differences |
-| [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md) | ClassicAPI functions, events and Lua backports |
-| [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md) | SuperWoW, NamPower, UnitXP and native UI behaviour |
+| [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md) | Where to look in ClassicAPI's docs, what they leave out, and its Settings window |
+| [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md) | The same for SuperWoW, NamPower, UnitXP and the native UI |
 | [KNOWN_PATTERNS.md](KNOWN_PATTERNS.md) | Recurring hazards and their fixes |
 | [regressions/](regressions/README.md) | Behaviour tests for the maintained addons |
 | `templates/ForgeUI/` | ThreatMeter's settings window until its rebuild; every other addon uses ClassicAPI's Settings window |
-| `tools/` | Hole finder (with every `-- GAP:` to ask of each release), linter (with the check that every function and event exists), audit and suite runners, DLL release taker, FrameXML extractor, upstream doc fetcher and checker, byte-safe addon editor |
+| `tools/` | Hole finder (with every `-- GAP:` to ask of each release), linter (with the check that every function and event exists), audit and suite runners, DLL release taker, FrameXML extractor, upstream doc fetcher, byte-safe addon editor |
 | `tools/replacements.json` | Old ways a DLL now does better; grows with every audit |
 
 ## Commands
