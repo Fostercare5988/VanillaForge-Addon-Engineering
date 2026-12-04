@@ -12,9 +12,9 @@ plain advice, or overtaken by a DLL).
 
 Options are a page in ClassicAPI's Settings window
 ([CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md#settings-window);
-VANILLAFORGE.md section 2). ThreatMeter keeps its ForgeUI window (`templates/ForgeUI/`)
-until its rebuild. A window the Settings window cannot draw (a list editor, a handle to
-drag) stays small and plain: hover feedback, native close, Escape and drag, no polling.
+VANILLAFORGE.md section 2). A window the Settings window cannot draw (a list editor, a
+handle to drag) stays small and plain: hover feedback, native close, Escape and drag, no
+polling.
 
 - **KP-44 A switch says what the player gets** ("Hide loot roll messages", not "Clean
   chat") and whether it happens by itself. No DLL, hook or memory talk. Before adding a

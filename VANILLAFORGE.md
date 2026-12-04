@@ -141,10 +141,7 @@ the addon's existing convention. Details: ClassicAPI's `docs/API.md`, section Lu
 - **Settings:** a new or rebuilt addon has no settings window of its own. Its
   options are a page that ClassicAPI's Settings window draws
   ([CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md#settings-window)),
-  and its slash command opens that page. ThreatMeter, the last addon with a
-  window of its own, keeps its ForgeUI kit (`templates/ForgeUI/`,
-  [KNOWN_PATTERNS.md](KNOWN_PATTERNS.md#settings)) until its rebuild; no new
-  page is built with it. Every option needs a real player
+  and its slash command opens that page. Every option needs a real player
   benefit. Player text is short and factual, with no developer jargon.
 - Recurring hazards and their fixes are in [KNOWN_PATTERNS.md](KNOWN_PATTERNS.md).
 
@@ -299,7 +296,7 @@ take away something players rely on.
 | Server facts and data sources | [servers/](servers/) |
 | An addon's regression tests | [regressions/README.md](regressions/README.md); one file, or on an old commit: `tools/run_suite.py` |
 | The game's Lua and engine model for tests | `regressions/wowlua.py`, `regressions/wowkit.py` |
-| The settings style | The Settings window: [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md#settings-window). `templates/ForgeUI/` for ThreatMeter until its rebuild |
+| The settings style | The Settings window: [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md#settings-window). |
 | Whether a function or event exists | `python -B tools/run_suite.py <Addon>` (linter rules K1, K2) |
 | DLL versions; is there a newer release? | [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json), `python -B tools/upgrade_dll.py --check` |
 | Patch addon files safely | [tools/addon_edit.py](tools/addon_edit.py) |

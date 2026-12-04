@@ -76,7 +76,7 @@ Settings window (`SettingsPanel`). It opens from **AddOn Options** in the game
 menu; ClassicAPI's own pages are on the first tab, addon pages on the AddOns
 tab. `docs/API.md` has only "InterfaceOptions" and "SettingsUtil"; this is read from
 the window's own Lua (`src/embed/AddOns/!!!ClassicAPI/Settings/`; `Options/Panel.lua`
-is a working example). Every maintained addon but ThreatMeter has its options there.
+is a working example). Every maintained addon has its options there.
 
 **A page the window draws** (a vertical layout: label, control, tooltip,
 search and Defaults come free):
