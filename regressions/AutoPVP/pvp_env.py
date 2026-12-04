@@ -1,4 +1,4 @@
-"""AutoArena 1.0 (written new, 2026-11-24) on the shared game model (wowkit).
+"""AutoPVP 1.0 (AutoBG and AutoArena made one, 2026-12-04) on the shared game model (wowkit).
 
 The world is modelled as the docs describe it: units by GUID, named by tokens
 and GUID literals (### Unit tokens (GUID literals)); GUID registrations
@@ -20,7 +20,7 @@ ROOT = Path(os.environ["VANILLAFORGE_ADDON_ROOT"])
 
 MOCK = r'''
 CLASSIC_API_VERSION = 12404
-function GetNampowerVersion() return 4, 6, 2 end
+function GetNampowerVersion() return 5, 0, 0 end
 UNKNOWNOBJECT = "Unknown"
 RAID_CLASS_COLORS = {}
 for _, c in ipairs({ "WARRIOR", "ROGUE", "MAGE", "PRIEST", "PALADIN", "DRUID", "HUNTER", "WARLOCK", "SHAMAN" }) do
@@ -54,8 +54,15 @@ function hooksecurefunc(name, fn)
     _G[name] = function(a, b, c, d) local r = old and old(a, b, c, d); fn(a, b, c, d); return r end
 end
 
+-- The screen: UIParent 1024 x 768 with its top left at 0, 768 (### frame:SetDontSavePosition).
+UIParent.left, UIParent.top = 0, 768
+function Widget:SetDontSavePosition(v) self.dontSave = v ~= false end
+function Widget:GetDontSavePosition() return self.dontSave and 1 or nil end
+-- The point a frame is placed at last: "TOPLEFT 300 -268".
+function placed(f) local p = f.points[#f.points]; return p and (p[1] .. " " .. p[4] .. " " .. p[5]) end
+
 -- Widgets: what the addon writes.
-function Widget:SetStatusBarColor(r, g, b) self.barColor = { r, g, b } end
+function Widget:SetStatusBarColor(r, g, b, a) self.barColor = { r, g, b, a } end
 function Widget:SetTimerDuration(d, _, direction) self.timer, self.direction = d, direction end
 function Widget:SetCooldown(start, duration) if type(start) ~= "number" or type(duration) ~= "number" then error("Usage: <unnamed>:SetCooldown(start, duration[, modRate])", 2) end; self.cdStart, self.cdDuration = start, duration; note("SetCooldown") end
 function Widget:Clear() self.cdStart, self.cdDuration = nil, nil end
@@ -200,7 +207,7 @@ function UnitInRaid(u) local x = d(u); if x and x.inGroup and x ~= me and raid t
 function UnitInParty(u) local x = d(u); if x and x.inGroup and x ~= me then return 1 end end
 function UnitTokenFromName(name)
     for g, x in pairs(units) do
-        if x.name == name and x.visible then
+        if x.name == name and (x.visible or x.inGroup) then
             if x == me then return "player" end
             return g
         end
@@ -246,12 +253,12 @@ function GetRaidTargetIndex(u) local x = d(u); return x and x.mark end
 function SetRaidTargetIconTexture(t, i) t.markIndex = i end
 -- ClassicAPI 1.24.1 (### UnitDistanceSquared(unit)): checked is true for you and
 -- a group unit even when the distance is not known, which gives (0, true); a group
--- unit out of view is measured at his last sent spot (lastYards).
+-- unit out of view is measured at his last sent spot (far).
 function UnitDistanceSquared(u)
     local x = d(u)
     if x and x.visible and x.yards then return x.yards * x.yards, true end
     if x and x.inGroup then
-        if x.lastYards then return x.lastYards * x.lastYards, true end
+        if x.far then return x.far * x.far, true end
         return 0, true
     end
     return 0, false
@@ -260,7 +267,9 @@ end
 -- unit out of view his last spot at height 0 (### UnitPosition(unit), 1.24.1).
 C_PlayerInfo = { UnitPosition = function(u)
     local x = d(u)
-    if x and x.pos and (x.visible or x.inGroup) then return x.pos[1], x.pos[2], x.visible and 5 or 0, 529 end
+    if x and x.pos and x.visible then return x.pos[1], x.pos[2], 5, 529 end
+    if x and x.pos and x.inGroup then return math.floor(x.pos[1]), math.floor(x.pos[2]), 0, 529 end
+    return nil, nil, nil, nil
 end }
 raid, afk = false, nil
 function GetNumRaidMembers() return raid and 10 or 0 end
@@ -334,6 +343,13 @@ C_UnitAuras = {
         if not (a and buf) then return a end
         for k, v in pairs(a) do buf[k] = v end
         return buf
+    end,
+    -- The 16 positional values of C_UnitAuras.UnitAura: spellId 10th, auraInstanceID 16th.
+    UnitAuraBySlot = function(u, slot)
+        local a = d(u).auras[slot]
+        if not a then return nil end
+        return a.name, a.icon, a.applications, nil, 0, a.expirationTime, nil, false, false, a.spellId,
+            false, false, false, false, 1, a.auraInstanceID
     end,
 }
 function removeAura(guid, id)
@@ -485,12 +501,12 @@ function plate(guid)
 end
 function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 function onUpdates() local n = 0; for _, w in ipairs(widgets) do if w.scripts.OnUpdate then n = n + 1 end end; return n end
-function row(i) return AutoArena_Frame.rows[i] end
+function row(i) return AutoPVP_Enemies.rows[i] end
 '''
 
 
 def load(saved=None, setup="", world=True, cache=None):
-    """The addon over `saved` (Lua that sets AutoBGDB); with `world`, a first
+    """The addon over `saved` (Lua that sets AutoPVPDB); with `world`, a first
     login: the client puts the frames of `cache` (name -> (x, y)) back at the
     first step, after PLAYER_ENTERING_WORLD."""
     lua = wowkit.runtime()
@@ -498,7 +514,7 @@ def load(saved=None, setup="", world=True, cache=None):
     for name, (x, y) in (cache or {}).items():
         lua.execute(f'layoutCache["{name}"] = {{ {x}, {y} }}')
     lua.execute(setup)
-    wowkit.load_addon(lua, ROOT, "AutoArena", saved=saved)
+    wowkit.load_addon(lua, ROOT, "AutoPVP", saved=saved)
     if world:
         lua.execute('fire("VARIABLES_LOADED") fire("PLAYER_LOGIN") fire("PLAYER_ENTERING_WORLD") step()')
     return lua

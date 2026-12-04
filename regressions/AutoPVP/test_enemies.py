@@ -1,8 +1,8 @@
 """The enemy roster and its rows, the carriers, the scoreboard names (spec 4.4
-tests 9-11). AutoBG 1.0, written new 2026-11-22. Claude plays for the Horde, so
+tests 9-11). From AutoBG's suite. Claude plays for the Horde, so
 the scoreboard's enemies are faction 1."""
 import unittest
-from abg_env import load
+from pvp_env import load
 
 ROGUE = "0x0000000000000A01"
 MAGE = "0x0000000000000A02"
@@ -15,10 +15,10 @@ def match(lua, extra=""):
     lua.execute("enter('Warsong Gulch'); fire('UPDATE_BATTLEFIELD_SCORE'); step()")
 
 
-def names(lua, size=10):
+def names(lua):
     return lua.eval(f'''(function()
         local out = {{}}
-        for _, r in ipairs(AutoBG_TargetsMainFrame{size}.rows) do if r:IsShown() then out[#out + 1] = r.name.text end end
+        for _, r in ipairs(AutoPVP_Enemies.rows) do if r:IsShown() then out[#out + 1] = r.name.text end end
         return table.concat(out, '|')
     end)()''')
 
@@ -34,12 +34,11 @@ class Roster(unittest.TestCase):
         lua = load()
         match(lua)
         self.assertEqual(names(lua), "Ashka|Thandril")
-        self.assertEqual(lua.eval("AutoBG_TargetsMainFrame10.title.text"), "Enemies 2/2")
-        self.assertTrue(lua.eval("AutoBG_TargetsMainFrame10:IsShown()"))
-        self.assertFalse(lua.eval("AutoBG_TargetsMainFrame15:IsShown()"))
+        self.assertEqual(lua.eval("AutoPVP_Enemies.title.text"), "Enemies 2/2")
+        self.assertTrue(lua.eval("AutoPVP_Enemies:IsShown()"))
 
     def test_hide_realm_names_off_shows_them(self):
-        lua = load("AutoBGDB = { sizes = { [10] = { hideRealm = false } } }")
+        lua = load("AutoPVPDB = { places = { wsg = { realm = true } } }")
         match(lua)
         self.assertEqual(names(lua), "Ashka|Thandril-NZ")
 
@@ -87,7 +86,7 @@ class Roster(unittest.TestCase):
         match(lua)
         lua.execute(f"enemy('{ROGUE}', {{ name = 'Thandril-NZ', class = 'ROGUE' }}); tokens.party1target = '{ROGUE}';"
                     " fire('UNIT_TARGET', 'party1'); step()")
-        self.assertEqual(lua.eval(f"__addon_ns.Enemies.byGUID['{ROGUE}'].name"), "Thandril-NZ")
+        self.assertEqual(lua.eval(f"__addon_ns.Track.byGUID['{ROGUE}'].name"), "Thandril-NZ")
         self.assertEqual(lua.eval("row(2).count.text"), "1")
 
     def test_an_uncached_name_is_not_listed(self):
@@ -115,7 +114,7 @@ class Rows(unittest.TestCase):
         lua.execute("healerTime = 20; fire('AREA_SPIRIT_HEALER_IN_RANGE')")
         lua.execute(f"units['{ROGUE}'].dead = true; fireGUID('UNIT_HEALTH', '{ROGUE}')")
         self.assertEqual(lua.eval(f"clock({self.r}.status)"), "DEAD 20")
-        self.assertEqual(lua.eval("AutoBG_TargetsMainFrame10.title.text"), "Enemies 1/2")
+        self.assertEqual(lua.eval("AutoPVP_Enemies.title.text"), "Enemies 1/2")
         lua.execute("step(20.1)")
         self.assertEqual(lua.eval(f"clock({self.r}.status)"), "DEAD 30")  # the body lies in view
         lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step(30)")
@@ -166,27 +165,27 @@ class Rows(unittest.TestCase):
         """2026-11-27, the player: the card for everyone, "the Sap on click should be
         the toggle that is off as default and can be enabled (only Rogues can use it)"."""
         lua = self.lua
-        card = "AutoBG_SpyAlertWindow"
-        row = "settingsWindow.row(settingsWindow.find('Spy'), 'Sap on click')"
+        card = "AutoPVP_StealthCard"
+        row = "settingsWindow.row(settingsWindow.find('Warsong Gulch'), 'Sap on click')"
         lua.execute(f"units['{ROGUE}'].yards = 8; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); {card}:Click('LeftButton')")
         self.assertTrue(lua.eval("said('^target:Thandril%-NZ$')"))
         self.assertFalse(lua.eval("said('^spell:')"))
         self.assertTrue(lua.eval(f"settingsWindow.visible({row})"))  # you play a Rogue
         # On: the card on screen casts Sap on him; the target stays.
-        lua.execute(f"settingsWindow.use('AutoBG_sapClick', true); log = {{}}; {card}:Click('LeftButton')")
+        lua.execute(f"settingsWindow.use('AutoPVP_wsg_sapClick', true); log = {{}}; {card}:Click('LeftButton')")
         self.assertTrue(lua.eval("said('^spell:Sap:Thandril%-NZ$')"))
         self.assertFalse(lua.eval("said('^target:')"))
         # Another class: no switch, and the click targets.
-        lua.execute(f"me.class = 'MAGE'; __addon_ns.SapClick(); log = {{}}; {card}:Click('LeftButton')")
+        lua.execute(f"me.class = 'MAGE'; __addon_ns.Apply(); log = {{}}; {card}:Click('LeftButton')")
         self.assertTrue(lua.eval("said('^target:Thandril%-NZ$')"))
-        self.assertFalse(lua.eval(f"settingsWindow.visible({row})"))
+        self.assertIsNone(load(setup="me.class = 'MAGE'").eval(row))
 
     def test_abg_sap_saps_the_enemy_on_the_card_for_a_macro(self):
         """2026-11-27, the player: the card's Sap "on a Keybind"; with /aa sap one macro."""
         lua = self.lua
-        lua.execute("SlashCmdList.AUTOBG('sap')")  # nobody on the card: nothing
+        lua.execute("SlashCmdList.AUTOPVP('sap')")  # nobody on the card: nothing
         self.assertFalse(lua.eval("said('^cast:')"))
-        lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); SlashCmdList.AUTOBG('sap')")
+        lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); SlashCmdList.AUTOPVP('sap')")
         self.assertTrue(lua.eval("said('^cast:Sap:Thandril%-NZ$')"))
         self.assertFalse(lua.eval("said('^target:')"))  # your target stays
 
@@ -195,17 +194,17 @@ class Rows(unittest.TestCase):
         elsewhere... make the popup go away if we cant see the enemy, and make it
         appear WHENEVER we see them"; a wall does not matter."""
         lua = self.lua
-        shown = "AutoBG_SpyAlertWindow:IsShown()"
+        shown = "AutoPVP_StealthCard:IsShown()"
         # He stealths in your view, behind a wall: the card at once, with a sound.
         lua.execute(f"units['{ROGUE}'].yards = 15; units['{ROGUE}'].blocked = true; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787)")
         self.assertTrue(lua.eval(shown))
-        self.assertIn("is stealthed 15 yd away", lua.eval("AutoBG_SpyAlertWindow.line.text"))
+        self.assertIn("is stealthed 15 yd away", lua.eval("AutoPVP_StealthCard.line.text"))
         self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)
         # It stands while you see him, his yards following; a click targets him.
         lua.execute(f"step(10); units['{ROGUE}'].yards = 22; step(0.5)")
         self.assertTrue(lua.eval(shown))
-        self.assertIn("is stealthed 22 yd away", lua.eval("AutoBG_SpyAlertWindow.line.text"))
-        lua.execute("AutoBG_SpyAlertWindow:Click('LeftButton')")
+        self.assertIn("is stealthed 22 yd away", lua.eval("AutoPVP_StealthCard.line.text"))
+        lua.execute("AutoPVP_StealthCard:Click('LeftButton')")
         self.assertTrue(lua.eval("said('^target:Thandril%-NZ$')"))
         # Out of your view: the card goes. Seen again: back, with a sound.
         lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false)")
@@ -222,7 +221,7 @@ class Rows(unittest.TestCase):
         at 70 yards, the card stands while he moves and goes only when you lose
         sight of him. Fails on bf58e9c (1.1.3, its 40-yard rule)."""
         lua = self.lua
-        shown = "AutoBG_SpyAlertWindow:IsShown()"
+        shown = "AutoPVP_StealthCard:IsShown()"
         lua.execute(f"units['{ROGUE}'].yards = 70; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); step(0.2)")
         self.assertTrue(lua.eval(shown))
         self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)
@@ -335,7 +334,7 @@ class Rows(unittest.TestCase):
         lua = self.lua
         lua.execute(f"units['{ROGUE}'].dead = true; units['{ROGUE}'].feign = true; fireGUID('UNIT_HEALTH', '{ROGUE}')")
         self.assertEqual(lua.eval(f"{self.r}.status.text"), "|cffffd100FEIGN|r")
-        self.assertEqual(lua.eval("AutoBG_TargetsMainFrame10.title.text"), "Enemies 2/2")
+        self.assertEqual(lua.eval("AutoPVP_Enemies.title.text"), "Enemies 2/2")
         lua.execute(f"units['{ROGUE}'].feign = nil; fireGUID('UNIT_HEALTH', '{ROGUE}')")
         self.assertEqual(lua.eval(f"clock({self.r}.status)"), "DEAD")
 
@@ -356,13 +355,13 @@ class Rows(unittest.TestCase):
         lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false)")
         self.assertEqual(lua.eval(f"{self.r}.yards.text"), "")
         lua.execute(f"units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true);"
-                    " settingsWindow.use('AutoBG_size', '10'); settingsWindow.use('AutoBG_size_yards', false); step(0.5)")
+                    " settingsWindow.use('AutoPVP_wsg_yards', false); step(0.5)")
         self.assertEqual(lua.eval(f"{self.r}.yards.text"), "")
-        self.assertFalse(lua.eval("AutoBGDB.sizes[15].yards == false"))
+        self.assertTrue(lua.eval("AutoPVPDB.places.ab.yards"))
 
     def test_a_racial_switched_off_is_not_shown(self):
         lua = self.lua
-        lua.execute("settingsWindow.use('AutoBG_racial_NightElf', false)")
+        lua.execute("settingsWindow.use('AutoPVP_wsg_NightElf', false)")
         self.assertFalse(lua.eval(f"{self.r}.racial:IsShown()"))
         self.assertTrue(lua.eval("row(1).racial:IsShown()"))  # Ashka, a Human: Perception
         lua.execute("settingsWindow.defaults()")
@@ -371,7 +370,7 @@ class Rows(unittest.TestCase):
     def test_a_racial_switched_off_and_used_is_not_swept(self):
         """2026-11-27, Warsong Gulch: a Troll's Berserking switched off broke the row (/err, 9x)."""
         lua = self.lua
-        lua.execute("settingsWindow.use('AutoBG_racial_NightElf', false)")
+        lua.execute("settingsWindow.use('AutoPVP_wsg_NightElf', false)")
         lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 20580)")
         self.assertFalse(lua.eval(f"{self.r}.racial:IsShown()"))
         self.assertIsNone(lua.eval(f"{self.r}.racial.cd.cdDuration"))
@@ -387,7 +386,7 @@ class Rows(unittest.TestCase):
         self.assertTrue(lua.eval(f"{self.r}.edge:IsShown()"))
         lua.execute(f"units['{ROGUE}'].yards = 60; step(0.5)")
         self.assertTrue(lua.eval(f"{self.r}.stripe:IsShown()"))
-        self.assertIn("1 in range", lua.eval("AutoBG_TargetsMainFrame10.title.text"))
+        self.assertIn("1 in range", lua.eval("AutoPVP_Enemies.title.text"))
         lua.execute(f"units['{ROGUE}'].yards = 90; step(0.5)")
         self.assertFalse(lua.eval(f"{self.r}.stripe:IsShown()"))
 
@@ -401,10 +400,10 @@ class Rows(unittest.TestCase):
 
     def test_the_title_drags_only_out_of_combat(self):
         lua = self.lua
-        lua.execute("fire('PLAYER_IN_COMBAT_CHANGED', true); run(AutoBG_TargetsMainFrame10, 'OnDragStart')")
-        self.assertFalse(lua.eval("AutoBG_TargetsMainFrame10.moving"))
-        lua.execute("fire('PLAYER_IN_COMBAT_CHANGED', false); run(AutoBG_TargetsMainFrame10, 'OnDragStart')")
-        self.assertTrue(lua.eval("AutoBG_TargetsMainFrame10.moving"))
+        lua.execute("inCombat = true; run(AutoPVP_Enemies, 'OnDragStart')")
+        self.assertFalse(lua.eval("AutoPVP_Enemies.moving"))
+        lua.execute("inCombat = false; run(AutoPVP_Enemies, 'OnDragStart')")
+        self.assertTrue(lua.eval("AutoPVP_Enemies.moving"))
 
 
 class Carriers(unittest.TestCase):
@@ -413,19 +412,19 @@ class Carriers(unittest.TestCase):
         match(lua)
         seen(lua, ROGUE)
         lua.execute("line('The Horde flag was picked up by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
-        self.assertTrue(lua.eval("AutoBG_AllianceFC:IsShown()"))
-        self.assertIn("Thandril", lua.eval("AutoBG_AllianceFC.name.text"))
-        self.assertEqual(lua.eval("AutoBG_AllianceFC:GetAttribute('unit')"), ROGUE)
+        self.assertTrue(lua.eval("AutoPVP_AllianceCarrier:IsShown()"))
+        self.assertIn("Thandril", lua.eval("AutoPVP_AllianceCarrier.name.text"))
+        self.assertEqual(lua.eval("AutoPVP_AllianceCarrier:GetAttribute('unit')"), ROGUE)
         # The stacks come with his auras, the health with UNIT_HEALTH (the review, 2026-11-26).
         lua.execute(f"units['{ROGUE}'].hp = 30; local id = aura('{ROGUE}', 1, 'Focused Assault', 'HARMFUL'); units['{ROGUE}'].auras[1].applications = 3;"
                     f" auraEvent('{ROGUE}', {{ id }}); fireGUID('UNIT_HEALTH', '{ROGUE}')")
-        self.assertAlmostEqual(lua.eval("AutoBG_AllianceFC.health.value"), 0.3)
-        self.assertEqual(lua.eval("AutoBG_AllianceFC.stacks.text"), "3x")
-        self.assertEqual(lua.eval("AutoBG_AllianceFC.pct.text"), "30%")
-        lua.execute("SlashCmdList.AUTOBG('efc')")
+        self.assertAlmostEqual(lua.eval("AutoPVP_AllianceCarrier.health.value"), 0.3)
+        self.assertEqual(lua.eval("AutoPVP_AllianceCarrier.stacks.text"), "3x")
+        self.assertEqual(lua.eval("AutoPVP_AllianceCarrier.pct.text"), "30%")
+        lua.execute("SlashCmdList.AUTOPVP('efc')")
         self.assertTrue(lua.eval("said('^target:Thandril%-NZ$')"))
         lua.execute("line('The Horde flag was dropped by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
-        self.assertFalse(lua.eval("AutoBG_AllianceFC:IsShown()"))
+        self.assertFalse(lua.eval("AutoPVP_AllianceCarrier:IsShown()"))
 
     def test_the_card_is_see_through_in_the_sides_colour_with_a_big_flag(self):
         """2026-11-27, the player: the rounded class-colour card "looks like crap" and
@@ -433,7 +432,7 @@ class Carriers(unittest.TestCase):
         lua = load()
         match(lua)
         seen(lua, ROGUE)
-        c = "AutoBG_AllianceFC"
+        c = "AutoPVP_AllianceCarrier"
         lua.execute("line('The Horde flag was picked up by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
         self.assertEqual(lua.eval(f"{c}.health.barColor[3]"), 1)  # the Alliance's blue, not a rogue's yellow
         self.assertEqual(lua.eval(f"{c}.health.barColor[4]"), 0.5)
@@ -446,7 +445,7 @@ class Carriers(unittest.TestCase):
         lua = load()
         match(lua)
         seen(lua, ROGUE)
-        y = "AutoBG_AllianceFC.yards"
+        y = "AutoPVP_AllianceCarrier.yards"
         lua.execute(f"units['{ROGUE}'].yards = 150; line('The Horde flag was picked up by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE'); step(0.2)")
         self.assertEqual(lua.eval(f"{y}.text"), "|cffffffff150 yd|r")
         self.assertEqual(lua.eval(f"{y}.fontFlags"), "THICKOUTLINE")
@@ -457,9 +456,9 @@ class Carriers(unittest.TestCase):
         lua = load()
         match(lua)
         lua.execute("line('The Alliance flag was picked up by Grom!'); line('The Horde flag was picked up by Ashka!')")
-        self.assertTrue(lua.eval("AutoBG_HordeFC:IsShown() and AutoBG_AllianceFC:IsShown()"))
+        self.assertTrue(lua.eval("AutoPVP_HordeCarrier:IsShown() and AutoPVP_AllianceCarrier:IsShown()"))
         lua.execute("line('The flags are now placed at their bases.')")
-        self.assertFalse(lua.eval("AutoBG_HordeFC:IsShown() or AutoBG_AllianceFC:IsShown()"))
+        self.assertFalse(lua.eval("AutoPVP_HordeCarrier:IsShown() or AutoPVP_AllianceCarrier:IsShown()"))
 
     def test_joined_after_the_pickups_the_flags_they_wear_name_both(self):
         """2026-11-23, the player: joining with both flags out, the cards never
@@ -469,16 +468,16 @@ class Carriers(unittest.TestCase):
         lua.execute("unit('0x0000000000000051', { name = 'Grom', player = true, inGroup = true, class = 'WARRIOR' });"
                     " tokens.raid2 = '0x0000000000000051'; aura('0x0000000000000051', 23335, 'Silverwing Flag')")
         match(lua)
-        self.assertTrue(lua.eval("AutoBG_HordeFC:IsShown()"))
-        self.assertIn("Grom", lua.eval("AutoBG_HordeFC.name.text"))
-        self.assertFalse(lua.eval("AutoBG_AllianceFC:IsShown()"))
+        self.assertTrue(lua.eval("AutoPVP_HordeCarrier:IsShown()"))
+        self.assertIn("Grom", lua.eval("AutoPVP_HordeCarrier.name.text"))
+        self.assertFalse(lua.eval("AutoPVP_AllianceCarrier:IsShown()"))
         lua.execute(f"enemy('{ROGUE}', {{ name = 'Thandril-NZ', class = 'ROGUE' }}); flagID = aura('{ROGUE}', 23333, 'Warsong Flag');"
                     f" setTarget('{ROGUE}')")
-        self.assertTrue(lua.eval("AutoBG_AllianceFC:IsShown()"))
-        self.assertEqual(lua.eval("AutoBG_AllianceFC:GetAttribute('unit')"), ROGUE)
+        self.assertTrue(lua.eval("AutoPVP_AllianceCarrier:IsShown()"))
+        self.assertEqual(lua.eval("AutoPVP_AllianceCarrier:GetAttribute('unit')"), ROGUE)
         lua.execute(f"removeAura('{ROGUE}', flagID); auraEvent('{ROGUE}', nil, {{ flagID }})")
-        self.assertFalse(lua.eval("AutoBG_AllianceFC:IsShown()"))
-        self.assertTrue(lua.eval("AutoBG_HordeFC:IsShown()"))
+        self.assertFalse(lua.eval("AutoPVP_AllianceCarrier:IsShown()"))
+        self.assertTrue(lua.eval("AutoPVP_HordeCarrier:IsShown()"))
 
     def test_a_card_with_no_guid_yet_selects_by_name_with_either_button(self):
         """2026-11-23, seen in play (Enemies.lua:58): a unit button's click with no
@@ -486,8 +485,8 @@ class Carriers(unittest.TestCase):
         lua = load()
         match(lua)
         lua.execute("line('The Horde flag was picked up by Ashka!')")
-        self.assertIsNone(lua.eval("AutoBG_AllianceFC:GetAttribute('unit')"))
-        lua.execute(f"enemy('{MAGE}', {{ name = 'Ashka', class = 'MAGE' }}); AutoBG_AllianceFC:Click('RightButton')")
+        self.assertIsNone(lua.eval("AutoPVP_AllianceCarrier:GetAttribute('unit')"))
+        lua.execute(f"enemy('{MAGE}', {{ name = 'Ashka', class = 'MAGE' }}); AutoPVP_AllianceCarrier:Click('RightButton')")
         self.assertTrue(lua.eval("said('^focus:Ashka$')"))
 
     def test_a_teammate_carrying_out_of_view_shows_his_last_sent_yards_never_0(self):
@@ -499,9 +498,9 @@ class Carriers(unittest.TestCase):
         lua.execute("unit('0x0000000000000051', { name = 'Grom', player = true, inGroup = true, visible = false });"
                     " tokens.raid2 = '0x0000000000000051'; aura('0x0000000000000051', 23335, 'Silverwing Flag')")
         match(lua)
-        y = "AutoBG_HordeFC.yards"
+        y = "AutoPVP_HordeCarrier.yards"
         lua.execute("step(0.2)")
-        self.assertTrue(lua.eval("AutoBG_HordeFC:IsShown()"))
+        self.assertTrue(lua.eval("AutoPVP_HordeCarrier:IsShown()"))
         self.assertEqual(lua.eval(f"{y}.text"), "")
         lua.execute("units['0x0000000000000051'].far = 180; step(0.2)")
         self.assertEqual(lua.eval(f"{y}.text"), "|cff808080180 yd|r")
@@ -523,21 +522,21 @@ class Carriers(unittest.TestCase):
         lua.execute("line('The Horde flag was picked up by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE'); step(0.1)")
         lua.execute("asked = 0; local is = UnitIsVisible; UnitIsVisible = function(u) asked = asked + 1; return is(u) end; step(1)")
         self.assertEqual(lua.eval("asked"), 0)
-        self.assertEqual(lua.eval("AutoBG_HordeFC.yards.text"), "|cff808080120 yd|r")
-        self.assertIn("30 yd", lua.eval("AutoBG_AllianceFC.yards.text"))
+        self.assertEqual(lua.eval("AutoPVP_HordeCarrier.yards.text"), "|cff808080120 yd|r")
+        self.assertIn("30 yd", lua.eval("AutoPVP_AllianceCarrier.yards.text"))
         lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step(0.2)")
-        self.assertEqual(lua.eval("AutoBG_AllianceFC.yards.text"), "")
+        self.assertEqual(lua.eval("AutoPVP_AllianceCarrier.yards.text"), "")
         lua.execute(f"units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true); step(0.2)")
-        self.assertIn("30 yd", lua.eval("AutoBG_AllianceFC.yards.text"))
+        self.assertIn("30 yd", lua.eval("AutoPVP_AllianceCarrier.yards.text"))
 
     def test_a_flag_picked_up_in_sight_of_the_group(self):
         lua = load()
         lua.execute("unit('0x0000000000000051', { name = 'Grom', player = true, inGroup = true }); tokens.raid2 = '0x0000000000000051'")
         match(lua)
         lua.execute("id = aura('0x0000000000000051', 23335, 'Silverwing Flag'); fire('UNIT_AURA_DELTA', 'raid2', { addedAuraInstanceIDs = { id } })")
-        self.assertTrue(lua.eval("AutoBG_HordeFC:IsShown()"))
+        self.assertTrue(lua.eval("AutoPVP_HordeCarrier:IsShown()"))
         lua.execute("enter('Arathi Basin'); fire('UNIT_AURA_DELTA', 'raid2', { addedAuraInstanceIDs = { id } })")
-        self.assertFalse(lua.eval("AutoBG_HordeFC:IsShown()"))
+        self.assertFalse(lua.eval("AutoPVP_HordeCarrier:IsShown()"))
 
 
 class Scoreboard(unittest.TestCase):
@@ -562,30 +561,51 @@ class Scoreboard(unittest.TestCase):
 
 
 class Preview(unittest.TestCase):
-    def test_the_preview_shows_the_size_the_page_edits_and_ends_with_the_window(self):
+    OF = {"wsg": ("AutoPVP_Enemies AutoPVP_Flags AutoPVP_HordeCarrier AutoPVP_AllianceCarrier AutoPVP_Queue AutoPVP_StealthCard", 10),
+          "ab": ("AutoPVP_Enemies AutoPVP_Bases AutoPVP_Estimate AutoPVP_FlagCard AutoPVP_Queue AutoPVP_StealthCard", 15),
+          "av": ("AutoPVP_Enemies AutoPVP_Alterac AutoPVP_Start AutoPVP_Wave AutoPVP_Queue AutoPVP_StealthCard", 40),
+          "arena": ("AutoPVP_Enemies AutoPVP_Queue AutoPVP_StealthCard", 3),
+          "world": ("AutoPVP_Spy AutoPVP_Queue AutoPVP_StealthCard", None)}
+    ALL = sorted({f for frames, _ in OF.values() for f in frames.split()})
+
+    def shown(self, lua):
+        return [f for f in self.ALL if lua.eval(f"{f}:IsShown()")]
+
+    def test_each_place_shows_its_own_frames_from_anywhere_and_ends_with_the_window(self):
+        """2026-12-04: each place has its own positions, so its frames are placed
+        from anywhere, and only its own are shown."""
         lua = load()
-        lua.execute("settingsWindow.use('AutoBG_size', '15'); __addon_ns.Preview(true)")
-        self.assertTrue(lua.eval("AutoBG_TargetsMainFrame15:IsShown()"))
-        self.assertEqual(lua.eval("#__addon_ns.Enemies.roster"), 15)
-        self.assertTrue(lua.eval("AutoBG_NodeFrame:IsShown() and AutoBG_SpyFrame:IsShown() and AutoBG_HordeFC:IsShown()"))
+        for place, (frames, rows) in self.OF.items():
+            extra = {"AutoPVP_Start", "AutoPVP_Wave"} if place in ("wsg", "ab", "av") else set()
+            lua.execute(f"__addon_ns.Preview('{place}')")
+            self.assertEqual(self.shown(lua), sorted(set(frames.split()) | extra), place)
+            if rows:
+                self.assertEqual(lua.eval("(function() local n = 0 for _, r in ipairs(AutoPVP_Enemies.rows) do"
+                                          " if r:IsShown() then n = n + 1 end end return n end)()"), rows, place)
         lua.execute("SettingsPanel:Show(); SettingsPanel:Hide()")
-        self.assertFalse(lua.eval("AutoBG_TargetsMainFrame15:IsShown() or AutoBG_NodeFrame:IsShown() or AutoBG_SpyFrame:IsShown()"))
+        self.assertEqual(self.shown(lua), [])
+
+    def test_the_real_enemies_are_untouched_by_a_preview(self):
+        lua = load()
+        match(lua)
+        lua.execute("__addon_ns.Preview('av'); step(1)")
+        self.assertEqual(lua.eval("#__addon_ns.Track.list"), 2)
+        lua.execute("__addon_ns.Preview(nil)")
+        self.assertEqual(names(lua), "Ashka|Thandril")
 
     def test_the_cards_stand_over_the_window_until_the_preview_ends(self):
         """2026-11-28, the player: the cards did not appear. The stealth and flag
         cards went after 4.5 s, and every frame was under the Settings window
         (HIGH, toplevel), the carrier cards on MEDIUM."""
         lua = load(setup="Widget.SetFrameStrata = function(self, s) self.strata = s end")
-        lua.execute("__addon_ns.Preview(true); step(10)")
-        cards = "AutoBG_SpyAlertWindow AutoBG_FlagAlert AutoBG_HordeFC AutoBG_AllianceFC".split()
-        for name in cards:
-            self.assertTrue(lua.eval(f"{name}:IsShown()"), name)
-            self.assertEqual(lua.eval(f"{name}.strata"), "DIALOG", name)
+        for place, cards in (("ab", "AutoPVP_StealthCard AutoPVP_FlagCard"), ("wsg", "AutoPVP_HordeCarrier AutoPVP_AllianceCarrier")):
+            lua.execute(f"__addon_ns.Preview('{place}'); step(10)")
+            for name in cards.split():
+                self.assertTrue(lua.eval(f"{name}:IsShown()"), name)
+                self.assertEqual(lua.eval(f"{name}.strata"), "DIALOG", name)
         lua.execute("SettingsPanel:Show(); SettingsPanel:Hide()")
-        for name in cards:
-            self.assertFalse(lua.eval(f"{name}:IsShown()"), name)
-        self.assertEqual(lua.eval("AutoBG_SpyAlertWindow.strata"), "HIGH")
-        self.assertEqual(lua.eval("AutoBG_HordeFC.strata"), "MEDIUM")
+        self.assertEqual(lua.eval("AutoPVP_StealthCard.strata"), "HIGH")
+        self.assertEqual(lua.eval("AutoPVP_HordeCarrier.strata"), "MEDIUM")
 
 
 if __name__ == "__main__":

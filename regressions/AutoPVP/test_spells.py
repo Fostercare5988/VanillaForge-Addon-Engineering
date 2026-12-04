@@ -1,9 +1,9 @@
-"""AutoArena 1.2 (2026-11-30): what holds each enemy, diminishing returns, his
+"""Arenas, from AutoArena's suite: what holds each enemy, diminishing returns, his
 cooldowns and whom he targets, all from the client's spell data (spells[id] in
 aa_env: mechanic, effect mechanics, cooldowns)."""
 import unittest
 from test_arena import arena, FOE, MATE, SAVED
-from aa_env import load
+from pvp_env import load
 
 POLY, STUN, SCREAM, KICK, BLINK, BUFF = 118, 1833, 8122, 1766, 1953, 1243
 
@@ -67,10 +67,10 @@ class Returns(unittest.TestCase):
         self.assertFalse(shown(lua, "row(1).drs[1]"))
         self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 4)  # the game's own time
         take(lua, two, 2)
-        self.assertIn("dr Foe stun 2: 2.0 of 4.0 s", lua.eval("table.concat(AutoArenaDB.arenaLog[1].log, '|')"))
+        self.assertIn("dr Foe stun 2: 2.0 of 4.0 s", lua.eval("table.concat(AutoPVPDB.arenaLog[1].log, '|')"))
 
     def test_a_proven_rule_shortens_each_hold_and_its_window_closes_15_s_after_the_last(self):
-        lua = load("AutoArenaDB = { dr = { stun = { 2, 0 } } }", setup="partySize = 1")
+        lua = load("AutoPVPDB = { dr = { stun = { 2, 0 } } }", setup="partySize = 1")
         lua.execute(f"unit('{MATE}', {{ name = 'Mate', player = true, inGroup = true }}); enter('Blood Ring', true);"
                     f" spells[{STUN}] = {{ mechanic = 12 }}; setTarget('{MATE}'); enemy('{FOE}', {{ name = 'Foe' }}); plate('{FOE}')")
         one = put(lua, STUN, 4)
@@ -95,7 +95,7 @@ class Returns(unittest.TestCase):
             b = put(lua, STUN, 4)
             take(lua, b, 2)
             lua.execute("step(16)")
-        self.assertEqual(lua.eval("AutoArenaDB.dr.stun[1]"), 2)
+        self.assertEqual(lua.eval("AutoPVPDB.dr.stun[1]"), 2)
         a = put(lua, STUN, 4)
         self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½|r")  # no "~" now
         take(lua, a, 4)
@@ -106,13 +106,13 @@ class Returns(unittest.TestCase):
             b = put(lua, SCREAM, 8)
             take(lua, b, 8)
             lua.execute("step(16)")
-        self.assertEqual(lua.eval("AutoArenaDB.dr.fear[2]"), 2)
+        self.assertEqual(lua.eval("AutoPVPDB.dr.fear[2]"), 2)
         put(lua, SCREAM, 8)
         put(lua, SCREAM, 8)
         self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 8)  # no returns for fear here
         self.assertFalse(shown(lua, "row(1).drs[1]"))
-        again = load("AutoArenaDB = { dr = { stun = { 2, 0 } } }")
-        self.assertEqual(again.eval("AutoArenaDB.dr.stun[1]"), 2)  # kept across logins
+        again = load("AutoPVPDB = { dr = { stun = { 2, 0 } } }")
+        self.assertEqual(again.eval("AutoPVPDB.dr.stun[1]"), 2)  # kept across logins
 
 
 class Cooldowns(unittest.TestCase):
@@ -155,46 +155,46 @@ class Aim(unittest.TestCase):
         lua = ready()
         lua.execute(f"units['{FOE}'].target = me.guid; fireGUID('UNIT_TARGET', '{FOE}'); step()")
         self.assertEqual(lua.eval("row(1).aim.text"), "|cffff3030> YOU|r")
-        self.assertIn("1 on you", lua.eval("AutoArena_Frame.title.text"))
+        self.assertIn("1 on you", lua.eval("AutoPVP_Enemies.title.text"))
         lua.execute(f"units['{MATE}'].class = 'PRIEST'; units['{FOE}'].target = '{MATE}'; fireGUID('UNIT_TARGET', '{FOE}'); step()")
-        self.assertEqual(lua.eval("row(1).aim.text"), "|cff7f7f7f> Mate|r")
-        self.assertNotIn("on you", lua.eval("AutoArena_Frame.title.text"))
+        self.assertEqual(lua.eval("row(1).aim.text"), "> |cff7f7f7fMate|r")
+        self.assertNotIn("on you", lua.eval("AutoPVP_Enemies.title.text"))
         lua.execute(f"units['{FOE}'].target = nil; fireGUID('UNIT_TARGET', '{FOE}'); step()")
         self.assertEqual(lua.eval("row(1).aim.text"), "")
 
     def test_the_preview_shows_every_part_of_a_row(self):
         lua = load(SAVED, setup="partySize = 2")
-        lua.execute("__addon_ns.Preview(true); step()")
+        lua.execute("__addon_ns.Preview('arena'); step()")
         self.assertTrue(shown(lua, "row(1).hold"))
         self.assertTrue(shown(lua, "row(1).lane[1]"))
         self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½|r")
         self.assertEqual(lua.eval("row(2).aim.text"), "|cffff3030> YOU|r")
-        lua.execute("__addon_ns.Preview(false); step()")
-        self.assertFalse(lua.eval("AutoArena_Frame:IsShown()"))
+        lua.execute("__addon_ns.Preview(nil); step()")
+        self.assertFalse(lua.eval("AutoPVP_Enemies:IsShown()"))
 
 
 
 class Keys(unittest.TestCase):
     def test_a_key_targets_or_focuses_enemy_n_and_a_blank_slot_does_nothing(self):
         lua = ready()
-        lua.execute("log = {}; AutoArena.Bind(1); AutoArena.Bind(1, true); AutoArena.Bind(2); AutoArena.Bind(9)")
+        lua.execute("log = {}; AutoPVP.Bind(1); AutoPVP.Bind(1, true); AutoPVP.Bind(2); AutoPVP.Bind(9)")
         self.assertTrue(lua.eval("said('target:Foe')"))
         self.assertTrue(lua.eval("said('focus:Foe')"))
         self.assertEqual(lua.eval("count('target:')"), 1)
-        self.assertEqual(lua.eval("BINDING_NAME_AUTOARENA_FOCUS3"), "Focus enemy 3")
+        self.assertEqual(lua.eval("BINDING_NAME_AUTOPVP_FOCUS3"), "Focus enemy 3")
 
 
     def test_shift_click_tells_your_team_his_name_and_class_in_battleground_chat(self):
         """The player, 2026-11-30: "shift click my enemyframes to announce the name and class to BG chat"."""
         lua = ready()
-        lua.execute(f"units['{FOE}'].name = 'Leuka-NZ'; __addon_ns.Roster.list[1].name = 'Leuka-NZ';"
-                    " __addon_ns.Roster.list[1].class = 'PALADIN'; log = {}; shift = true; row(1):Click('LeftButton'); shift = false")
+        lua.execute(f"units['{FOE}'].name = 'Leuka-NZ'; __addon_ns.Track.list[1].name = 'Leuka-NZ';"
+                    " __addon_ns.Track.list[1].class = 'PALADIN'; log = {}; shift = true; row(1):Click('LeftButton'); shift = false")
         self.assertTrue(lua.eval("said('say:BATTLEGROUND:Leuka %(Paladin%)')"))
         self.assertFalse(lua.eval("said('target:')"))  # the shift-click does not target
         lua.execute("log = {}; shift = true; row(2):Click('LeftButton'); shift = false")
         self.assertFalse(lua.eval("said('say:')"))  # a slot nobody has filled says nothing
         preview = load(SAVED, setup="partySize = 1")
-        preview.execute("__addon_ns.Preview(true); step(); log = {}; shift = true; row(1):Click('LeftButton')")
+        preview.execute("__addon_ns.Preview('arena'); step(); log = {}; shift = true; row(1):Click('LeftButton')")
         self.assertFalse(preview.eval("said('say:')"))  # a sample is no enemy to call out
         self.assertTrue(preview.eval("heard('Brightblade %(Warrior%)') ~= nil"))
 

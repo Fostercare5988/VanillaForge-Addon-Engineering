@@ -1,9 +1,8 @@
-"""The review of 2026-11-26 (AutoBG 1.0, before its release): the arena is
-AutoArena's since the split, late work of an enemy who left the frames stays
+"""AutoBG's review of 2026-11-26: late work of an enemy who left the frames stays
 off the rows, base and faction names inside player names, and the busiest
 events do only the work they change."""
 import unittest
-from abg_env import load
+from pvp_env import load
 from test_enemies import match, seen, ROGUE, MAGE
 from test_objectives import labels
 
@@ -19,21 +18,7 @@ function written() local n = 0; for _, v in pairs(writes) do n = n + v end; retu
 
 
 def spy_row(lua, name):
-    return lua.eval(f"(function() for _, w in ipairs(widgets) do if w.parent == AutoBG_SpyFrame and w.entry and w.entry.name == '{name}' then return w end end end)()")
-
-
-class Arena(unittest.TestCase):
-    def test_an_arena_is_left_to_autoarena(self):
-        """Fails on 2e801e2: the split (dbe9221) took the arena's frame away but
-        left the enemies followed there, so the first enemy seen in an arena
-        broke the distance look (Enemies.lua:447) ten times a second."""
-        lua = load()
-        lua.execute("enter('Lordaeron Arena', true)")
-        lua.execute(f"enemy('{ROGUE}', {{ name = 'Thandril', class = 'ROGUE', yards = 20 }}); plate('{ROGUE}'); step(0.5)")
-        self.assertEqual(lua.eval("#__addon_ns.Enemies.roster"), 0)
-        self.assertEqual(lua.eval("type(__addon_ns.Enemies.editSize)"), "number")  # the Frames page edits a battleground size
-        for size in (10, 15, 40):
-            self.assertFalse(lua.eval(f"AutoBG_TargetsMainFrame{size}:IsShown()"))
+    return lua.eval(f"(function() for _, w in ipairs(widgets) do if w.parent == AutoPVP_Spy and w.entry and w.entry.name == '{name}' then return w end end end)()")
 
 
 class LateWork(unittest.TestCase):
@@ -53,11 +38,11 @@ class LateWork(unittest.TestCase):
     def test_spy_yards_go_to_the_row_that_shows_him_while_the_list_holds_still(self):
         """Fails on 2e801e2: under the mouse the list holds still, but a newcomer
         took index 1 and his yards were written on the hovered row."""
-        lua = load("AutoBGDB = { queueOnLogin = false }")
+        lua = load()
         lua.execute("enemy('0x0000000000000C01', { name = 'Near', class = 'ROGUE', yards = 10 }); plate('0x0000000000000C01'); step(0.2)")
         near = spy_row(lua, "Near")
         self.assertIn("10 yd", near.yards.text)
-        lua.execute("run(" + "(function() for _, w in ipairs(widgets) do if w.parent == AutoBG_SpyFrame and w.entry then return w end end end)()" + ", 'OnEnter')")
+        lua.execute("run(" + "(function() for _, w in ipairs(widgets) do if w.parent == AutoPVP_Spy and w.entry then return w end end end)()" + ", 'OnEnter')")
         lua.execute("enemy('0x0000000000000C02', { name = 'Far', class = 'MAGE', yards = 50 }); plate('0x0000000000000C02'); step(0.3)")
         self.assertIn("10 yd", near.yards.text)
 
@@ -71,8 +56,8 @@ class Lines(unittest.TestCase):
                     " line('Stablehand has assaulted the Farm!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE'); step(1);"
                     " line('Farmhand has assaulted the Stables!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE'); step(1);"
                     " line('Hordeling has assaulted the Blacksmith!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE'); step()")
-        self.assertEqual(labels(lua, "AutoBG_NodeFrame"), "Farm|Stables|Blacksmith")
-        self.assertIn("Blacksmith_Alliance", lua.eval("AutoBG_NodeFrame.rows[3].icon.texture"))
+        self.assertEqual(labels(lua, "AutoPVP_Bases"), "Farm|Stables|Blacksmith")
+        self.assertIn("Blacksmith_Alliance", lua.eval("AutoPVP_Bases.rows[3].icon.texture"))
 
 
 class BusyEvents(unittest.TestCase):
@@ -86,7 +71,7 @@ class BusyEvents(unittest.TestCase):
         self.assertAlmostEqual(lua.eval("row(2).health.value"), 0.4)
         lua.execute(f"units['{ROGUE}'].dead = true; fireGUID('UNIT_HEALTH', '{ROGUE}')")  # a death redraws the row
         self.assertEqual(lua.eval("row(2).status.text"), "DEAD")
-        self.assertEqual(lua.eval("AutoBG_TargetsMainFrame10.title.text"), "Enemies 1/2")
+        self.assertEqual(lua.eval("AutoPVP_Enemies.title.text"), "Enemies 1/2")
 
     def test_a_new_target_redraws_only_the_borders(self):
         lua = load(setup=COUNT)
@@ -97,12 +82,12 @@ class BusyEvents(unittest.TestCase):
         self.assertEqual(lua.eval("writes.SetTimerDuration or 0"), 0)
         self.assertTrue(lua.eval("row(2).edge:IsShown()"))
 
-    def test_an_enemy_coming_into_view_reads_his_auras_with_no_table_each(self):
+    def test_an_enemy_coming_into_view_reads_his_auras_into_one_table(self):
         lua = load()
         match(lua)
         seen(lua, ROGUE)
         lua.execute(f"aura('{ROGUE}', 1787); n = 0; local old = C_UnitAuras.GetAuraDataBySlot;"
-                    " C_UnitAuras.GetAuraDataBySlot = function(...) n = n + 1; return old(...) end;"
+                    " C_UnitAuras.GetAuraDataBySlot = function(u, s, buf) if not buf then n = n + 1 end; return old(u, s, buf) end;"
                     f" units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false);"
                     f" units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true)")
         self.assertEqual(lua.eval("n"), 0)
@@ -117,22 +102,22 @@ class BusyEvents(unittest.TestCase):
                     " C_UnitAuras.GetAuraDataBySpellName = function(...) n = n + 1; return old(...) end")
         lua.execute(f"units['{ROGUE}'].hp = 30; fireGUID('UNIT_HEALTH', '{ROGUE}'); units['{ROGUE}'].yards = 33; step(0.2)")
         self.assertEqual(lua.eval("n"), 0)
-        self.assertAlmostEqual(lua.eval("AutoBG_AllianceFC.health.value"), 0.3)
-        self.assertIn("33 yd", lua.eval("AutoBG_AllianceFC.yards.text"))
+        self.assertAlmostEqual(lua.eval("AutoPVP_AllianceCarrier.health.value"), 0.3)
+        self.assertIn("33 yd", lua.eval("AutoPVP_AllianceCarrier.yards.text"))
         lua.execute(f"local id = aura('{ROGUE}', 1, 'Focused Assault', 'HARMFUL'); units['{ROGUE}'].auras[1].applications = 3;"
                     f" auraEvent('{ROGUE}', {{ id }})")
-        self.assertEqual(lua.eval("AutoBG_AllianceFC.stacks.text"), "3x")
-        self.assertIn("33 yd", lua.eval("AutoBG_AllianceFC.yards.text"))
+        self.assertEqual(lua.eval("AutoPVP_AllianceCarrier.stacks.text"), "3x")
+        self.assertIn("33 yd", lua.eval("AutoPVP_AllianceCarrier.yards.text"))
 
     def test_spy_redraws_nothing_for_an_aura_and_follows_a_known_enemy_once(self):
-        lua = load("AutoBGDB = { queueOnLogin = false }", setup=COUNT)
+        lua = load(setup=COUNT)
         lua.execute("enemy('0x0000000000000C01', { name = 'Leuka', class = 'PALADIN' }); plate('0x0000000000000C01')")
         lua.execute("regs = 0; local old = Widget.RegisterGUIDEvent; Widget.RegisterGUIDEvent = function(...) regs = regs + 1; return old(...) end")
         lua.execute("writes = {}; auraEvent('0x0000000000000C01', { aura('0x0000000000000C01', 25218) })")
         self.assertEqual(lua.eval("written()"), 0)
         lua.execute("setTarget('0x0000000000000C01'); tokens.mouseover = '0x0000000000000C01'; fire('UPDATE_MOUSEOVER_UNIT')")
         self.assertEqual(lua.eval("regs"), 0)
-        self.assertEqual(lua.eval("AutoBG_SpyFrame.title.text"), "Spy  1")
+        self.assertEqual(lua.eval("AutoPVP_Spy.title.text"), "Spy  1")
 
     def test_an_exact_wave_ends_the_raids_health_watch(self):
         """The rough wave (a member back alive) never moves an exact one, so once

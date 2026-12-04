@@ -82,9 +82,8 @@ is gone (five such suites stayed for days, 2026-11-25).
 | --- | --- |
 | ActionBars | fb_env.py |
 | Auras | auras_env.py (loads UnitFrames' stock-frame mocks beside it) |
-| AutoArena | aa_env.py |
-| AutoBG | abg_env.py |
 | AutoLazy | al_env.py |
+| AutoPVP | pvp_env.py |
 | Bags | bags_env.py |
 | BattleText | bt_env.py |
 | Brainwasher | sp_env.py |
