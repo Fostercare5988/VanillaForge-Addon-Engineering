@@ -250,17 +250,17 @@ take away something players rely on.
 
 ## 5. Before calling it done
 
-1. From the VanillaForge folder, lint and run the addon's regression tests:
+1. From the VanillaForge folder, lint the addon and run its regression tests (one
+   without a suite is only linted):
 
    ```text
-   python -B tools/audit_addon.py "<addon folder>" --run-tests --test-start regressions/<Addon> --output "%TEMP%\audit-<Addon>.json"
+   python -B tools/run_suite.py <Addon>
    ```
 
-   Lint findings are hints, not orders, but read the warning count as well as the
-   error count (rule A5 catches string escapes Lua 5.0 drops, as a warning). Rules
-   K1 and K2 are orders: an unknown function or event is fixed, or the line that
-   calls into another addon is marked `-- vanillaforge-ignore: K1`. Without
-   a suite, the linter alone: `python -B tools/vanillaforge_linter.py "<addon folder>"`.
+   Lint warnings are hints, not orders, but read them all (A5 catches string escapes
+   Lua 5.0 drops). Errors are orders, rules K1 and K2 too: an unknown function or
+   event is fixed, or the line that calls into another addon is marked
+   `-- vanillaforge-ignore: K1`.
    A change to VanillaForge itself (a tool, the kit in `regressions/`) runs its
    own tests and every suite: `python -B -m unittest discover -s tests -p "test_*.py"`
    and `python -B tools/run_suite.py --all`. A tool change that skipped them left
@@ -300,7 +300,7 @@ take away something players rely on.
 | An addon's regression tests | [regressions/README.md](regressions/README.md); one file, or on an old commit: `tools/run_suite.py` |
 | The game's Lua and engine model for tests | `regressions/wowlua.py`, `regressions/wowkit.py` |
 | The settings style | The Settings window: [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md#settings-window). `templates/ForgeUI/` for ThreatMeter until its rebuild |
-| Whether a function or event exists | `python -B tools/known_api.py "<addon folder>"` (linter rules K1, K2) |
+| Whether a function or event exists | `python -B tools/run_suite.py <Addon>` (linter rules K1, K2) |
 | DLL versions; is there a newer release? | [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json), `python -B tools/upgrade_dll.py --check` |
 | Patch addon files safely | [tools/addon_edit.py](tools/addon_edit.py) |
 | Take a new DLL release | `python -B tools/upgrade_dll.py [component] [--pin]`: what changed, where the addons use it, the pin, leads in every addon, and every `-- GAP:` beside the new headings (first the ones that name an API the release adds). `--next` reads the unreleased branch: what the next release brings, before a spec counts on a gap |

@@ -1,9 +1,7 @@
 """RaidFrames 1.0 (a rebuild: the grid of the old Tweaks) on the
 shared game model (wowkit).
 
-The addon lives outside AddOns while the old Tweaks plays
-(`Interface/Rebuild/RaidFrames`); point VANILLAFORGE_ADDON_ROOT at it
-(tools/audit_addon.py does when given that folder).
+VANILLAFORGE_ADDON_ROOT names the addon's folder (tools/run_suite.py sets it).
 
 The game is modelled as ClassicAPI documents it (docs/API.md): unit events
 reach a frame only for the units it registered (### frame:RegisterUnitEvent);

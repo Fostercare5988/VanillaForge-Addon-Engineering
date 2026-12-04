@@ -1,6 +1,6 @@
 """UnitFrames (the rebuild of the old Tweaks' unit frames) on the shared game
 model (wowkit). VANILLAFORGE_ADDON_ROOT names the addon's folder
-(tools/audit_addon.py sets it when given that folder).
+(tools/run_suite.py sets it).
 
 The stock frames are modelled from the client's FrameXML (.private/framexml):
 BuffFrame.lua's BuffButton_Update and BuffFrame_Enchant_OnUpdate as they run,

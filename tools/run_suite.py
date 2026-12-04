@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Run one addon's regression suite, or some of its files, now or on an older commit.
+"""Check an addon: lint it and run its regression suite, or some of its files.
 
-    python -B tools/run_suite.py Tweaks                        # the whole suite
+    python -B tools/run_suite.py Tweaks                        # lint and the whole suite
     python -B tools/run_suite.py Tweaks "test_saved_keys*.py"  # some files
     python -B tools/run_suite.py Tweaks test_x.py --old HEAD~1  # prove they fail before
-    python -B tools/run_suite.py --all                         # every suite, one line each
+    python -B tools/run_suite.py --all                         # every addon, one line each
 
-The addon is read from the AddOns folder in .private/workspace.json (or
---addons), the tests from regressions/<Addon>. The suite sees the addon through
-VANILLAFORGE_ADDON_ROOT, as tools/audit_addon.py --run-tests gives it.
+It prints what is wrong and one line that sums up. The addon is read from the AddOns
+folder in .private/workspace.json, or from --folder (a rebuild that is not installed);
+the tests from regressions/<Addon>, which see the addon through
+VANILLAFORGE_ADDON_ROOT. An addon without a suite is only linted.
 
---all runs every suite against the installed addons, after a change to the kit
-(regressions/wowkit.py, wowlua.py) or to a tool the suites use. A suite with no
+--all checks every installed addon that has a suite, after a change to the kit
+(regressions/wowkit.py, wowlua.py) or to a tool. A suite with no
 installed addon, or whose every test fails, tests code that is gone: five such
 suites (the addons before their rebuilds) sat in regressions/ for days and were
 still being edited (2026-11-25).
@@ -42,17 +43,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REGRESSIONS = ROOT / "regressions"
 WORKSPACE = ROOT / ".private" / "workspace.json"
+sys.path.insert(0, str(ROOT / "tools"))
+from known_api import KnownAPI  # noqa: E402
+from lint import lint  # noqa: E402
 
-RESULT = re.compile(r"^(test\w*) \(([\w.]+)\)(?:\n.*?)?\s\.\.\.\s(ok|FAIL|ERROR|skipped.*)$", re.M)
-BLOCK = re.compile(r"^(?:FAIL|ERROR): (test\w*) \(([\w.]+)\)\n-+\n(.*?)(?=^={10,}|^-{10,}\nRan )", re.M | re.S)
+# Run in a process of its own: it prints unittest's own record, not its report.
+CHILD = """
+import json, sys, unittest
+found = []
+class Result(unittest.TestResult):
+    def addSuccess(self, test):
+        found.append((test.id(), "ok", ""))
+result = Result()
+unittest.defaultTestLoader.discover(sys.argv[1], sys.argv[2]).run(result)
+for outcome, tests in (("FAIL", result.failures), ("ERROR", result.errors), ("skip", result.skipped)):
+    found += [(test.id(), outcome, why) for test, why in tests]
+print()
+print(json.dumps(found))
+"""
+ERROR_LINE = re.compile(r"^[\w.]*(?:Error|Exception)\b.*", re.M)
 
 
-def addons_folder(given=None):
-    if given:
-        return Path(given)
+def addons_folder():
     if WORKSPACE.is_file():
         return Path(json.loads(WORKSPACE.read_text("utf-8"))["addons"])
-    raise SystemExit("No AddOns folder: pass --addons or write .private/workspace.json")
+    raise SystemExit("No AddOns folder: write .private/workspace.json or pass --folder")
 
 
 def unpack(addon_dir, rev, into):
@@ -64,35 +79,17 @@ def unpack(addon_dir, rev, into):
 
 
 def run(suite, pattern, addon_root):
+    """[(test, outcome, its error line)]. A run that stops before its end is an ERROR."""
     env = os.environ.copy()
     env["VANILLAFORGE_ADDON_ROOT"] = str(addon_root)
     env["PYTHONPATH"] = os.pathsep.join([str(REGRESSIONS), str(suite)] +
                                         ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
-    done = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", str(suite), "-p", pattern, "-v"],
+    done = subprocess.run([sys.executable, "-B", "-c", CHILD, str(suite), pattern],
                           cwd=REGRESSIONS, capture_output=True, text=True, errors="replace", env=env)
-    return done.stdout + done.stderr
-
-
-def key_of(name, where):
-    # Python 3.11+ writes "test_x (module.Class.test_x)", older ones "(module.Class)".
-    return where if where.endswith("." + name) else "%s.%s" % (where, name)
-
-
-def results(output):
-    """[(test, outcome, first error line)] from unittest -v output."""
-    why = {}
-    for name, where, body in BLOCK.findall(output):
-        lines = [l.strip() for l in body.strip().splitlines() if l.strip()]
-        error = next((l for l in reversed(lines) if re.match(r"^\w*(Error|Exception)\b", l)), lines[-1] if lines else "")
-        why[key_of(name, where)] = error[:200]
-    found = []
-    for name, where, outcome in RESULT.findall(output):
-        key = key_of(name, where)
-        found.append((key, outcome.split()[0], why.get(key, "")))
-    for key, error in why.items():                 # import errors have no "... ok" line
-        if all(k != key for k, _, _ in found):
-            found.append((key, "ERROR", error))
-    return found
+    if done.returncode:
+        return [("the run stopped", "ERROR", (done.stderr.strip() or "exit code %d" % done.returncode)[-200:])]
+    return sorted((test, outcome, (ERROR_LINE.findall(why) or [why])[-1].strip()[:200])
+                  for test, outcome, why in json.loads(done.stdout.splitlines()[-1]))
 
 
 def suites(regressions=REGRESSIONS):
@@ -110,7 +107,7 @@ def installed(name, folder):
 
 
 def verdict(found):
-    """One line for a suite's results."""
+    """(fine?, one line) for a suite's results."""
     failed = sum(1 for _, outcome, _ in found if outcome in ("FAIL", "ERROR"))
     if not found:
         return False, "no tests ran"
@@ -121,18 +118,29 @@ def verdict(found):
     return True, "%d passed" % len(found)
 
 
+def check(folder, suite, known):
+    """(fine?, one line, what is wrong) for an addon folder and its suite (or None)."""
+    errors, warnings = lint(folder, known)
+    found = run(suite, "test*.py", folder) if suite else []
+    fine, tests = verdict(found) if suite else (True, "no suite")
+    wrong = errors + warnings + ["%s\n      %s" % (key, why) for key, outcome, why in found if outcome in ("FAIL", "ERROR")]
+    line = "%s, %d lint errors, %d warnings%s" % (tests, len(errors), len(warnings),
+                                                  "" if known.loaded else ", API names not checked (no doc copies)")
+    return fine and not errors, line, wrong
+
+
 def run_all(folder, regressions=REGRESSIONS):
-    """Every suite against its installed addon, side by side; 0 when all pass."""
-    rows, jobs = {}, {}
+    """Every suite against its installed addon, side by side; 0 when all is well."""
+    rows, jobs, known = {}, {}, KnownAPI()
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as pool:
         for suite in suites(regressions):
             addon = installed(suite.name, folder)
             if addon is None:
                 rows[suite.name] = (False, "no installed addon: the suite tests nothing")
             else:
-                jobs[suite.name] = pool.submit(lambda s=suite, a=addon: results(run(s, "test*.py", a)))
+                jobs[suite.name] = pool.submit(check, addon, suite, known)
         for name, job in jobs.items():
-            rows[name] = verdict(job.result())
+            rows[name] = job.result()[:2]
     width = max(map(len, rows), default=0)
     for name in sorted(rows):
         print("%-*s  %s" % (width, name, rows[name][1]))
@@ -144,41 +152,40 @@ def run_all(folder, regressions=REGRESSIONS):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("addon", nargs="?", help="the addon's folder name, as under regressions/")
-    parser.add_argument("pattern", nargs="?", default="test*.py", help="test files (unittest -p), default all")
-    parser.add_argument("--old", metavar="REV", help="run against the addon at this commit instead")
-    parser.add_argument("--all", action="store_true", help="every suite against the installed addons, one line each")
-    parser.add_argument("--addons", help="the AddOns folder; default from .private/workspace.json")
+    parser.add_argument("pattern", nargs="?", help="test files (unittest -p); default all, and lint")
+    parser.add_argument("--old", metavar="REV", help="run the tests against the addon at this commit instead")
+    parser.add_argument("--all", action="store_true", help="every addon that has a suite, one line each")
+    parser.add_argument("--folder", type=Path, help="the addon's folder, when it is not an installed one")
     args = parser.parse_args(argv)
     if args.all:
         if args.addon or args.old:
             parser.error("--all takes no addon, pattern or --old")
-        return run_all(addons_folder(args.addons))
+        return run_all(addons_folder())
     if not args.addon:
         parser.error("name an addon, or give --all")
+    folder = args.folder or installed(args.addon, addons_folder())
+    if folder is None or not folder.is_dir():
+        raise SystemExit("No addon folder for %s" % args.addon)
     suite = REGRESSIONS / args.addon.lstrip("!")
-    addon_dir = installed(args.addon, addons_folder(args.addons)) or addons_folder(args.addons) / args.addon
-    if not suite.is_dir():
-        raise SystemExit("No suite at %s" % suite)
+    if not (args.pattern or args.old):
+        fine, line, wrong = check(folder, suite if suite.is_dir() else None, KnownAPI())
+        print("\n".join(wrong + ["%s: %s" % (args.addon, line)]))
+        return 0 if fine else 1
     with tempfile.TemporaryDirectory() as tmp:
-        root = addon_dir
+        root = folder
         if args.old:
             root = Path(tmp) / args.addon
-            unpack(addon_dir, args.old, root)
-        found = results(run(suite, args.pattern, root))
-    if not found:
-        print("No tests ran (pattern %r)." % args.pattern)
-        return 1
-    failed = [f for f in found if f[1] in ("FAIL", "ERROR")]
-    label = "on %s" % args.old if args.old else "now"
+            unpack(folder, args.old, root)
+        found = run(suite, args.pattern or "test*.py", root)
     for key, outcome, error in found:
         print("%-5s %s%s" % (outcome, key, ("\n      " + error) if error else ""))
-    print("%d of %d failed %s." % (len(failed), len(found), label))
+    print("%s: %s" % ("On " + args.old if args.old else "Now", verdict(found)[1]))
     if args.old:
-        passing = [k for k, o, _ in found if o == "ok"]
+        passing = [key for key, outcome, _ in found if outcome == "ok"]
         if passing:
             print("These pass on the old code too (controls, or not a reproduction): " + ", ".join(passing))
-        return 0 if not passing else 1
-    return 1 if failed else 0
+        return 1 if passing or not found else 0
+    return 0 if verdict(found)[0] else 1
 
 
 if __name__ == "__main__":

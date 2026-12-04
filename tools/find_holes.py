@@ -19,6 +19,9 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from lua_source import strip_lua  # noqa: E402
+
 UPSTREAM = ROOT / ".private" / "upstream"
 FRAMEXML = ROOT / ".private" / "framexml"
 REGRESSIONS = ROOT / "regressions"
@@ -31,25 +34,6 @@ CAMEL = re.compile(r"^(?:C_[A-Za-z0-9_]+|[A-Z][A-Za-z0-9_]*[a-z][A-Za-z0-9_]*)$"
 
 
 # Reading Lua ---------------------------------------------------------------
-
-LUA_TOKEN = re.compile(r"--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]"
-                       r"|\"(?:\\.|[^\"\\\n])*\"?|'(?:\\.|[^'\\\n])*'?", re.S)
-BLANK = re.compile(r"[^\n]")
-
-
-def strip_lua(text, keep_strings=False):
-    """Lua source with comments (and strings, unless kept) blanked; newlines stay."""
-    def blank(match):
-        token = match.group(0)
-        if token.startswith("--"):
-            return BLANK.sub(" ", token)
-        if keep_strings:
-            return token
-        if token[0] in "\"'":
-            return token[0] + BLANK.sub(" ", token[1:-1]) + token[-1] if len(token) > 1 else token
-        return BLANK.sub(" ", token)
-    return LUA_TOKEN.sub(blank, text)
-
 
 def line_of(newlines, position):
     return bisect_left(newlines, position) + 1

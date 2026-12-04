@@ -17,7 +17,6 @@ def load(name):
 
 
 KNOWN = load("known_api")
-LINTER = load("vanillaforge_linter")
 
 DOCS = {
     "classicapi/docs/API.md": "### `C_Timer.After(seconds, callback)`\n### `WEAPON_ENCHANT_CHANGED` event\n"
@@ -48,7 +47,7 @@ class KnownApiTests(unittest.TestCase):
         for name, text in files.items():
             (self.addon / name.replace("__", ".")).write_text(text, "utf-8")
         result = KNOWN.check_addon(self.addon, self.known)
-        return sorted(message.split("'")[1] for messages in result.values() for message in messages)
+        return sorted(message.split("'")[1] for _, _, _, message in result)
 
     def test_documented_and_client_names_pass(self):
         self.assertEqual(self.check(Core__lua='''
@@ -105,7 +104,7 @@ for index, row in ipairs(MyAddon.handlers) do row(index) end
         self.assertEqual(self.check(View__xml='<Ui><Frame name="A"><Scripts>\n<OnLoad>\nInventedSetup(this)\n'
                                               '</OnLoad></Scripts></Frame></Ui>\n'), ["InventedSetup"])
         result = KNOWN.check_addon(self.addon, self.known)
-        self.assertIn("Line 3:", result["View.xml"][0])
+        self.assertEqual(result[0][:3], ("View.xml", 3, "K1"))
 
     def test_a_marked_call_into_another_addon_passes(self):
         self.assertEqual(self.check(Core__lua='OtherAddon_Load("x") -- vanillaforge-ignore: K1 (OtherAddon)\n'
@@ -115,15 +114,7 @@ for index, row in ipairs(MyAddon.handlers) do row(index) end
         (self.addon / "Core.lua").write_text("Invented()\n", "utf-8")
         missing = KNOWN.KnownAPI(self.root / "none", self.root / "none")
         self.assertFalse(missing.loaded)
-        self.assertEqual(KNOWN.check_addon(self.addon, missing), {})
-
-    def test_the_linter_fails_the_addon(self):
-        (self.addon / "Core.lua").write_text("local spec = GetCurrentSpecialization()\n", "utf-8")
-        results, _, _, errors, _, _ = LINTER.VanillaForgeAuditor(known=self.known).audit_addon_dir(str(self.addon))
-        self.assertEqual(errors, 1)
-        self.assertIn("Rule K1", results["Core.lua"][0][0])
-        self.assertEqual(LINTER.VanillaForgeAuditor().audit_addon_dir(str(self.addon))[3], 0)
-        self.assertEqual(LINTER.VanillaForgeAuditor(["K1"], self.known).audit_addon_dir(str(self.addon))[3], 0)
+        self.assertEqual(KNOWN.check_addon(self.addon, missing), [])
 
 
 if __name__ == "__main__":

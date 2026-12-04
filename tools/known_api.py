@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Which names exist: the client's own, and what the DLL docs describe.
 
-    python -B tools/known_api.py "<addon folder>"
-
 The linter asks this for every function an addon calls and every event it
 registers (rules K1 and K2). A name is known when it appears in
 
@@ -26,8 +24,9 @@ tools/extract_framexml.py. Without them nothing is checked.
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
+
+from lua_source import strip_lua
 
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ROOT / ".private" / "upstream"
@@ -82,48 +81,6 @@ class KnownAPI:
         return name in self.names
 
 
-def mask_lua(text: str) -> tuple[str, str]:
-    """(code, with_strings): comments blanked in both, strings blanked in the
-    first. Lengths and newlines stay, so offsets give line numbers."""
-    code, keep = list(text), list(text)
-    i, n = 0, len(text)
-
-    def blank(start, end, strings):
-        for j in range(start, end):
-            if text[j] != "\n":
-                code[j] = " "
-                if not strings:
-                    keep[j] = " "
-
-    while i < n:
-        c = text[i]
-        if c == "-" and text.startswith("--", i):
-            m = re.match(r"--\[(=*)\[", text[i:])
-            if m:
-                close = text.find("]" + m.group(1) + "]", i)
-                end = n if close < 0 else close + len(m.group(1)) + 2
-            else:
-                end = text.find("\n", i)
-                end = n if end < 0 else end
-            blank(i, end, False)
-            i = end
-        elif c in "\"'":
-            j = i + 1
-            while j < n and text[j] != c and text[j] != "\n":
-                j += 2 if text[j] == "\\" else 1
-            blank(i + 1, min(j, n), True)
-            i = j + 1
-        elif c == "[" and re.match(r"\[(=*)\[", text[i:]):
-            level = re.match(r"\[(=*)\[", text[i:]).group(1)
-            close = text.find("]" + level + "]", i)
-            end = n if close < 0 else close + len(level) + 2
-            blank(i + len(level) + 2, max(i, end - len(level) - 2), True)
-            i = end
-        else:
-            i += 1
-    return "".join(code), "".join(keep)
-
-
 def defined_names(code: str, with_strings: str) -> set[str]:
     """Every name a piece of Lua defines: locals, parameters, loop variables,
     functions, and anything assigned (globals, fields, table keys)."""
@@ -160,7 +117,7 @@ def defined_names(code: str, with_strings: str) -> set[str]:
 def lua_parts(path: Path) -> list[tuple[int, str]]:
     """(offset line, Lua text) of a file: the whole of a .lua, the script
     bodies of an .xml."""
-    text = path.read_text("utf-8", errors="replace")
+    text = path.read_text("utf-8-sig", errors="replace")
     if path.suffix.lower() == ".lua":
         return [(0, text)]
     text = re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
@@ -176,7 +133,7 @@ def addon_names(folder: Path) -> set[str]:
     names: set[str] = set()
     for path in addon_files(folder):
         for _, text in lua_parts(path):
-            names |= defined_names(*mask_lua(text))
+            names |= defined_names(strip_lua(text), strip_lua(text, True))
         if path.suffix.lower() == ".xml":
             names.update(re.findall(r'\bname="(%s)"' % IDENT, path.read_text("utf-8", errors="replace")))
     for toc in folder.glob("*.toc"):
@@ -196,7 +153,7 @@ def check_file(path: Path, own: set[str], known: KnownAPI) -> list[tuple[str, in
     """(rule, line, name) for each call and event of a file that nothing knows."""
     findings: list[tuple[str, int, str]] = []
     for offset, text in lua_parts(path):
-        code, with_strings = mask_lua(text)
+        code, with_strings = strip_lua(text), strip_lua(text, True)
         raw_lines = text.splitlines()
         seen: set[tuple[str, str]] = set()
 
@@ -236,46 +193,17 @@ def check_file(path: Path, own: set[str], known: KnownAPI) -> list[tuple[str, in
 
 
 MESSAGES = {
-    "K1": "[Rule K1 - Unknown API] Line {line}: '{name}' is in no DLL doc and not in the client. Grep the docs "
-          "for the real name; mark a call into another addon '-- vanillaforge-ignore: K1'.",
-    "K2": "[Rule K2 - Unknown Event] Line {line}: '{name}' is in no DLL doc and not in the client's event list.",
+    "K1": "'%s' is in no DLL doc and not in the client. Grep the docs for the real name; mark a call into "
+          "another addon '-- vanillaforge-ignore: K1'",
+    "K2": "'%s' is in no DLL doc and not in the client's event list",
 }
 
 
-def check_addon(folder, known: KnownAPI | None = None, ignores=()) -> dict[str, list[str]]:
-    """Messages per file (relative path), empty when the doc copies are missing."""
+def check_addon(folder, known: KnownAPI) -> list[tuple[str, int, str, str]]:
+    """(file, line, rule, message) per unknown name; nothing without the doc copies."""
     folder = Path(folder)
-    known = known or KnownAPI()
     if not known.loaded:
-        return {}
-    ignores = {rule.upper() for rule in ignores}
+        return []
     own = addon_names(folder)
-    result: dict[str, list[str]] = {}
-    for path in addon_files(folder):
-        messages = [MESSAGES[rule].format(line=line, name=name) for rule, line, name in check_file(path, own, known)
-                    if rule not in ignores and "ALL" not in ignores]
-        if messages:
-            result[str(path.relative_to(folder))] = messages
-    return result
-
-
-def main(argv=None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 1:
-        print(__doc__.split("\n\n", 1)[0], file=sys.stderr)
-        return 2
-    known = KnownAPI()
-    if not known.loaded:
-        print("known_api: no doc copies; run tools/fetch_upstream_docs.py and tools/extract_framexml.py",
-              file=sys.stderr)
-        return 2
-    result = check_addon(argv[0], known)
-    for name, messages in result.items():
-        for message in messages:
-            print(f"{name}: {message}")
-    print(f"{sum(map(len, result.values()))} unknown name(s) in {len(result)} file(s)")
-    return 1 if result else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+    return [(path.relative_to(folder).as_posix(), line, rule, MESSAGES[rule] % name)
+            for path in addon_files(folder) for rule, line, name in check_file(path, own, known)]

@@ -4,15 +4,15 @@ Behaviour tests for the maintained addons. They read the installed addon (they
 hold no copy of it) and run its real files against a model of the game. The
 framework's own tests are in `tests/` and need no game. Python and `lupa`.
 
-Run one suite from VanillaForge; the runner reports the count and the result:
+Lint an addon and run its suite, from VanillaForge:
 
 ```text
-python -B tools/audit_addon.py "<AddOns>/<Addon>" --run-tests --test-start regressions/<Addon> --output "%TEMP%\audit-<Addon>.json"
+python -B tools/run_suite.py <Addon>
 ```
 
-The runner sets `VANILLAFORGE_ADDON_ROOT` to the addon folder and runs the tests
-from `regressions/`, so `wowlua` and `wowkit` import. `--compare <earlier.json>`
-lists the modules that changed since an earlier report.
+The runner sets `VANILLAFORGE_ADDON_ROOT` to the addon folder (`--folder` names one
+that is not installed) and runs the tests from `regressions/`, so `wowlua` and
+`wowkit` import.
 
 One file, some files, or the same tests on an older commit of the addon:
 
