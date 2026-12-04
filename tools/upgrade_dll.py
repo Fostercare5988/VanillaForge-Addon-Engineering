@@ -2,54 +2,51 @@
 """Take a new DLL release in one command.
 
     python -B tools/upgrade_dll.py [component] [--pin | --next]
+    python -B tools/upgrade_dll.py --check
 
-Without --pin it only reports, for the component (default classicapi):
-the pinned and the latest release, the commit subjects in between, the doc
-headings that were added, removed or renamed, the replacement-rule leads
-in every maintained addon, and the gaps: every `-- GAP:` in the maintained
-addons (the jobs we do because no DLL did them), the ones whose text names an
-API the release adds first, and the planned gaps of the rebuild's wishlist
-(.private/rebuild/WISHLIST.md) the same way. A release that covers a gap
-means its function is deleted (VANILLAFORGE.md section 8 rule 4). The full
-doc diff goes to .private/upgrade-<component>-<old>-<new>.diff for reading on
-demand.
+For the component (default classicapi) it reports the pinned and the latest
+release, the release notes (or the commits), the doc headings that were added or
+removed, and what it means for the maintained addons:
 
---next reads the default branch instead of the latest release: what the next
-release will bring, so a spec is not built on a gap that is about to close
-(C_AddOnProfiler was on master a day before !ErrorLog's build, 2026-11-25).
-It never pins: the client runs releases.
+- what they use of the functions and events the release changed. A function can
+  answer differently under an unchanged heading: NamPower 5.0 did that to about
+  25 of them (2026-12-04);
+- the gaps it may close: every `-- GAP:` (a job we do because no DLL did it), the
+  ones that name an API the release adds first, and the planned gaps of the
+  rebuild's wishlist (.private/rebuild/WISHLIST.md) the same way. A gap a release
+  covers is deleted (VANILLAFORGE.md section 8 rule 4);
+- the replacement-rule leads.
 
-With --pin it also writes the new release into UPSTREAM_VERSIONS.json, the
-only file that names a DLL version. Addons never name one (they check that
-the DLL is loaded), so nothing else needs a version edit. What remains is the
-real work: the release-notes section in the reference, new rules in
+The full doc diff goes to .private/upgrade-<component>-<old>-<new>.diff.
+
+--pin also writes the release into UPSTREAM_VERSIONS.json, the only file that
+names a DLL version. What remains is the real work: the reference, the rules in
 tools/replacements.json and the refactors the leads point to.
 
-Maintained addons are the installed addons that have a regression suite in
-regressions/, so addons we only keep a
-copy of, such as BigWigs, are left out. The AddOns folder comes from --addons
-or from .private/workspace.json ({"addons": "<client>/Interface/AddOns"}).
+--next reads the default branch instead: what the next release will bring, so a
+spec is not built on a gap that is about to close. It never pins: the client runs
+releases.
 
-Environment: GITHUB_TOKEN (or a logged-in `gh`) avoids GitHub's anonymous
-rate limit.
+--check prints one line for each DLL with a newer release than the pinned one
+(the weekly GitHub check).
+
+Maintained addons are the installed ones with a suite in regressions/. The AddOns
+folder comes from --addons or .private/workspace.json.
 """
 from __future__ import annotations
 
+import sys
+sys.dont_write_bytecode = True
 import argparse
-import base64
-import difflib
 import json
-import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from check_upstream import CheckError, github_api  # noqa: E402
+from fetch_upstream_docs import CONFIG, DOCS, clone, git, main as fetch  # noqa: E402
 
-CONFIG = ROOT / "UPSTREAM_VERSIONS.json"
 PRIVATE = ROOT / ".private"
 REGRESSIONS = ROOT / "regressions"
 
@@ -60,60 +57,94 @@ def maintained(addons_dir, regressions=REGRESSIONS):
     return sorted(d for d in Path(addons_dir).iterdir() if d.is_dir() and d.name.lstrip("!").lower() in suites)
 
 
-def token() -> str | None:
-    if os.environ.get("GITHUB_TOKEN"):
-        return os.environ["GITHUB_TOKEN"]
-    try:
-        out = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=10)
-        return out.stdout.strip() or None
-    except (OSError, subprocess.SubprocessError):
-        return None
+# Releases ----------------------------------------------------------------------
+
+def release_of(data):
+    """What GitHub's release says: version, tag, notes, and its download's digest
+    (the DLL's when there is one): SuperWoW released again under the same tag."""
+    number = re.compile(r"\d+(?:\.\d+)*")
+    assets = sorted(data["assets"], key=lambda asset: not asset["name"].lower().endswith(".dll"))
+    return {"version": (number.search(data["tag_name"]) or number.search(data["name"])).group(0),
+            "tag": data["tag_name"], "notes": data["body"] or "",
+            "sha256": (assets[0].get("digest") or "")[len("sha256:"):] if assets else ""}
 
 
-def doc_at(repo: str, path: str, ref: str, tok: str | None) -> str:
-    data = github_api(f"/repos/{repo}/contents/{path}?ref={ref}", tok)
-    if data.get("encoding") != "base64":
-        # Over 1 MB the contents API sends no content (encoding "none"); the
-        # blob API serves files up to 100 MB. docs/API.md is past 1 MB.
-        data = github_api(f"/repos/{repo}/git/blobs/{data['sha']}", tok)
-    return base64.b64decode(data["content"]).decode("utf-8", errors="replace")
+def latest(repository):
+    done = subprocess.run(["gh", "api", "repos/%s/releases/latest" % repository], capture_output=True, encoding="utf-8")
+    if done.returncode:
+        raise SystemExit("gh api %s: %s" % (repository, done.stderr.strip()))
+    return release_of(json.loads(done.stdout))
 
 
-def headings(text: str) -> list[str]:
-    return [line.strip() for line in text.splitlines() if re.match(r"#{2,4} ", line)]
+def is_new(entry, release):
+    return (release["version"], release["sha256"]) != (entry["version"], entry["sha256"])
 
 
-def release_identity(repo: str, release: dict, tok: str | None) -> dict:
-    tag = release["tag_name"]
-    ref = github_api(f"/repos/{repo}/git/ref/tags/{tag}", tok)["object"]
-    tag_object = None
-    commit = ref["sha"]
-    if ref["type"] == "tag":
-        tag_object = ref["sha"]
-        commit = github_api(f"/repos/{repo}/git/tags/{tag_object}", tok)["object"]["sha"]
-    ident = {"tag": tag}
-    if tag_object:
-        ident["tag_object"] = tag_object
-    ident.update({"commit": commit, "published_at": release["published_at"]})
-    dll = next((a for a in release.get("assets", []) if a["name"].lower().endswith(".dll")), None)
-    if dll:
-        ident.update({"dll_asset_id": dll["id"], "dll_size_bytes": dll["size"]})
-        if (dll.get("digest") or "").startswith("sha256:"):
-            ident["dll_sha256"] = dll["digest"][7:]
-    return ident
-
+# What the docs changed -----------------------------------------------------------
 
 # An API-shaped name: a C_ namespace, CamelCase with an inner capital, a
 # lowerCamel cvar, an EVENT_NAME. Plain words ("Until", "Frame") are left out.
-API_NAME = re.compile(r"\b(?:C_[A-Za-z]\w*|[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+|[a-z]+[A-Z][A-Za-z0-9]*"
-                      r"|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b")
+API_SHAPE = (r"C_[A-Za-z]\w*|[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+|[a-z]+[A-Z][A-Za-z0-9]*"
+             r"|[A-Z][A-Z0-9]*(?:_[A-Za-z0-9]+)+")
+API_NAME = re.compile(r"\b(?:%s)\b" % API_SHAPE)
+# The same, but a namespaced function is one name (C_Spell.GetSpellCooldown).
+FULL_NAME = re.compile(r"\bC_\w+\.\w+|\b(?:%s)\b" % API_SHAPE)
+CALLED = re.compile(r"[A-Za-z_][\w.:]*(?=\s*\()")
+# `Name` or `Name(arguments)` in release notes: not a path, not a piece of code.
+NOTED = re.compile(r"`([A-Za-z_][\w.:]*(?:\([^`]*\))?)`")
 
 
-def api_names(text: str) -> set[str]:
-    return set(API_NAME.findall(text))
+def api_names(text):
+    return set(API_NAME.findall(text)) - {"AddOns", "ClassicAPI"}  # words of that shape
 
 
-def wishlist_gaps(path: Path = PRIVATE / "rebuild" / "WISHLIST.md") -> list[dict]:
+def sections(text):
+    """{heading: its text}, code blocks' own # lines left alone."""
+    found, heading, fenced = {}, "", False
+    for line in text.splitlines():
+        fenced ^= line.lstrip().startswith("```")
+        if not fenced and re.match(r"#{2,6} ", line):
+            heading = line.strip()
+        found[heading] = found.get(heading, "") + line + "\n"
+    return found
+
+
+def heading_names(heading):
+    """What a doc section is about: the functions its heading calls (a method
+    without its frame), or the events and functions it names."""
+    return {name.split(":")[-1] for name in CALLED.findall(heading) or FULL_NAME.findall(heading)
+            if re.search("[A-Z]", name)}
+
+
+def changed_names(before, after, notes=""):
+    """Names whose section changed or went, names the docs no longer have, and the
+    ones the release notes name as code."""
+    old, new = sections(before), sections(after)
+    names = api_names(before) - api_names(after)
+    for heading, text in old.items():
+        if new.get(heading) != text:
+            names |= heading_names(heading)
+    for code in NOTED.findall(notes):
+        names |= heading_names(code)
+    return names
+
+
+def addon_uses(addons, names):
+    """[(name, addon, [file:line])] for the changed names an addon's code has."""
+    found = []
+    for addon in addons:
+        places = {}
+        for rel, code in addon.code().items():
+            for number, line in enumerate(code.split("\n"), 1):
+                for name in set(re.findall(r"\bC_\w+\.\w+|[A-Za-z_]\w*", line)) & names:
+                    places.setdefault(name, []).append("%s:%d" % (rel, number))
+        found += [(name, addon.name, where) for name, where in places.items()]
+    return sorted(found)
+
+
+# What the addons want ------------------------------------------------------------
+
+def wishlist_gaps(path=PRIVATE / "rebuild" / "WISHLIST.md"):
     """The wishlist's table rows (planned gaps too), when the file is there."""
     if not path.is_file():
         return []
@@ -122,18 +153,7 @@ def wishlist_gaps(path: Path = PRIVATE / "rebuild" / "WISHLIST.md") -> list[dict
             if line.startswith("| ") and not re.match(r"^\|[\s|:-]+\|$", line.strip())]
 
 
-def code_gaps(addons: list[Path]) -> list[dict]:
-    from find_holes import Addon, gaps
-    found = []
-    for folder in addons:
-        try:
-            found += [dict(gap, where=f"{folder.name} {gap['where']}") for gap in gaps(Addon(folder))]
-        except OSError as error:
-            found.append({"where": folder.name, "text": f"unreadable: {error}"})
-    return found
-
-
-def gap_hits(gaps: list[dict], added: set[str]) -> list[dict]:
+def gap_hits(gaps, added):
     """The gaps whose text names something the release adds."""
     hits = []
     for gap in gaps:
@@ -143,110 +163,7 @@ def gap_hits(gaps: list[dict], added: set[str]) -> list[dict]:
     return hits
 
 
-def lead_scan(addons: list[Path]) -> dict[str, list[str]]:
-    from find_holes import Addon, replacements
-    leads: dict[str, list[str]] = {}
-    for folder in addons:
-        try:
-            hits = replacements(Addon(folder))
-        except OSError as error:
-            leads.setdefault("unreadable", []).append(f"{folder.name}: {error}")
-            continue
-        for hit in hits:
-            leads.setdefault(hit["id"], []).append(f"{folder.name} ({hit['hits']}: {', '.join(hit['where'])})")
-    return leads
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
-    parser.add_argument("component", nargs="?", default="classicapi")
-    parser.add_argument("--pin", action="store_true", help="Write the latest release into UPSTREAM_VERSIONS.json")
-    parser.add_argument("--next", action="store_true", help="Read the default branch's unreleased work; never pins")
-    parser.add_argument("--addons", type=Path, help="The client's Interface/AddOns folder")
-    args = parser.parse_args(argv)
-    if args.pin and args.next:
-        parser.error("--next never pins: the client runs releases")
-
-    config = json.loads(CONFIG.read_text("utf-8"))
-    entry = config.get(args.component)
-    if not entry:
-        print(f"unknown component {args.component}; known: {', '.join(config)}", file=sys.stderr)
-        return 1
-    repo, tok = entry["repository"], token()
-    new_names: set[str] = set()      # API names the newer docs have and the pinned ones lack
-    try:
-        old = entry["reference_version"]
-        if args.next:
-            branch = entry.get("branch") or github_api(f"/repos/{repo}", tok)["default_branch"]
-            release, new_tag, new = None, branch, branch
-            print(f"{args.component}: pinned {old}; reading {branch}, unreleased")
-        else:
-            release = github_api(f"/repos/{repo}/releases/latest", tok)
-            new_tag = release["tag_name"]
-            new = new_tag.lstrip("v")
-            print(f"{args.component}: pinned {old}, latest {new}")
-        # The pinned commit, not its tag: a maintainer can delete and renumber tags
-        # (ClassicAPI's v1.24.x became v1.23.x on 2026-11-24).
-        old_tag = (entry.get("reference_commit") or entry.get("release_provenance", {}).get("tag")
-                   or ("v" + old))
-        if new != old:
-            compare = github_api(f"/repos/{repo}/compare/{old_tag}...{new_tag}", tok)
-            print(f"\n{len(compare['commits'])} commits:")
-            for c in compare["commits"]:
-                print("  " + c["sha"][:7] + " " + c["commit"]["message"].splitlines()[0])
-            PRIVATE.mkdir(exist_ok=True)
-            diff_path = PRIVATE / f"upgrade-{args.component}-{old}-{new}.diff"
-            chunks = []
-            for path in entry.get("file_shas", {}):
-                before, after = doc_at(repo, path, old_tag, tok), doc_at(repo, path, new_tag, tok)
-                new_names |= api_names(after) - api_names(before)
-                chunks += difflib.unified_diff(before.splitlines(), after.splitlines(),
-                                               f"{path}@{old_tag}", f"{path}@{new_tag}", lineterm="")
-                hb, ha = headings(before), headings(after)
-                added = [h for h in ha if h not in hb]
-                removed = [h for h in hb if h not in ha]
-                print(f"\n{path}: {len(added)} headings added or changed, {len(removed)} removed or changed")
-                for h in added:
-                    print("  + " + h)
-                for h in removed:
-                    print("  - " + h)
-            diff_path.write_text("\n".join(chunks) + "\n", "utf-8")
-            print(f"\nFull doc diff: {diff_path}")
-        if args.pin and new != old:
-            ident = release_identity(repo, release, tok)
-            entry["reference_version"] = entry["minimum_version"] = new
-            entry["reference_commit"] = ident["commit"]
-            entry["file_shas"] = {p: github_api(f"/repos/{repo}/contents/{p}?ref={ident['commit']}", tok)["sha"]
-                                  for p in entry.get("file_shas", {})}
-            entry["release_provenance"] = ident
-            for key in ("minimum_version_scope", "reference_commit_scope"):
-                entry.pop(key, None)
-            CONFIG.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", "utf-8")
-            print(f"\nPinned {args.component} {new} in {CONFIG.name}. Next: run "
-                  "python -B tools/fetch_upstream_docs.py, write the release notes section, add rules.")
-    except CheckError as error:
-        print(f"upgrade_dll: {error}", file=sys.stderr)
-        return 1
-
-    workspace = PRIVATE / "workspace.json"
-    settings = json.loads(workspace.read_text("utf-8")) if workspace.exists() else {}
-    addons = args.addons or (Path(settings["addons"]) if settings.get("addons") else None)
-    if not addons or not addons.is_dir():
-        print("\nNo AddOns folder (pass --addons or set it in .private/workspace.json); skipped the lead scan.")
-        return 0
-    folders = maintained(addons)
-    leads = lead_scan(folders)
-    print(f"\nReplacement leads in {len(folders)} maintained addons ({len(leads)} rules hit):")
-    for rule, hits in sorted(leads.items()):
-        print(f"  {rule}")
-        for hit in hits:
-            print(f"    {hit}")
-    if new_names:
-        report_gaps(code_gaps(folders), wishlist_gaps(), new_names)
-    return 0
-
-
-def report_gaps(gaps: list[dict], planned: list[dict], added: set[str]) -> None:
+def report_gaps(gaps, planned, added):
     """The gaps against what the newer docs add: the ones that name an added API
     first, then every gap in the code, to read beside the new headings."""
     hits = gap_hits(gaps + planned, added)
@@ -257,6 +174,96 @@ def report_gaps(gaps: list[dict], planned: list[dict], added: set[str]) -> None:
     for gap in gaps:
         text = gap["text"] if len(gap["text"]) <= 110 else gap["text"][:107] + "..."
         print(f"  {gap['where']}: {text}")
+
+
+def report_addons(folders, changed, added):
+    from find_holes import Addon, gaps, replacements
+    addons = [Addon(folder) for folder in folders]
+    uses = addon_uses(addons, changed)
+    print(f"\nWhat the maintained addons use of it ({len(uses)}; read each in the diff):")
+    for name, addon, where in uses:
+        print(f"  {name}: {addon} {', '.join(where[:3])}{' ...' if len(where) > 3 else ''}")
+    if added:
+        report_gaps([dict(gap, where=f"{a.name} {gap['where']}") for a in addons for gap in gaps(a)],
+                    wishlist_gaps(), added)
+    leads = {}
+    for addon in addons:
+        for hit in replacements(addon):
+            leads.setdefault(hit["id"], []).append(f"{addon.name} ({hit['hits']}: {', '.join(hit['where'])})")
+    print(f"\nReplacement leads in {len(addons)} maintained addons ({len(leads)} rules hit):")
+    for rule, hits in sorted(leads.items()):
+        print("\n    ".join(["  " + rule] + hits))
+
+
+def report_docs(name, folder, old, new, notes, diff_path):
+    """Print what the docs changed; (changed, added) names for the addons."""
+    spec = [":(glob)" + pattern.lstrip("/") for pattern in DOCS[name]]
+    diff_path.write_text(git(folder, "diff", old, new, "--", *spec), "utf-8")
+    changed, added = changed_names("", "", notes), set()
+    for path in git(folder, "diff", "--name-only", old, new, "--", *spec).split("\n"):
+        if not path.endswith(".md"):
+            continue
+        before, after = ("" if not git(folder, "ls-tree", ref, "--", path) else git(folder, "show", f"{ref}:{path}")
+                         for ref in (old, new))
+        changed |= changed_names(before, after)
+        added |= api_names(after) - api_names(before)
+        was, now = sections(before), sections(after)
+        print(f"\n{path}: {sum(h in now and now[h] != was[h] for h in was)} sections changed")
+        for sign, these, others in (("+", now, was), ("-", was, now)):
+            for heading in these:
+                if heading and heading not in others:
+                    print(f"  {sign} {heading}")
+    print(f"\nFull doc diff: {diff_path}")
+    return changed, added
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    parser.add_argument("component", nargs="?", default="classicapi", choices=list(DOCS))
+    parser.add_argument("--pin", action="store_true", help="write the latest release into UPSTREAM_VERSIONS.json")
+    parser.add_argument("--next", action="store_true", help="read the default branch's unreleased work; never pins")
+    parser.add_argument("--check", action="store_true", help="one line for each DLL with a newer release")
+    parser.add_argument("--addons", type=Path, help="the client's Interface/AddOns folder")
+    args = parser.parse_args(argv)
+    if args.pin and args.next:
+        parser.error("--next never pins: the client runs releases")
+    config = json.loads(CONFIG.read_text("utf-8"))
+    if args.check:
+        for name, entry in config.items():
+            release = latest(entry["repository"])
+            if is_new(entry, release):
+                print("%s %s is out (pinned: %s)" % (name, release["version"], entry["version"]))
+        return 0
+
+    entry = config[args.component]
+    folder = clone(args.component, entry["repository"])
+    release = latest(entry["repository"])
+    ref = "origin/HEAD" if args.next else release["tag"]
+    commit = git(folder, "rev-parse", ref + "^{commit}").strip()
+    label = "next" if args.next else release["version"]
+    print(f"{args.component}: pinned {entry['version']}, {'unreleased work' if args.next else 'latest ' + label}")
+    changed, added = set(), set()
+    if commit != entry["commit"]:
+        notes = "" if args.next else release["notes"]
+        # ClassicAPI's notes are one link to the commits: those say it then.
+        print("\n" + (notes if len(notes.splitlines()) > 3 else
+                      git(folder, "log", "--format=%h %s", f"{entry['commit']}..{commit}")).strip())
+        PRIVATE.mkdir(exist_ok=True)
+        changed, added = report_docs(args.component, folder, entry["commit"], commit, notes,
+                                     PRIVATE / f"upgrade-{args.component}-{entry['version']}-{label}.diff")
+    if args.pin and is_new(entry, release):
+        entry.update(version=release["version"], commit=commit, sha256=release["sha256"])
+        CONFIG.write_text(json.dumps(config, indent=2) + "\n", "utf-8")
+        fetch([args.component])
+        print(f"Pinned in {CONFIG.name}. Next: the reference, new rules, the refactors below.")
+
+    workspace = PRIVATE / "workspace.json"
+    addons = args.addons or (json.loads(workspace.read_text("utf-8")).get("addons") if workspace.is_file() else None)
+    if addons:
+        report_addons(maintained(addons), changed, added)
+    else:
+        print("\nNo AddOns folder (--addons or .private/workspace.json): the addons were not read.")
+    return 0
 
 
 if __name__ == "__main__":

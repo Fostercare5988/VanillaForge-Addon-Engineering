@@ -264,8 +264,6 @@ function TargetFrame_CheckDead() end
 function TargetFrame_CheckFaction() end
 function PlayerFrame_Update() end
 function PartyMemberFrame_UpdateMember() end
-function TargetFrame_UpdateRaidTargetIcon() hit('TargetFrame_UpdateRaidTargetIcon') end
-function SetRaidTarget() end
 function UIParent_ManageFramePositions() CastingBarFrame:ClearAllPoints(); CastingBarFrame:SetPoint('BOTTOM', UIParent, 'BOTTOM', 0, 60) end
 
 TargetofTargetFrame = frame('Button', 'TargetofTargetFrame', TargetFrame); TargetofTargetFrame:Hide()

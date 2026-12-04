@@ -339,10 +339,10 @@
     },
     {
       "id": "solo-raid-mark-by-hand",
-      "pattern": "\\bSetLocalRaidTargetIndex\\s*\\(",
-      "finding": "Sets a local raid mark by hand when solo, often by replacing SetRaidTargetIcon.",
-      "better": "NamPower's own SetRaidTarget falls back to a local mark when you are not in a group (NP_EnableLocalSetRaidTarget, on by default), for the mark keys, the unit menu and every other caller. Redraw your own frames after it if they need it: hooksecurefunc(\"SetRaidTarget\", ...).",
-      "source": "NamPower README.md (NP_EnableLocalSetRaidTarget, Local Raid Marker Helpers)"
+      "pattern": "\\bSetLocalRaidTargetIndex\\s*\\(|hooksecurefunc\\(\"SetRaidTarget\"",
+      "finding": "Sets a local raid mark by hand when solo, often by replacing SetRaidTargetIcon, or redraws frames after one.",
+      "better": "NamPower's own SetRaidTarget falls back to a local mark when you are not in a group (NP_EnableLocalSetRaidTarget, on by default), for the mark keys, the unit menu and every other caller, and fires RAID_TARGET_UPDATE.",
+      "source": "NamPower README.md (NP_EnableLocalSetRaidTarget), CHANGELOG.md v5.0.0"
     },
     {
       "id": "countdown-text-ticker",
@@ -545,9 +545,16 @@
     {
       "id": "nampower-deprecated-toggle",
       "pattern": "[\"']NP_Enable(SpellGo|SpellStart|AuraCast|AutoAttack|SpellHeal|SpellEnergize)Events[\"']",
-      "finding": "Turns on a NamPower event family by its CVar. The CVar is client-wide and stays on after the addon stops needing it.",
-      "better": "Register the event: since NamPower 4.5.0 a registered event is enabled, and these CVars are deprecated compatibility toggles.",
-      "source": "NamPower README.md (CVars: NP_EnableSpellGoEvents and the other Enable...Events)"
+      "finding": "Turns on a NamPower event family by its CVar. NamPower 5.0 removed these CVars: GetCVar and SetCVar raise an error.",
+      "better": "Register the event: that enables it.",
+      "source": "NamPower CHANGELOG.md v5.0.0 (Removed)"
+    },
+    {
+      "id": "nampower-false-is-nil",
+      "pattern": "\\b(isOn\\w*Cooldown|itemHasActiveSpell)\\s*[=~]=\\s*0|\\b(IsSpellUsable|CancelPlayerAura\\w+|UseItemIdOrName|UseTrinket|CustomFileExists)\\s*\\([^()]*\\)\\s*[=~]=\\s*(0|-1)",
+      "finding": "Compares a NamPower truth value with 0. It is 1 or nil since 5.0, so the comparison never matches.",
+      "better": "Test the value itself: if IsSpellUsable(spell) then.",
+      "source": "NamPower SCRIPTS.md (Conventions), CHANGELOG.md v5.0.0"
     },
     {
       "id": "roster-event-pair",

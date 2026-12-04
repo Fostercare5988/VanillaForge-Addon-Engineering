@@ -38,7 +38,7 @@ python -B tools/vanillaforge_linter.py "<addon folder>"
 python -B tools/upgrade_dll.py [component] [--pin | --next]
 python -B tools/extract_framexml.py --client "<client folder>" --all
 python -B tools/fetch_upstream_docs.py
-python -B tools/check_upstream.py
+python -B tools/upgrade_dll.py --check
 python -B -m unittest discover -s tests -p "test_*.py"
 ```
 

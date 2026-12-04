@@ -89,14 +89,10 @@ class TargetOfTarget(unittest.TestCase):
 
 
 class Marks(unittest.TestCase):
-    def test_on_the_portrait_and_a_solo_mark_redraws_the_frame(self):
+    def test_on_the_portrait(self):
         lua = load()
         self.assertEqual(lua.eval("(TargetRaidTargetIcon:GetPoint(1))"), "CENTER")
         self.assertEqual(lua.eval("select(2, TargetRaidTargetIcon:GetPoint(1)) == TargetPortrait"), True)
-        lua.execute("SetRaidTarget('target', 8)")
-        self.assertEqual(lua.eval("count('TargetFrame_UpdateRaidTargetIcon')"), 1)
-        lua.execute("party = 2; SetRaidTarget('target', 8)")
-        self.assertEqual(lua.eval("count('TargetFrame_UpdateRaidTargetIcon')"), 1, "in a group the event does it")
 
 
 class TargetCastBar(unittest.TestCase):

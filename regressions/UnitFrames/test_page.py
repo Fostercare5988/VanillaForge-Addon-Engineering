@@ -116,7 +116,7 @@ class Globals(unittest.TestCase):
         lua = load()
         after = set(lua.eval(names).values())
         hooked = {"PlayerFrame_Update", "TargetFrame_CheckFaction", "PartyMemberFrame_UpdateMember",
-                  "TextStatusBar_UpdateTextString", "TargetFrame_CheckDead", "SetRaidTarget",
+                  "TextStatusBar_UpdateTextString", "TargetFrame_CheckDead",
                   "UIParent_ManageFramePositions", "TargetDebuffButton_Update", "BuffButton_Update",
                   "BuffButtons_UpdatePositions"}
         made = {n for n in after - before if n not in ("F", "__addon_ns", "this", "event") and not n.startswith("arg")}

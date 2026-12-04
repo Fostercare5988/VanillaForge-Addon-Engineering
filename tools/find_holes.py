@@ -335,6 +335,10 @@ class Addon:
     def lua(self):
         return [(rel, text) for rel, text in self.files.items() if rel.lower().endswith(".lua")]
 
+    def code(self):
+        """{file: its Lua without comments}."""
+        return {rel: strip_lua(text, keep_strings=True) for rel, text in self.lua()}
+
 
 # What the game and the DLLs define ---------------------------------------------
 

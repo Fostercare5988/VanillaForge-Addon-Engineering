@@ -46,7 +46,7 @@ own source of truth:
 | Layer | Decides | Source of truth |
 | --- | --- | --- |
 | **Client engine:** WoW 1.12.1, build 5875, Interface 11200 | Lua syntax, widgets, FrameXML, handler conventions | [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md); native FrameXML via `tools/extract_framexml.py` |
-| **Extension DLLs:** ClassicAPI, SuperWoW, NamPower, UnitXP SP3 (minimums in [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json)) | Which functions, events and arguments exist | The maintainers' docs in `.private/upstream/` (`python -B tools/fetch_upstream_docs.py`), then [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md) and [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md) |
+| **Extension DLLs:** ClassicAPI, SuperWoW, NamPower, UnitXP SP3 (pinned in [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json)) | Which functions, events and arguments exist | The maintainers' docs in `.private/upstream/` (`python -B tools/fetch_upstream_docs.py`), then [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md) and [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md) |
 | **Server:** the active profile in [servers/](servers/) | Game data: spell and item IDs, durations, cooldowns, talents, battleground rules, custom content | The sources listed in that server's profile, then in-game checks |
 
 Rules, in order of importance:
@@ -293,9 +293,9 @@ take away something players rely on.
 | The game's Lua and engine model for tests | `regressions/wowlua.py`, `regressions/wowkit.py` |
 | The settings style | The Settings window: [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md#settings-window). `templates/ForgeUI/` for ThreatMeter until its rebuild |
 | Whether a function or event exists | `python -B tools/known_api.py "<addon folder>"` (linter rules K1, K2) |
-| DLL versions and upstream tracking | [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json), `python -B tools/check_upstream.py` |
+| DLL versions; is there a newer release? | [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json), `python -B tools/upgrade_dll.py --check` |
 | Patch addon files safely | [tools/addon_edit.py](tools/addon_edit.py) |
-| Take a new DLL release | `python -B tools/upgrade_dll.py [component] [--pin]`: what changed, the pin, leads in every addon, and every `-- GAP:` beside the new headings (first the ones that name an API the release adds). `--next` reads the unreleased branch: what the next release brings, before a spec counts on a gap |
+| Take a new DLL release | `python -B tools/upgrade_dll.py [component] [--pin]`: what changed, where the addons use it, the pin, leads in every addon, and every `-- GAP:` beside the new headings (first the ones that name an API the release adds). `--next` reads the unreleased branch: what the next release brings, before a spec counts on a gap |
 
 ## 7. Keeping VanillaForge lean
 

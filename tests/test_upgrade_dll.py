@@ -1,30 +1,83 @@
-"""upgrade_dll.py names the gaps a release may cover (no network: the pure parts)."""
+"""upgrade_dll.py tells what a release means for the addons (no network: the pure parts)."""
 import contextlib
-import importlib.util
 import io
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parents[1] / "tools"
-sys.path.insert(0, str(TOOLS))
-SPEC = importlib.util.spec_from_file_location("upgrade_dll", TOOLS / "upgrade_dll.py")
-UPGRADE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(UPGRADE)
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import upgrade_dll as upgrade  # noqa: E402
+from find_holes import Addon  # noqa: E402
 
 
-class ApiNames(unittest.TestCase):
+class Releases(unittest.TestCase):
+    def data(self, **changes):
+        return dict({"tag_name": "v5.0.0", "name": "nampower", "body": None, "assets": [
+            {"name": "nampower.zip", "digest": "sha256:aa"}, {"name": "nampower.dll", "digest": "sha256:bb"}]}, **changes)
+
+    def test_the_dll_is_the_download_that_counts(self):
+        self.assertEqual(upgrade.release_of(self.data()),
+                         {"version": "5.0.0", "tag": "v5.0.0", "notes": "", "sha256": "bb"})
+
+    def test_superwow_tags_every_release_the_same(self):
+        data = self.data(tag_name="Release", name="SuperWoW 2.2", assets=[{"name": "SuperWoW.zip", "digest": "sha256:cc"}])
+        release = upgrade.release_of(data)
+        self.assertEqual((release["version"], release["sha256"]), ("2.2", "cc"))
+        self.assertFalse(upgrade.is_new({"version": "2.2", "sha256": "cc"}, release))
+        self.assertTrue(upgrade.is_new({"version": "2.2", "sha256": "old"}, release), "released again under its tag")
+
+    def test_every_dll_is_pinned(self):
+        config = json.loads((ROOT / "UPSTREAM_VERSIONS.json").read_text("utf-8"))
+        self.assertEqual(set(config), set(upgrade.DOCS))
+        for name, entry in config.items():
+            self.assertEqual(set(entry), {"repository", "version", "commit", "sha256"}, name)
+            self.assertRegex(entry["commit"], r"^[0-9a-f]{40}$")
+            self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+
+
+class ChangedNames(unittest.TestCase):
     def test_api_shaped_names_only(self):
         text = ("`C_AddOnProfiler.GetAddOnMetric(name, metric)` and GetDefaultNamePlateSize; "
                 "SPELL_RANGE_CHECK_UPDATE fires; the nameplateShowClassColor cvar. "
-                "Until the Frame shows, Use it.")
-        self.assertEqual(UPGRADE.api_names(text), {
+                "Until the Frame shows, Use it in Interface/AddOns with ClassicAPI.")
+        self.assertEqual(upgrade.api_names(text), {
             "C_AddOnProfiler", "GetAddOnMetric", "GetDefaultNamePlateSize",
             "SPELL_RANGE_CHECK_UPDATE", "nameplateShowClassColor"})
 
+    def test_a_function_that_answers_differently_under_the_same_heading(self):
+        before = "## Spells\n### IsSpellUsable(spell)\nReturns 1 or 0.\n### GetSpellRec(id)\nA table.\n"
+        after = before.replace("1 or 0", "1 or nil")
+        self.assertEqual(upgrade.changed_names(before, after), {"IsSpellUsable"})
 
-class GapHits(unittest.TestCase):
+    def test_a_namespaced_function_a_method_and_an_event(self):
+        before = "### `C_Spell.GetSpellInfo(id)`\na\n### frame:GetName(1)\nb\n### SPELL_GO_SELF and SPELL_GO_OTHER\nc\n"
+        self.assertEqual(upgrade.changed_names(before, ""), {
+            "C_Spell.GetSpellInfo", "C_Spell", "GetSpellInfo", "GetName", "SPELL_GO_SELF", "SPELL_GO_OTHER"})
+
+    def test_a_name_the_docs_dropped_and_one_only_the_notes_name(self):
+        notes = "Solo, `SetRaidTarget(unit, index)` fires it. Delete `Interface/AddOns/NampowerSettings`; `copy` is a flag."
+        self.assertEqual(upgrade.changed_names("- `NP_EnableSpellGoEvents` - a toggle\n", "", notes),
+                         {"NP_EnableSpellGoEvents", "SetRaidTarget"})
+
+    def test_a_code_blocks_comment_is_no_heading(self):
+        self.assertEqual(list(upgrade.sections("## Toc\n```\n## Interface: 11200\n```\n")), ["## Toc"])
+
+    def test_where_the_addons_use_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "Mine"
+            folder.mkdir()
+            (folder / "Mine.toc").write_text("## Interface: 11200\nA.lua\n")
+            (folder / "A.lua").write_text('-- IsSpellUsable, in a comment\nf:RegisterEvent("SPELL_GO_OTHER")\n'
+                                          "local a = C_Spell.GetSpellInfo(1)\nGetSpellInfo(2)\n")
+            names = {"IsSpellUsable", "SPELL_GO_OTHER", "C_Spell.GetSpellInfo"}
+            self.assertEqual(upgrade.addon_uses([Addon(folder)], names), [
+                ("C_Spell.GetSpellInfo", "Mine", ["A.lua:3"]), ("SPELL_GO_OTHER", "Mine", ["A.lua:2"])])
+
+
+class Gaps(unittest.TestCase):
     GAPS = [
         {"where": "Nameplates Core.lua:202", "text": "a DLL should give C_NamePlate.GetDefaultNamePlateSize()"},
         {"where": "AutoBG Core.lua:230", "text": "no event (UNIT_DISTANCE_CHECK_UPDATE is for your group)"},
@@ -33,14 +86,13 @@ class GapHits(unittest.TestCase):
     def test_only_a_gap_that_names_what_the_release_adds(self):
         # UNIT_DISTANCE_CHECK_UPDATE was documented before: comparing old and
         # new docs keeps a gap that only mentions it from being a hit.
-        added = {"GetDefaultNamePlateSize", "UnitCombatReach"}
-        hits = UPGRADE.gap_hits(self.GAPS, added)
+        hits = upgrade.gap_hits(self.GAPS, {"GetDefaultNamePlateSize", "UnitCombatReach"})
         self.assertEqual(hits, [dict(self.GAPS[0], names=["GetDefaultNamePlateSize"])])
 
     def test_the_report_puts_the_hits_first_and_lists_every_code_gap(self):
         planned = [{"where": "WISHLIST.md:9", "text": "| `C_Timer` swallows errors | !ErrorLog | `TimerGuard` |"}]
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            UPGRADE.report_gaps(self.GAPS, planned, {"GetDefaultNamePlateSize", "TimerGuard"})
+            upgrade.report_gaps(self.GAPS, planned, {"GetDefaultNamePlateSize", "TimerGuard"})
         lines = out.getvalue().splitlines()
         self.assertEqual(lines[1], "Gaps that name an API the newer docs add (2; read these first):")
         self.assertEqual(lines[2:4], ["  Nameplates Core.lua:202: GetDefaultNamePlateSize",
@@ -48,17 +100,15 @@ class GapHits(unittest.TestCase):
         self.assertEqual(lines[5], "Every gap in the maintained addons (2; does the release do one of them?):")
         self.assertEqual(len(lines), 8)
 
-
-class WishlistGaps(unittest.TestCase):
-    def test_table_rows_without_the_separators(self):
+    def test_the_wishlists_table_rows_without_the_separators(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "WISHLIST.md"
             path.write_text("# Wishlist\n\n| Gap | Addon |\n| --- | --- |\n| No `UnequipItem` | GearRack |\n"
                             "- not a row\n", encoding="utf-8")
-            self.assertEqual(UPGRADE.wishlist_gaps(path), [
+            self.assertEqual(upgrade.wishlist_gaps(path), [
                 {"where": "WISHLIST.md:3", "text": "| Gap | Addon |"},
                 {"where": "WISHLIST.md:5", "text": "| No `UnequipItem` | GearRack |"}])
-            self.assertEqual(UPGRADE.wishlist_gaps(Path(tmp) / "missing.md"), [])
+            self.assertEqual(upgrade.wishlist_gaps(Path(tmp) / "missing.md"), [])
 
 
 if __name__ == "__main__":
