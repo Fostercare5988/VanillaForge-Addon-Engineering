@@ -66,7 +66,9 @@ class LintTests(unittest.TestCase):
         self.assertFinds("1 D1", "local all = { frame:GetRegions() }\n", "local all = { frame:GetChildren() }\n")
         self.assertFinds("2 D2", "function W.Update(unit)\n    local found = {}\nend\n",
                          'f:SetScript("OnUpdate", function()\n    local t = { 1 }\nend)\n')
+        self.assertFinds("1 D2", 'f:SetScript("OnUpdate", function() Draw({ 1 }) end)\n')
         self.assertClean("local t = {}\nfunction W.Update()\n    table.wipe(t)\nend\n",
+                         'f:SetScript("OnEvent", function(_, e) if ON[e] then ON[e]() end end)\nlocal t = {}\n',
                          "function W.Add(name)\n    table.insert(list, { name = name })\nend\n",
                          "function W.Update()\n    local t = {} -- vanillaforge-ignore: D2\nend\n")
 

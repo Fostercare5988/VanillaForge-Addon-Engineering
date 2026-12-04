@@ -35,10 +35,15 @@ BUSY = re.compile(r"(\s*)(?:(?:local\s+)?function\s+([\w.:]*?(?:Update|OnEvent|O
 
 def busy_tables(code, kept):
     """(line, name) of the first table each busy function builds. A function ends at
-    the `end` with its own indent."""
+    the `end` with its own indent, or on its own line."""
     for start, header in enumerate(kept):
         busy = BUSY.match(header)
         if not busy:
+            continue
+        opened = len(re.findall(r"\b(?:function|if|do|repeat)\b", code[start]))
+        if len(re.findall(r"\b(?:end|until)\b", code[start])) >= opened:
+            if "{" in code[start]:
+                yield start + 1, busy.group(2) or busy.group(3)
             continue
         for number in range(start + 1, len(code)):
             if re.match(busy.group(1) + r"end\b", kept[number]):
