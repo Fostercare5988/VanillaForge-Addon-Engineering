@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from lua_source import strip_lua  # noqa: E402
+from known_api import suppressed  # noqa: E402
 
 UPSTREAM = ROOT / ".private" / "upstream"
 FRAMEXML = ROOT / ".private" / "framexml"
@@ -603,7 +604,8 @@ def replacements(addon):
         # "unless": a file that already does it the better way is not a lead;
         # with "unless_scope": "addon", an addon that does it anywhere is not.
         unless = re.compile(entry["unless"]) if entry.get("unless") else None
-        files = [(rel, strip_lua(text, keep_strings=True)) for rel, text in addon.lua()]
+        raw = dict(addon.lua())
+        files = [(rel, strip_lua(text, keep_strings=True)) for rel, text in raw.items()]
         if unless and entry.get("unless_scope") == "addon" and any(unless.search(code) for _, code in files):
             continue
         # "requires": a lead only in an addon that also does this somewhere (two
@@ -614,7 +616,12 @@ def replacements(addon):
         for rel, code in files:
             if unless and unless.search(code):
                 continue
-            hits += ["%s:%d" % (rel, code.count("\n", 0, m.start()) + 1) for m in pattern.finditer(code)]
+            # A line read and answered says so: `-- vanillaforge-ignore: <id> (why)`.
+            lines = raw[rel].splitlines()
+            for m in pattern.finditer(code):
+                n = code.count("\n", 0, m.start()) + 1
+                if not suppressed(lines[n - 1] if n <= len(lines) else "", entry["id"].upper()):
+                    hits.append("%s:%d" % (rel, n))
         if hits:
             findings.append({"id": entry["id"], "where": hits[:3], "hits": len(hits),
                              "finding": entry["finding"], "better": entry["better"], "source": entry["source"]})

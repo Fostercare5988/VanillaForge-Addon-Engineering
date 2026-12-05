@@ -559,5 +559,27 @@ class FalseAlarms2026_11_14(unittest.TestCase):
         self.assertEqual(sorted(s["key"] for s in result["not_in_code"]), ["Gone", "Old"])
 
 
+
+class AnsweredLeads2026_12_05(unittest.TestCase):
+    """The leads of 2026-12-05 were all read and none was work: a line answered says
+    so with the linter's marker, next to the code it answers for."""
+
+    def leads(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\n" + "\n".join(files) + "\n"}))
+            return {x["id"]: x["where"] for x in HOLES.replacements(HOLES.Addon(root / "Toy"))}
+
+    def test_a_marked_line_is_no_lead_and_the_next_one_still_is(self):
+        leads = self.leads({"Look.lua":
+            "local a = UnitIsVisible(u) -- vanillaforge-ignore: visibility-polled (once, at a click)\n"
+            "local b = UnitIsVisible(v)\n"})
+        self.assertEqual(leads["visibility-polled"], ["Look.lua:2"])
+
+    def test_a_marker_for_another_rule_silences_nothing(self):
+        leads = self.leads({"Look.lua": "local a = UnitIsVisible(u) -- vanillaforge-ignore: K1\n"})
+        self.assertEqual(leads["visibility-polled"], ["Look.lua:1"])
+
+
 if __name__ == "__main__":
     unittest.main()
