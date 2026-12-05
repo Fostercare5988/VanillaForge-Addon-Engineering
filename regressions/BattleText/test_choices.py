@@ -179,6 +179,50 @@ class Numbers(unittest.TestCase):
         use(lua, "tailOverheal", "false")
         self.assertEqual(says(lua, heal), "+180 (Halfwit)")
 
+    def test_dot_ticks_collect_for_their_seconds_and_show_as_one(self):
+        lua = load()
+        use(lua, "throttleDots", 3)
+        tick = "cleu('SPELL_PERIODIC_DAMAGE', you, mob, 172, 'Corruption', 32, 50, 0, 32)"
+        lua.execute("forget() " + tick + " step(1) " + tick + " step(1) " + tick + " step(0.9)")
+        self.assertEqual(lua.eval("texts()"), "")
+        lua.execute("step(0.2)")
+        self.assertEqual(lua.eval("texts()"), "|cff6600CC150|r [3 Hits]")
+        lua.execute("forget() step(5)")
+        self.assertEqual(lua.eval("texts()"), "", "nothing more, and no timer at rest")
+        self.assertEqual(lua.eval("#timers"), 0)
+        self.assertEqual(says(lua, "cleu('SWING_DAMAGE', you, mob, 100, 0, 1)"), "100", "melee does not wait")
+
+    def test_hot_ticks_and_power_gains_collect(self):
+        lua = load()
+        use(lua, "throttleHots", 2)
+        use(lua, "throttlePower", 2)
+        lua.execute("forget() cleu('SPELL_PERIODIC_HEAL', priest, you, 139, 'Renew', 2, 100, 0, 0) "
+                    "cleu('SPELL_ENERGIZE', you, you, 2457, 'Thistle Tea', 1, 40, 3) step(1) "
+                    "cleu('SPELL_PERIODIC_HEAL', priest, you, 139, 'Renew', 2, 100, 0, 0) "
+                    "cleu('SPELL_ENERGIZE', you, you, 14181, 'Relentless Strikes', 1, 25, 3) step(1.1)")
+        self.assertEqual(sorted(lua.eval("texts()").split("|", 1)[0:1] + lua.eval("texts()").split("|", 1)[1:]),
+                         sorted(["+200 (Halfwit) [2 Hits]", "+65 Energy"]))
+
+    def test_a_spells_own_seconds_name_and_never_merge(self):
+        lua = load("BattleTextDB = { spells = { ['Instant Poison'] = { throttle = 2, rename = 'IP' },"
+                   " Corruption = { noMerge = true }, Bad = { throttle = -1 }, ['Fireball'] = 'x' } }")
+        self.assertIsNone(lua.eval("BattleTextDB.spells.Bad"))
+        self.assertIsNone(lua.eval("BattleTextDB.spells.Fireball"))
+        lua.execute("forget() cleu('SPELL_DAMAGE', you, mob, 8680, 'Instant Poison', 8, 40, 0, 8) step(1) "
+                    "cleu('SPELL_DAMAGE', you, mob, 8680, 'Instant Poison', 8, 40, 0, 8) step(1.1)")
+        self.assertEqual(lua.eval("texts()"), "|cff44FF4480|r [2 Hits]")
+        lua.execute("forget() cleu('SPELL_MISSED', you, mob, 8680, 'Instant Poison', 8, 'IMMUNE') step(2.1)")
+        self.assertEqual(lua.eval("texts()"), "(IP) Immune!")
+        lua.execute("forget() cleu('SPELL_DAMAGE', you, mob, 172, 'Corruption', 32, 50, 0, 32)")
+        self.assertEqual(lua.eval("texts()"), "|cff6600CC50|r", "shown at once, not merged")
+
+    def test_a_loading_screen_drops_what_is_held(self):
+        lua = load()
+        use(lua, "throttleDots", 3)
+        lua.execute("forget() cleu('SPELL_PERIODIC_DAMAGE', you, mob, 172, 'Corruption', 32, 50, 0, 32) "
+                    "fire('PLAYER_ENTERING_WORLD') step(4)")
+        self.assertEqual(lua.eval("texts()"), "")
+
     def test_merge_off_shows_each_at_once(self):
         lua = load()
         use(lua, "merge", "false")

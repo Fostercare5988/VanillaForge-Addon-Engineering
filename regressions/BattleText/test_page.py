@@ -12,7 +12,7 @@ LINES = "settingsWindow.find('Lines')"
 DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "INTER", "icons": True,
             "inMelee": True, "inSpells": True, "inDots": True, "inMisses": True, "inHeals": True, "inHots": True,
             "outMelee": True, "outSpells": True, "outDots": True, "outMisses": True, "outHeals": True,
-            "outHots": True, "minDamage": 0, "minHeals": 0, "minPower": 0, "numbers": "plain", "overkill": False,
+            "outHots": True, "throttleDots": 0, "throttleHots": 0, "throttlePower": 0, "minDamage": 0, "minHeals": 0, "minPower": 0, "numbers": "plain", "overkill": False,
             "tailAbsorb": True, "tailBlock": True, "tailResist": True, "tailCrushing": True, "tailGlancing": True,
             "tailOverheal": True, "hideOverheals": True, "merge": True, "auras": True, "combat": True,
             "power": True,
@@ -41,7 +41,7 @@ class Page(unittest.TestCase):
         self.assertEqual(rows(lua, LINES), "Hidden spells|Hits on you|Melee|Spells|Damage over time|Misses|Heals|"
                          "Heals over time|Your hits|Melee|Spells|Damage over time|Misses|Heals|Heals over time|"
                          "Numbers|Hide damage below|Hide heals below|Hide power below|Number style|Overkill|"
-                         "Hide full overheals|Merge like lines|Partial effects|Absorbed|Blocked|Resisted|Crushing|"
+                         "Hide full overheals|Collect ticks|Damage over time|Heals over time|Power gains|Merge like lines|Partial effects|Absorbed|Blocked|Resisted|Crushing|"
                          "Glancing|Overheal|Notices|Buffs and debuffs|"
                          "Combat|Power|Combo points|XP and skill-ups|Honor and reputation|Killing blows")
         for key, value in DEFAULTS.items():
@@ -88,7 +88,7 @@ class FirstLogin(unittest.TestCase):
         lua = load(REAL.read_bytes().decode("utf-8", errors="replace"))
         keys = lua.eval("(function() local t = {} for k in pairs(BattleTextDB) do t[#t + 1] = k end "
                         "table.sort(t) return table.concat(t, ',') end)()")
-        self.assertEqual(keys, ",".join(sorted(list(DEFAULTS) + ["filters"])))
+        self.assertEqual(keys, ",".join(sorted(list(DEFAULTS) + ["filters", "spells"])))
 
     def test_an_empty_file(self):
         lua = load("BattleTextDB = {}")
