@@ -130,6 +130,7 @@ class Queueing(unittest.TestCase):
 class Pops(unittest.TestCase):
     def test_sound_flash_and_line_once_per_invite_and_the_invite_row(self):
         lua = load()
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute("queues[1] = { status = 'confirm', map = 'Warsong Gulch', expires = 61000 }; fire('UPDATE_BATTLEFIELD_STATUS')")
         lua.execute("fire('UPDATE_BATTLEFIELD_STATUS'); step(2)")
         self.assertEqual(lua.eval("count('sound:ReadyCheck')"), 3)

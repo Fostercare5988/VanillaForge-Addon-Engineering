@@ -126,6 +126,17 @@ class TargetCastBar(unittest.TestCase):
         lua.execute("step(3.1)")
         self.assertFalse(lua.eval("UnitFramesTargetCast:IsShown()"))
 
+    def test_a_missed_stop_in_a_long_frame_still_ends_the_bar(self):
+        """2026-12-05: GetTime() reads the clock live, 0.1 s past the timers' count in a
+        long raid frame. The end check came 0.05 s before the cast's end by GetTime(),
+        did nothing, and the bar stayed up until the next cast or target."""
+        lua = load()
+        target(lua, "Ann", "MAGE")
+        lua.execute("eventLag = 0.1")
+        self.cast(lua)
+        lua.execute("step(3.1)")
+        self.assertFalse(lua.eval("UnitFramesTargetCast:IsShown()"))
+
     def test_off_listens_to_nothing(self):
         lua = load()
         lua.execute("settingsWindow.use('UnitFrames_targetCastbar', false)")
@@ -205,6 +216,7 @@ class EnergyTicks(unittest.TestCase):
 
     def test_a_tick_sets_the_clock_and_a_spells_energy_does_not(self):
         lua = load(setup="unit('player', 'Claude', 'ROGUE', { mana = 50 })")
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute("step(0.7); units.player.mana = 70; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
         self.assertAlmostEqual(lua.eval("(F.Tick())"), 100.7)
         lua.execute("step(1.0); fire('SPELL_ENERGIZE_ON_SELF', '0xClaude', '0xClaude', 1, 3, 20, 0)")

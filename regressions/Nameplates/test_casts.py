@@ -127,6 +127,7 @@ class Cooldowns(unittest.TestCase):
 
     def test_a_later_use_of_the_same_spell_replaces_it(self):
         lua = self.lua
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         used(lua, 2); used(lua, 1)
         lua.execute("now = now + 1")
         used(lua, 2)

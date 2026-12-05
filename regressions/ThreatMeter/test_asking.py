@@ -80,7 +80,7 @@ class Pace(unittest.TestCase):
         self.assertEqual(lua.eval("#sent"), 2, "a slow answer is followed at once")
 
     def test_a_fast_answer_waits_until_a_tenth_of_a_second_after_the_question(self):
-        lua = fight()
+        lua = fight(setup="eventLag = 0")  # exact times (wowkit)
         lua.execute('step(0.03); answer("%s"); step(0.03)' % FIGHT)
         self.assertEqual(lua.eval("#sent"), 1)
         lua.execute("step(0.05)")
@@ -88,7 +88,7 @@ class Pace(unittest.TestCase):
 
     def test_an_event_right_after_a_fast_answer_does_not_ask_early(self):
         """Built 2026-11-26: an event (a flag, the roster) called the asker past the floor."""
-        lua = fight()
+        lua = fight(setup="eventLag = 0")  # exact times (wowkit)
         lua.execute('answer("%s"); fire("UNIT_FLAGS", "target"); fire("GROUP_ROSTER_UPDATE")' % FIGHT)
         self.assertEqual(lua.eval("#sent"), 1)
         lua.execute("step(0.1)")
@@ -109,25 +109,21 @@ class Pace(unittest.TestCase):
         lua.execute("step(0.45)")
         self.assertEqual(lua.eval("#sent"), 3)
 
-    # GetTime() reads the clock live (API.md "GetTimeCached()"): an event late in a
-    # frame stands ahead of the frame's start, which the timers may count from.
-    LIVE = "ahead = 0; GetTime = function() return now + ahead end"
-
+    # GetTime() reads the clock live: during an event the kit's reads 20 ms past the
+    # timers' count (wowkit `eventLag`), as late in a frame in the client.
     def test_a_timeout_due_a_little_early_by_the_live_clock_still_asks_again(self):
         """Reported 2026-12-05: the meter stopped once in a fight and stayed stopped.
         A question sent 20 ms into a frame met its timeout at 0.98 s by GetTime(); the
         timeout took it for an earlier question's and did nothing, and no timer was left."""
-        lua = load()
-        lua.execute(self.LIVE + "; ahead = 0.02; fight(); ahead = 0")
+        lua = fight()
         lua.execute("step(1)")
         self.assertEqual(lua.eval("#sent"), 2)
 
     def test_a_wait_after_a_fast_answer_due_a_little_early_still_asks(self):
         """The same with the 0.1 s floor: the wait ran out by the timers' clock, not by
         GetTime(), and the asker gave up without a timer left."""
-        lua = load()
-        lua.execute(self.LIVE + "; fight(); step(0.03)")
-        lua.execute('ahead = 0.02; answer("%s"); ahead = 0; step(0.05); step(0.05)' % FIGHT)
+        lua = fight()
+        lua.execute('step(0.03); answer("%s"); step(0.05); step(0.05)' % FIGHT)
         self.assertEqual(lua.eval("#sent"), 2)
 
     def test_three_seconds_without_an_answer_say_so_and_an_answer_clears_it(self):
@@ -155,7 +151,7 @@ class Pace(unittest.TestCase):
 
 class Staleness(unittest.TestCase):
     def test_an_answer_due_at_a_target_change_is_dropped(self):
-        lua = fight()
+        lua = fight(setup="eventLag = 0")  # exact times (wowkit)
         lua.execute('retarget("Razorgore", "worldboss")')
         self.assertEqual(lua.eval("#sent"), 1, "the old question is still out")
         lua.execute('answer("%s")' % FIGHT)

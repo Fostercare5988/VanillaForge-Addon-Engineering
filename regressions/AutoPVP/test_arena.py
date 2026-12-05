@@ -556,6 +556,7 @@ class Stealth(unittest.TestCase):
 
     def test_a_hidden_stealther_shows_how_long_ago_and_how_far_his_last_spot_is(self):
         lua = self.lua
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         r = "row(1)"
         lua.execute(f"me.pos = {{ 0, 0 }}; enemy('{FOE}', {{ name = 'Foe', class = 'ROGUE', yards = 30, pos = {{ 30, 0 }} }}); plate('{FOE}')")
         lua.execute(f"auraEvent('{FOE}', {{ aura('{FOE}', 1787) }})")
@@ -571,6 +572,7 @@ class Stealth(unittest.TestCase):
 
     def test_an_enemy_out_of_view_shows_his_last_health_and_how_long_ago(self):
         lua = self.lua
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute(f"enemy('{FOE}', {{ name = 'Foe', class = 'MAGE' }}); plate('{FOE}');"
                     f" units['{FOE}'].hp = 40; fireGUID('UNIT_HEALTH', '{FOE}');"
                     f" units['{FOE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{FOE}', false); step(7)")

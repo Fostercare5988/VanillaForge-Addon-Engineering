@@ -147,7 +147,7 @@ class Spy(unittest.TestCase):
                     " fire('PLAYER_ENTERING_WORLD'); fire('ZONE_CHANGED_NEW_AREA'); step(0.1)")
         self.assertFalse(lua.eval("AutoPVP_StealthCard:IsShown()"))
         self.assertEqual(lua.eval("AutoPVP_Spy.title.text"), "Spy  2")
-        lua.execute("step(31)")
+        lua.execute("step(31); step()")  # the redraw a timer asks for runs a frame later
         self.assertFalse(lua.eval("AutoPVP_Spy:IsShown()"))
         self.assertEqual(lua.eval("liveTimers()"), 0)
 

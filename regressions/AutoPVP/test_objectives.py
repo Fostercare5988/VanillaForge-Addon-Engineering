@@ -17,6 +17,7 @@ def labels(lua, frame):
 class Bars(unittest.TestCase):
     def test_a_claim_runs_60_seconds_in_its_sides_colour_and_a_capture_ends_it(self):
         lua = load()
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute("enter('Arathi Basin'); line('Grom claims the Stables! If left unchallenged, the Horde will control it in 1 minute!', 'CHAT_MSG_BG_SYSTEM_HORDE')")
         self.assertEqual(labels(lua, "AutoPVP_Bases"), "Stables")
         r = "AutoPVP_Bases.rows[1]"
@@ -31,12 +32,14 @@ class Bars(unittest.TestCase):
 
     def test_ctrl_click_announces(self):
         lua = load()
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute("enter('Arathi Basin'); line('Grom has assaulted the Blacksmith!', 'CHAT_MSG_BG_SYSTEM_HORDE'); step(9)")
         lua.execute("ctrl = true; run(AutoPVP_Bases.rows[1], 'OnClick', 'LeftButton')")
         self.assertTrue(lua.eval("said('^say:BATTLEGROUND:Blacksmith %(Horde%) captured in 51$')"))
 
     def test_the_close_warning_starts_nothing_and_a_start_line_counts(self):
         lua = load()
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute("enter('Warsong Gulch'); line('Not enough players. This game will close in 30 seconds.')")
         self.assertFalse(lua.eval("AutoPVP_Start:IsShown()"))
         lua.execute("line('The battle for Warsong Gulch begins in 1 minute.')")
@@ -108,6 +111,7 @@ class Wave(unittest.TestCase):
 
     def test_a_member_back_alive_is_rough_and_never_moves_an_exact_wave(self):
         lua = load()
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute("unit('0x0000000000000077', { name = 'Mate', player = true, inGroup = true }); tokens.raid3 = '0x0000000000000077'")
         lua.execute("enter('Arathi Basin'); units['0x0000000000000077'].ghost = true; fire('UNIT_HEALTH', 'raid3'); step(7)")
         lua.execute("units['0x0000000000000077'].ghost = nil; fire('UNIT_HEALTH', 'raid3')")
@@ -133,6 +137,7 @@ class Wave(unittest.TestCase):
 
     def test_one_that_disagrees_starts_the_measure_again(self):
         lua = load()
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute("enter('Arathi Basin')")
         self.healer(lua, 10)
         lua.execute("step(40)")

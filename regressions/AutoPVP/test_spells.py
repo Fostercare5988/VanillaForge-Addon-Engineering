@@ -71,6 +71,7 @@ class Returns(unittest.TestCase):
 
     def test_a_proven_rule_shortens_each_hold_and_its_window_closes_15_s_after_the_last(self):
         lua = load("AutoPVPDB = { dr = { stun = { 2, 0 } } }", setup="partySize = 1")
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute(f"unit('{MATE}', {{ name = 'Mate', player = true, inGroup = true }}); enter('Blood Ring', true);"
                     f" spells[{STUN}] = {{ mechanic = 12 }}; setTarget('{MATE}'); enemy('{FOE}', {{ name = 'Foe' }}); plate('{FOE}')")
         one = put(lua, STUN, 4)
@@ -121,6 +122,7 @@ class Cooldowns(unittest.TestCase):
 
     def test_big_cooldowns_and_interrupts_fill_the_lane_newest_first_and_leave_when_ready(self):
         lua = ready()
+        lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         self.cast(lua, BUFF)
         self.cast(lua, 2139)
         self.assertFalse(shown(lua, "row(1).lane[1]"))

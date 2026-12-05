@@ -36,11 +36,18 @@ What the kit models, and the evidence:
   its own: `fireGUID(event, guid, ...)` reaches it with the GUID first, `fire`
   never does, `IsEventRegistered` does not see it and `UnregisterAllEvents`
   removes it.
-* Time (`now`, `GetTime`, `step(dt)`): `step` moves the clock, runs the
-  C_Timer callbacks that are due (After, NewTimer, NewTicker; Cancel and
+* Time (`now`, `GetTime`, `step(dt)`, `eventLag`): `step` moves the clock, runs
+  the C_Timer callbacks that are due (After, NewTimer, NewTicker; Cancel and
   IsCancelled; a timer or ticker callback gets its handle, After's gets
-  nothing), then OnUpdate on every visible frame with the elapsed time as
-  `arg1` and the second argument, the way the client does once per frame.
+  nothing), each with the clock at its own due time, then OnUpdate on every
+  visible frame with the elapsed time as `arg1` and the second argument, the
+  way the client does once per frame. A timer made while timers run and due
+  within 1 ms waits for the next step (the client's next frame). GetTime()
+  reads the clock live (ClassicAPI API.md "GetTimeCached()"): while an event
+  is handled it reads `eventLag` (0.02 s) past `now`, as late in a frame, so a
+  timer can find itself a little short by GetTime(). An addon must not give up
+  there (ThreatMeter and UnitFrames did, 2026-12-05). A test of exact times
+  sets `eventLag = 0`.
 * Chat (`chat`, `DEFAULT_CHAT_FRAME`), `SlashCmdList`, `UISpecialFrames`,
   `UIParent`, and `categories` (InterfaceOptions_AddCategory, in order).
 * The Settings window (`Settings`, `SettingsRegistrar`, `C_SettingsUtil`, the
@@ -349,13 +356,16 @@ function fireGUID(e, guid, ...)
     depth = depth - 1
 end
 
--- Time.
-now, timers = 100, {}
-function GetTime() return now end
-local seq = 0
+-- Time. Timers count from `now`, the frame's start; GetTime() reads the clock live
+-- (ClassicAPI API.md "GetTimeCached()"), so while an event is handled it reads
+-- `eventLag` seconds past it. A test sets eventLag = 0 for exact sums.
+now, timers, eventLag = 100, {}, 0.02
+function GetTime() return depth > 0 and now + eventLag or now end
+local seq, run, running = 0, 0, false
 local function schedule(seconds, fn, iterations)
     seq = seq + 1
-    local t = { at = now + seconds, seq = seq, seconds = seconds, fn = fn, left = iterations }
+    local t = { at = now + seconds, seq = seq, seconds = seconds, fn = fn, left = iterations,
+        made = now, run = running and run or nil }
     t.arg = t
     function t:Cancel() self.cancelled = true end
     function t:IsCancelled() return self.cancelled and true or false end
@@ -372,8 +382,16 @@ C_Timer = {
 local function drop(list, i)
     for j = i, #list do list[j] = list[j + 1] end
 end
--- The earliest due timer runs first; ties in the order they were scheduled.
+-- The earliest due timer runs first; ties in the order they were scheduled. Each
+-- runs with the clock at its own time, as the client runs it in the first frame
+-- after it is due; then the clock is back where the test put it. A timer made
+-- while timers run, due within a millisecond, waits for the next step: the client
+-- runs it in the next frame at the soonest, so time always moves on.
+local ranTo = now -- where the last run left the clock
 local function dueTimers()
+    local target = now
+    local from = ranTo < target and ranTo or target
+    run, running = run + 1, true
     while true do
         local best, at
         for i = #timers, 1, -1 do
@@ -381,19 +399,21 @@ local function dueTimers()
             if t.cancelled then
                 drop(timers, i)
                 if best then best = best - 1 end
-            elseif t.at <= now and (not best or t.at < timers[best].at
+            elseif t.at <= target and not (t.run == run and t.at <= t.made + 0.001) and (not best or t.at < timers[best].at
                     or (t.at == timers[best].at and t.seq < timers[best].seq)) then
                 best = i
             end
         end
-        if not best then return end
+        if not best then now, ranTo, running = target, target, false; return end
         local t = timers[best]
+        if t.at > from then from = t.at end
+        now = from
         if t.left then t.left = t.left - 1 end
         if t.left == 0 then
             drop(timers, best)
         else
             seq = seq + 1
-            t.at, t.seq = t.at + t.seconds, seq
+            t.at, t.seq, t.made, t.run = t.at + t.seconds, seq, from, run
         end
         t.fn(t.arg)
     end
