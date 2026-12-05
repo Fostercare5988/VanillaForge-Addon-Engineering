@@ -173,6 +173,16 @@ class Health(unittest.TestCase):
         self.assertIn("Off", lua.eval("btn(1, 3).hp.text"))
         self.assertEqual(lua.eval("btn(1, 3):GetAlpha()"), 0.4)
 
+    def test_a_resurrection_on_its_way(self):
+        # Grid2 and VuhDo show it (### UnitHasIncomingResurrection, INCOMING_RESURRECT_CHANGED).
+        lua = in_party()
+        self.assertIn("player,party1,party2", lua.eval("unitsOf('INCOMING_RESURRECT_CHANGED')"))
+        lua.execute("members.party1.dead = true; fire('UNIT_HEALTH', 'party1')")
+        lua.execute("members.party1.res = true; fire('INCOMING_RESURRECT_CHANGED', 'party1')")
+        self.assertIn("Res", lua.eval("btn(1, 2).hp.text"))
+        lua.execute("members.party1.res = nil; fire('INCOMING_RESURRECT_CHANGED', 'party1')")
+        self.assertIn("Dead", lua.eval("btn(1, 2).hp.text"), "the cast stopped")
+
     def test_power_and_its_colour(self):
         lua = in_party("RaidFramesDB = { powerBar = 'ALL' }")
         lua.execute("members.party1.power, members.party1.mana, members.party1.maxMana = 3, 40, 100")
@@ -275,10 +285,40 @@ class Aggro(unittest.TestCase):
         lua.execute("plate(1, 'Ogre', 'party2')")
         lua.execute("settingsWindow.use('RaidFrames_aggro', false)")
         self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"))
-        for e in ("PLAYER_TARGET_CHANGED", "UNIT_TARGET", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED"):
+        for e in ("UNIT_TARGET", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED"):
             self.assertIsNone(lua.eval(f"grid().events.{e}"), e)
+        lua.execute("unplate(1); member('target', 'Ogre', 'WARRIOR', { enemy = true })")
+        lua.execute("members.targettarget = members.party2; fire('PLAYER_TARGET_CHANGED')")
+        self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"), "your target's target is not read either")
         lua.execute("settingsWindow.use('RaidFrames_aggro', true)")
         self.assertTrue(lua.eval("btn(1, 3).aggro:IsShown()"), "on again: the plates up now are read")
+
+
+class Target(unittest.TestCase):
+    # Grid2, VuhDo and the modern client's own frames outline your target.
+    def border(self, lua, k):
+        return lua.eval(f"btn(1, {k}).borderColor[1]")
+
+    def test_your_target_has_a_white_outline(self):
+        lua = in_party()
+        self.assertEqual(self.border(lua, 2), 0)
+        lua.execute("members.target = members.party1; fire('PLAYER_TARGET_CHANGED')")
+        self.assertEqual(self.border(lua, 2), 1)
+        lua.execute("members.target = members.party2; fire('PLAYER_TARGET_CHANGED')")
+        self.assertEqual((self.border(lua, 2), self.border(lua, 3)), (0, 1))
+        lua.execute("members.target = nil; fire('PLAYER_TARGET_CHANGED')")
+        self.assertEqual(self.border(lua, 3), 0)
+
+    def test_with_the_aggro_strip_off_too_and_through_a_roster_change(self):
+        lua = in_party("RaidFramesDB = { aggro = false }")
+        lua.execute("members.target = members.party2; fire('PLAYER_TARGET_CHANGED')")
+        self.assertEqual(self.border(lua, 3), 1)
+        lua.execute("party = { 'Bob' }; members.party1 = members.party2; members.party2 = nil")
+        lua.execute("fire('GROUP_ROSTER_UPDATE'); runTimers()")
+        self.assertEqual((self.border(lua, 2), lua.eval("shown(1, 2)")), (1, "Bob"), "Bob moved up; the outline with him")
+        self.assertFalse(lua.eval("btn(1, 3):IsShown()"))
+        lua.execute("joinParty('Bob', 'Cid')")
+        self.assertEqual(self.border(lua, 3), 0, "Cid is not your target")
 
 
 class Marks(unittest.TestCase):

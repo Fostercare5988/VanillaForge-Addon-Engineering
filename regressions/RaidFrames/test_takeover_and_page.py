@@ -44,6 +44,20 @@ class ClientGrid(unittest.TestCase):
         self.assertTrue(lua.eval("PartyMemberFrame1:IsShown()"))
         self.assertTrue(lua.eval("PartyMemberFrame2:IsShown()"))
 
+    def test_the_hidden_party_frames_stop_listening_and_come_back(self):
+        # Audit 2026-12-05: hidden, the stock party frames, their bars and pet
+        # frames still ran every unit event of the group (PartyFrameTemplates.xml
+        # OnLoad, UnitFrame.lua UnitFrame_Initialize), as the client's grid did.
+        lua = in_party()
+        for part in ("", "HealthBar", "ManaBar", "PetFrame", "PetFrameHealthBar"):
+            self.assertEqual(lua.eval(f"listening(PartyMemberFrame2{part})"), "", part)
+        lua.execute("settingsWindow.use('RaidFrames_enabled', false)")
+        self.assertEqual(lua.eval("listening(PartyMemberFrame2)"), "PARTY_MEMBERS_CHANGED,UNIT_AURA,UNIT_NAME_UPDATE")
+        self.assertEqual(lua.eval("listening(PartyMemberFrame2ManaBar)"), "UNIT_DISPLAYPOWER,UNIT_MANA")
+        self.assertEqual(lua.eval("listening(PartyMemberFrame2PetFrameHealthBar)"), "UNIT_HEALTH,UNIT_MAXHEALTH")
+        self.assertEqual(lua.eval("PartyMemberFrame2PetFrame.unit"), "partypet2")
+        self.assertEqual(lua.eval("count('PartyMemberFrame_OnLoad')"), 4)
+
     def test_on_again_takes_over_again(self):
         lua = in_party()
         lua.execute("settingsWindow.use('RaidFrames_enabled', false)")
@@ -174,6 +188,21 @@ class Previews(unittest.TestCase):
         self.assertTrue(lua.eval("grid():IsUserPlaced()"))
         preview(lua, "RaidFrames", "Raid preview")
         self.assertEqual(shown_count(lua), 40, "the other preview takes over")
+
+    def test_a_preview_with_the_grid_off_ends_with_nothing_left(self):
+        # Audit 2026-12-05: the Layout page's previews work with the grid off
+        # (no switch on that page greys them). Ending one left the empty grid
+        # up, so Ctrl+Shift drew the blue handle where it had been.
+        lua = in_party("RaidFramesDB = { enabled = false }")
+        lua.execute("SettingsPanel:Show()")
+        preview(lua, "Layout", "Party preview")
+        self.assertEqual(shown_count(lua), 5)
+        preview(lua, "Layout", "Party preview")
+        self.assertEqual(shown_count(lua), 0)
+        self.assertFalse(lua.eval("grid():IsShown()"))
+        lua.execute("press(1, 1)")
+        self.assertEqual(lua.eval("listening(grid())"), "")
+        self.assertIsNone(lua.eval("(function() for _, w in ipairs(widgets) do if w.events.MODIFIER_STATE_CHANGED then return true end end end)()"))
 
     def test_closing_the_window_ends_it(self):
         lua = in_party()

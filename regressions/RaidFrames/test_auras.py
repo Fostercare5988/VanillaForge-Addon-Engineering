@@ -170,6 +170,30 @@ class Deltas(unittest.TestCase):
         """)
         self.assertEqual(lua.eval("btn(1, 2).icons[1].cd.cooldown[1]"), 112)
 
+    def test_two_copies_of_one_debuff_keep_their_own_time(self):
+        # Audit 2026-12-05: a delta was matched by spell and caster, and two
+        # copies whose caster was not seen (no source) shared the first record.
+        # The auraInstanceID tells them apart (### C_UnitAuras.UnitAura, position 16).
+        lua = with_auras()
+        lua.execute("""
+            aura('party1', 'HARMFUL', { id = 980, icon = 'agony2', duration = 20, expires = 120 })
+            delta('party1', { isFullUpdate = true })
+            auras.party1.HARMFUL[3].duration, auras.party1.HARMFUL[3].expires = 24, 130
+            delta('party1', { updatedAuraInstanceIDs = { 103 } })
+        """)
+        self.assertEqual(lua.eval("iconsOf(btn(1, 2))"), "rejuv@9 mark@9 poly@12 agony@12 agony2@12")
+        self.assertEqual(lua.eval("btn(1, 2).icons[5].cd.cooldown[1]"), 106, "the second copy's new time")
+        self.assertIsNone(lua.eval("btn(1, 2).icons[4].cd.cooldown"), "the first copy has none")
+
+    def test_an_update_to_an_aura_not_shown_reads_the_member_again(self):
+        # An aura the lists do not hold yet (its read gave no instance ID) is
+        # read with the member; another caster's buff changes nothing here.
+        lua = with_auras()
+        lua.execute("calls.GetAuraSlots = 0; delta('party1', { updatedAuraInstanceIDs = { 1 } })")
+        self.assertEqual(lua.eval("count('GetAuraSlots')"), 0, "Bob's Fortitude: not ours to show")
+        lua.execute("btn(1, 2).debuffs[2].instance = nil; delta('party1', { updatedAuraInstanceIDs = { 101 } })")
+        self.assertEqual(lua.eval("count('GetAuraSlots')"), 2)
+
     def test_another_members_delta_is_not_ours(self):
         lua = with_auras()
         lua.execute("calls.GetAuraSlots = 0; delta('nameplate1', { isFullUpdate = true })")

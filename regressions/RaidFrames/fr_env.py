@@ -152,12 +152,15 @@ C_UnitAuras = {
     UnitAuraBySlot = function(u, slot)
         local a = list(u, slot > 1000 and 'HARMFUL' or 'HELPFUL')[slot % 1000]
         if not a then return end
-        return 'Aura', a.icon, a.stacks or 1, a.dispel, a.duration or 0, a.expires or 0, a.source, false, false, a.id
+        -- The 16 positional values of C_UnitAuras.UnitAura: auraInstanceID is the 16th.
+        return 'Aura', a.icon, a.stacks or 1, a.dispel, a.duration or 0, a.expires or 0, a.source, false, false, a.id,
+            false, false, false, false, 1, a.instance
     end,
     GetAuraDataByAuraInstanceID = function(u, id, buf)
         for _, f in ipairs({ 'HELPFUL', 'HARMFUL' }) do
             for _, a in ipairs(list(u, f)) do
                 if a.instance == id then
+                    buf.auraInstanceID, buf.isHarmful = id, f == 'HARMFUL'
                     buf.spellId, buf.isHelpful, buf.applications = a.id, f == 'HELPFUL', a.stacks or 1
                     buf.duration, buf.expirationTime, buf.sourceUnit = a.duration or 0, a.expires or 0, a.source
                     return buf
@@ -188,8 +191,40 @@ GameTooltip = CreateFrame('GameTooltip', 'GameTooltip')
 function GameTooltip:SetUnit(u) self.unit = u end
 function GameTooltip_SetDefaultAnchor() end
 
--- The stock party frames (FrameXML PartyMemberFrame.lua).
-for i = 1, 4 do CreateFrame('Frame', 'PartyMemberFrame' .. i):Hide() end
+-- The stock party frames (FrameXML PartyMemberFrame.lua, PartyFrameTemplates.xml
+-- OnLoad, UnitFrame.lua UnitFrame_Initialize): each frame, its two bars, its pet
+-- frame and the pet's bar listen to every unit's events, shown or hidden.
+MAX_PARTY_MEMBERS = 4
+function UnitFrameHealthBar_Initialize(unit, bar)
+    bar.unit = unit; bar:RegisterEvent('UNIT_HEALTH'); bar:RegisterEvent('UNIT_MAXHEALTH')
+end
+function UnitFrameManaBar_Initialize(unit, bar)
+    if bar then bar.unit = unit; bar:RegisterEvent('UNIT_MANA'); bar:RegisterEvent('UNIT_DISPLAYPOWER') end
+end
+function UnitFrame_Initialize(unit, name, portrait, healthbar, healthtext, manabar)
+    this.unit = unit
+    UnitFrameHealthBar_Initialize(unit, healthbar); UnitFrameManaBar_Initialize(unit, manabar)
+    this:RegisterEvent('UNIT_NAME_UPDATE')
+end
+function PartyMemberFrame_OnLoad() hit('PartyMemberFrame_OnLoad'); this:RegisterEvent('UNIT_AURA'); this:RegisterEvent('PARTY_MEMBERS_CHANGED') end
+for i = 1, 4 do
+    local p = 'PartyMemberFrame' .. i
+    local frame = CreateFrame('Button', p)
+    for _, s in ipairs({ 'Name', 'Portrait', 'HealthBarText', 'ManaBarText', 'PetFrameName', 'PetFramePortrait',
+        'PetFrameHealthBarText' }) do CreateFrame('Frame', p .. s) end
+    CreateFrame('StatusBar', p .. 'HealthBar', frame); CreateFrame('StatusBar', p .. 'ManaBar', frame)
+    local pet = CreateFrame('Button', p .. 'PetFrame', frame)
+    CreateFrame('StatusBar', p .. 'PetFrameHealthBar', pet)
+    this = pet
+    UnitFrame_Initialize('partypet' .. i, _G[p .. 'PetFrameName'], nil, _G[p .. 'PetFrameHealthBar'])
+    this = frame
+    UnitFrame_Initialize('party' .. i, _G[p .. 'Name'], nil, _G[p .. 'HealthBar'], nil, _G[p .. 'ManaBar'])
+    PartyMemberFrame_OnLoad()
+    this = nil
+    frame:Hide()
+end
+calls.PartyMemberFrame_OnLoad = nil
+function UnitHasIncomingResurrection(u) return m(u) and m(u).res and true or false end
 function HidePartyFrame() for i = 1, 4 do _G['PartyMemberFrame' .. i]:Hide() end end
 function ShowPartyFrame() for i = 1, #party do _G['PartyMemberFrame' .. i]:Show() end end
 
