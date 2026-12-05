@@ -45,6 +45,20 @@ class Lines(unittest.TestCase):
         self.assertTrue(icon.shown)
         self.assertEqual(icon.texture, "Interface\\Icons\\Spell_Fire_FlameBolt")
 
+    def test_a_placeholder_icon_gives_way_to_the_schools(self):
+        # Spell.dbc (patch-O.mpq): Fire Strike, a bow's added fire, wears Shadow Bolt's
+        # icon (2026-12-05, the user's screenshot); Temp is the question mark.
+        self.lua.execute(r"icons[7714] = 'Interface\\Icons\\Spell_Shadow_ShadowBolt' "
+                         r"icons[686] = 'Interface\\Icons\\Spell_Shadow_ShadowBolt' "
+                         r"icons[13279] = 'Interface\\Icons\\Spell_Shadow_ShadowBolt' "
+                         r"icons[1794] = 'Interface\\Icons\\Temp'")
+        for spell, school, icon in ((7714, 4, "Spell_Fire_Fire"), (686, 32, "Spell_Shadow_ShadowBolt"),
+                                    (13279, 1, "Spell_Shadow_ShadowBolt")):
+            self.say(f"cleu('SPELL_DAMAGE', you, mob, {spell}, 'Spell', {school}, 4, 0, {school})", "Outgoing")
+            self.assertEqual(self.lua.eval("lineOf(last()).icon.texture"), "Interface\\Icons\\" + icon, spell)
+        self.say("cleu('SPELL_DAMAGE', you, mob, 1794, 'Disheartening Blow', 1, 4, 0, 1)", "Outgoing")
+        self.assertFalse(self.lua.eval("lineOf(last()).icon.shown"))
+
     def test_a_physical_spell_keeps_its_kinds_colour(self):
         self.say("cleu('SPELL_DAMAGE', you, mob, 1752, 'Sinister Strike', 1, 90, 0, 1)", "Outgoing")
         self.assertEqual(list(self.lua.eval("last().color").values()), [1, 1, 0])
