@@ -109,6 +109,27 @@ class Pace(unittest.TestCase):
         lua.execute("step(0.45)")
         self.assertEqual(lua.eval("#sent"), 3)
 
+    # GetTime() reads the clock live (API.md "GetTimeCached()"): an event late in a
+    # frame stands ahead of the frame's start, which the timers may count from.
+    LIVE = "ahead = 0; GetTime = function() return now + ahead end"
+
+    def test_a_timeout_due_a_little_early_by_the_live_clock_still_asks_again(self):
+        """Reported 2026-12-05: the meter stopped once in a fight and stayed stopped.
+        A question sent 20 ms into a frame met its timeout at 0.98 s by GetTime(); the
+        timeout took it for an earlier question's and did nothing, and no timer was left."""
+        lua = load()
+        lua.execute(self.LIVE + "; ahead = 0.02; fight(); ahead = 0")
+        lua.execute("step(1)")
+        self.assertEqual(lua.eval("#sent"), 2)
+
+    def test_a_wait_after_a_fast_answer_due_a_little_early_still_asks(self):
+        """The same with the 0.1 s floor: the wait ran out by the timers' clock, not by
+        GetTime(), and the asker gave up without a timer left."""
+        lua = load()
+        lua.execute(self.LIVE + "; fight(); step(0.03)")
+        lua.execute('ahead = 0.02; answer("%s"); ahead = 0; step(0.05); step(0.05)' % FIGHT)
+        self.assertEqual(lua.eval("#sent"), 2)
+
     def test_three_seconds_without_an_answer_say_so_and_an_answer_clears_it(self):
         lua = fight()
         lua.execute("step(1); step(1)")
