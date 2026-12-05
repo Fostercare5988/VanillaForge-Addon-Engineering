@@ -13,9 +13,9 @@
   },
   "nampower": {
     "repository": "brues-code/nampower",
-    "version": "5.0.0",
-    "commit": "5b30261ac18a7f18de50f3cc75121748ab04eada",
-    "sha256": "2cb9d86d312554c7ee2f790cc6fe6c4368081e4b5543624e2594730d0f53a3f6"
+    "version": "5.0.1",
+    "commit": "adb52c48e6fa67491d2a97d84c4d06099731f144",
+    "sha256": "50780282435b908385babebfc1721d692b32287c3ed6dfff8e16725e5d1a8e79"
   },
   "unitxp_sp3": {
     "repository": "brues-code/UnitXP_SP3",
