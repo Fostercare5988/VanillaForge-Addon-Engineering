@@ -12,8 +12,12 @@ class ClassColours(unittest.TestCase):
         target(lua, "Ann", "PRIEST")
         lua.execute("TargetFrame_CheckFaction()")
         self.assertEqual(lua.eval("fill(TargetFrame)"), "0.2")
-        lua.execute("unit('party1', 'Bob', 'MAGE'); PartyMemberFrame_UpdateMember()")
+        lua.execute("unit('party1', 'Bob', 'MAGE'); this = PartyMemberFrame1; PartyMemberFrame_UpdateMember()")
         self.assertAlmostEqual(lua.eval("PartyMemberFrame1Name.color[1]"), 0.3)
+        lua.execute("unit('party2', 'Cy', 'DRUID'); this = PartyMemberFrame1; PartyMemberFrame_UpdateMember()")
+        self.assertEqual(lua.eval("PartyMemberFrame2Name.color[1]"), 1, "each frame colours its own name")
+        lua.execute("this = PartyMemberFrame2; PartyMemberFrame_UpdateMember()")
+        self.assertAlmostEqual(lua.eval("PartyMemberFrame2Name.color[1]"), 0.5)
 
     def test_an_npc_keeps_the_games_colour_and_off_takes_them_away(self):
         lua = load()
@@ -21,7 +25,7 @@ class ClassColours(unittest.TestCase):
         lua.execute("TargetFrame_CheckFaction()")
         self.assertEqual(lua.eval("fill(TargetFrame)"), "hidden")
         target(lua, "Ann", "PRIEST")
-        lua.execute("TargetFrame_CheckFaction(); unit('party1', 'Bob', 'MAGE'); PartyMemberFrame_UpdateMember()")
+        lua.execute("TargetFrame_CheckFaction(); unit('party1', 'Bob', 'MAGE'); this = PartyMemberFrame1; PartyMemberFrame_UpdateMember()")
         lua.execute("settingsWindow.use('UnitFrames_classColors', false)")
         self.assertEqual(lua.eval("fill(TargetFrame)"), "hidden")
         self.assertEqual(lua.eval("PartyMemberFrame1Name.color[1]"), 1, "the stock yellow")
@@ -49,6 +53,23 @@ class Numbers(unittest.TestCase):
         lua.execute("units.target.hp = 0; TargetFrame_CheckDead()")
         self.assertEqual(lua.eval("TargetFrameHealthBar.TextString:IsShown()"), None)
         self.assertEqual(lua.eval("TargetFrameManaBar.TextString:IsShown()"), None)
+
+    def test_a_change_while_hovered_keeps_the_number_after_the_hover(self):
+        """Audit 2026-12-05: each update set lockShow to 1, so a change while the
+        mouse was on the bar left 0 after the hover (TextStatusBar.xml OnLeave) and
+        hid the target's mana until it changed again (its bar is not textLockable)."""
+        lua = load()
+        target(lua, "Ann", "PRIEST")
+        lua.execute("TargetFrameManaBar:SetMinMaxValues(0, 100); TargetFrameManaBar:SetValue(80)")
+        lua.execute("TextStatusBar_UpdateTextString(TargetFrameManaBar); hover(TargetFrameManaBar)")
+        lua.execute("TargetFrameManaBar:SetValue(90); TextStatusBar_UpdateTextString(TargetFrameManaBar)")
+        lua.execute("leave(TargetFrameManaBar)")
+        self.assertTrue(lua.eval("TargetFrameManaBar.TextString:IsShown()"))
+        self.assertEqual(lua.eval("TargetFrameManaBar.TextString.text"), "90")
+        lua.execute("cvars.statusBarText = '0'; PlayerFrameManaBar:SetMinMaxValues(0, 100); PlayerFrameManaBar:SetValue(50)")
+        lua.execute("TextStatusBar_UpdateTextString(PlayerFrameManaBar); hover(PlayerFrameManaBar)")
+        lua.execute("PlayerFrameManaBar:SetValue(60); TextStatusBar_UpdateTextString(PlayerFrameManaBar); leave(PlayerFrameManaBar)")
+        self.assertTrue(lua.eval("PlayerFrameManaBar.TextString:IsShown()"), "with the status bar text off too")
 
     def test_the_stock_target_numbers_are_hidden(self):
         lua = load()
@@ -214,21 +235,35 @@ class EnergyTicks(unittest.TestCase):
         lua = load(setup="unit('player', 'Grom', 'WARRIOR', { power = 1 })")
         self.assertIsNone(lua.eval("tickLine().scripts.OnUpdate"))
 
+    # The line's place on the 120 px bar: 6 px in at a tick, 114 px at the next. The
+    # kit keeps every SetPoint; the client replaces the CENTER anchor, the last one here.
+    LINE = "(function(p) return p[#p][4] end)(PlayerFrameManaBar.textures[1].points)"
+
     def test_a_tick_sets_the_clock_and_a_spells_energy_does_not(self):
         lua = load(setup="unit('player', 'Claude', 'ROGUE', { mana = 50 })")
         lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute("step(0.7); units.player.mana = 70; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
-        self.assertAlmostEqual(lua.eval("(F.Tick())"), 100.7)
+        self.assertEqual(lua.eval(self.LINE), 17, "0.2 s after the tick at 100.7")
         lua.execute("step(1.0); fire('SPELL_ENERGIZE_ON_SELF', '0xClaude', '0xClaude', 1, 3, 20, 0)")
         lua.execute("units.player.mana = 90; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
-        self.assertAlmostEqual(lua.eval("(F.Tick())"), 100.7, msg="Relentless Strikes' energy is not a tick")
+        self.assertEqual(lua.eval(self.LINE), 82, "Relentless Strikes' energy is not a tick: 1.4 s in")
 
     def test_mana_spent_waits_five_seconds(self):
         lua = load(setup="unit('player', 'Ann', 'PRIEST', { power = 0, mana = 500, maxMana = 1000 })")
-        lua.execute("units.player.mana = 400; fire('UNIT_POWER_UPDATE', 'player')")
-        self.assertEqual(lua.eval("(select(2, F.Tick()))"), 5)
-        lua.execute("step(5.1)")
-        self.assertEqual(lua.eval("(select(2, F.Tick()))"), 2)
+        lua.execute("eventLag = 0; units.player.mana = 400; fire('UNIT_POWER_UPDATE', 'player'); step(2.5)")
+        self.assertEqual(lua.eval(self.LINE), 60, "half of the five seconds")
+        lua.execute("step(2.6)")
+        self.assertEqual(lua.eval(self.LINE), 11, "then two-second ticks")
+
+    def test_after_the_five_seconds_the_ticks_keep_the_servers_beat(self):
+        """Audit 2026-12-05: the 2 s clock started again at the end of the five
+        seconds, out of step with the server's ticks until the next one came in.
+        ElvUI's oUF_EnergyManaRegen keeps the beat of the last tick (UpdateTickTime)."""
+        lua = load(setup="unit('player', 'Ann', 'PRIEST', { power = 0, mana = 500, maxMana = 1000 })")
+        lua.execute("eventLag = 0; step(0.7); units.player.mana = 520; fire('UNIT_POWER_UPDATE', 'player'); step(0.2)")
+        lua.execute("step(0.3); units.player.mana = 400; fire('UNIT_POWER_UPDATE', 'player')")  # 101.2: ticks at 100.7 + 2n
+        lua.execute("step(6)")  # 107.2: the five seconds ended at 106.2, the tick came at 106.7
+        self.assertEqual(lua.eval(self.LINE), 33, "0.5 s after the tick at 106.7")
 
 
 if __name__ == "__main__":

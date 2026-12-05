@@ -169,7 +169,7 @@ C_UnitAuras = {
     UnitAuraBySlot = function(x, slot)
         local a = list(x, slot > 1000 and 'HARMFUL' or 'HELPFUL')[slot % 1000]
         if a then return a.name, a.icon, a.stacks or 1, a.dispel, a.duration or 0, a.expires or 0, a.source,
-            false, false, a.id end
+            false, false, a.id, false, false, false, false, 1, a.instance end
     end,
     GetAuraDataByAuraInstanceID = function(x, id, buf)
         for _, f in ipairs({ 'HELPFUL', 'HARMFUL' }) do
@@ -178,6 +178,7 @@ C_UnitAuras = {
                     buf.name, buf.spellId, buf.isHelpful, buf.applications = a.name, a.id, f == 'HELPFUL', a.stacks or 1
                     buf.duration, buf.expirationTime, buf.sourceUnit = a.duration or 0, a.expires or 0, a.source
                     buf.sourceGUID = a.source and UnitGUID(a.source)
+                    buf.auraInstanceID = a.instance
                     return buf
                 end
             end
@@ -228,6 +229,7 @@ function GameTooltip:SetOwner(owner) self.owner = owner end
 function GameTooltip:IsOwned(f) return self.owner == f and 1 or nil end
 function GameTooltip:Hide() self.owner = nil end
 function GameTooltip:SetUnitAura(x, i, f) self.aura = { x, i, f } end
+function GameTooltip:SetUnitAuraByAuraInstanceID(x, id, f) self.aura = { x, id, f, byInstance = true } end
 
 -- The stock frames (FrameXML).
 local function frame(kind, name, parent) return CreateFrame(kind, name, parent) end
@@ -240,7 +242,7 @@ TargetRaidTargetIcon = TargetFrame:CreateTexture('TargetRaidTargetIcon')
 TargetHPText = TargetFrame:CreateFontString('TargetHPText')
 TargetHPPercText = TargetFrame:CreateFontString('TargetHPPercText')
 for i = 1, 4 do
-    frame('Frame', 'PartyMemberFrame' .. i, UIParent)
+    frame('Frame', 'PartyMemberFrame' .. i, UIParent):SetID(i)
     _G['PartyMemberFrame' .. i .. 'Name'] = CreateFrame('FontString')
 end
 local function bar(name, parent, text)
@@ -254,12 +256,35 @@ bar('PlayerFrameHealthBar', PlayerFrame, true); bar('PlayerFrameManaBar', Player
 bar('TargetFrameHealthBar', TargetFrame); bar('TargetFrameManaBar', TargetFrame)
 PetFrame = frame('Frame', 'PetFrame', UIParent)
 bar('PetFrameHealthBar', PetFrame, true); bar('PetFrameManaBar', PetFrame, true)
+-- PlayerFrame.xml:309, 337 and PetFrame.xml:139, 164; the target's bars are not.
+for _, b in ipairs({ PlayerFrameHealthBar, PlayerFrameManaBar, PetFrameHealthBar, PetFrameManaBar }) do b.textLockable = 1 end
 PlayerFrameManaBar.width, PlayerFrameManaBar.height = 120, 10
+cvars = { statusBarText = '1' } -- the player's Config.wtf
+function GetCVar(name) return cvars[name] end
+-- TextStatusBar.lua: the number, shown by the CVar, or while lockShow counts a reason.
 function TextStatusBar_UpdateTextString(b)
     b = b or this
     local fs = b.TextString
-    if fs then local lo, hi = b:GetMinMaxValues(); fs:SetText(b:GetValue() .. ' / ' .. hi) end
+    if not fs then return end
+    local lo, hi = b:GetMinMaxValues()
+    if hi > 0 then
+        fs:SetText(b:GetValue() .. ' / ' .. hi)
+        if GetCVar('statusBarText') == '1' and b.textLockable or b.lockShow > 0 then fs:Show() else fs:Hide() end
+    end
 end
+function ShowTextStatusBarText(b) -- TextStatusBar.xml OnEnter, CharacterFrame OnShow
+    if b and b.TextString then b.lockShow = (b.lockShow or 0) + 1; b.TextString:Show() end
+end
+function HideTextStatusBarText(b) -- TextStatusBar.xml OnLeave, CharacterFrame OnHide
+    if b and b.TextString then
+        b.lockShow = math.max((b.lockShow or 0) - 1, 0)
+        if b.lockShow > 0 or GetCVar('statusBarText') == '1' and b.textLockable then b.TextString:Show()
+        else b.TextString:Hide() end
+    end
+end
+-- The template's hover (TextStatusBar.xml:11-30).
+function hover(b) this = b; TextStatusBar_UpdateTextString(); ShowTextStatusBarText(b) end
+function leave(b) this = b; HideTextStatusBarText(b) end
 function TargetFrame_CheckDead() end
 function TargetFrame_CheckFaction() end
 function PlayerFrame_Update() end

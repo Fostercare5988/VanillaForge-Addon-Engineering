@@ -29,6 +29,24 @@ class Rows(unittest.TestCase):
         lua.execute("aura('player', 'HELPFUL', { name = 'C', icon = 'c', id = 3 }); delta('player', { addedAuraInstanceIDs = { 99 } })")
         self.assertEqual(lua.eval("shownIcons('PlayerBuffs')"), "a b c")
 
+    def test_two_copies_of_one_spell_keep_their_own_stacks_and_time(self):
+        """Audit 2026-12-05: a button was found by spell ID and caster; two copies whose
+        casts were not seen (no caster) both matched the first button, so the second's
+        update was drawn on the first. Each aura has its own auraInstanceID (API.md
+        AuraData), and the tooltip opens by it."""
+        lua = load(setup="a1 = aura('player', 'HARMFUL', { name = 'Rend', icon = 'rend', id = 772, duration = 10, expires = now + 10 })"
+                         "; a2 = aura('player', 'HARMFUL', { name = 'Rend', icon = 'rend', id = 772, duration = 21, expires = now + 21 })")
+        reads = lua.eval("count('GetAuraSlots')")
+        lua.execute("a2.stacks = 3; a2.expires = now + 30; a2.duration = 30; delta('player', { updatedAuraInstanceIDs = { a2.instance } })")
+        self.assertEqual(lua.eval("count('GetAuraSlots')") - reads, 0, "the row is not read again")
+        self.assertEqual(lua.eval("UnitFramesPlayerDebuffs.buttons[2].count.text"), 3)
+        self.assertEqual(lua.eval("UnitFramesPlayerDebuffs.buttons[2].cd.cooldown[2]"), 30)
+        self.assertEqual(lua.eval("UnitFramesPlayerDebuffs.buttons[1].count.text"), "")
+        self.assertEqual(lua.eval("UnitFramesPlayerDebuffs.buttons[1].cd.cooldown[2]"), 10)
+        lua.execute("this = UnitFramesPlayerDebuffs.buttons[2]; this:GetScript('OnEnter')()")
+        self.assertTrue(lua.eval("GameTooltip.aura.byInstance"))
+        self.assertEqual(lua.eval("GameTooltip.aura[2]"), lua.eval("a2.instance"))
+
     def test_debuffs_follow_the_buffs_and_take_their_place_when_there_are_none(self):
         lua = load(setup="aura('player', 'HARMFUL', { name = 'Rend', icon = 'rend' })")
         self.assertIs(lua.eval("select(2, UnitFramesPlayerDebuffs:GetPoint(1)) == PlayerFrame"), True)
@@ -210,6 +228,10 @@ class Enchants(unittest.TestCase):
         lua.execute("step(1800 - 31 + 0.1)")
         self.assertTrue(lua.eval("TempEnchant2.flash:IsPlaying()"), "it flashes")
         self.assertIsNone(lua.eval("TemporaryEnchantFrame.scripts.OnUpdate"), "drawn by the engine")
+        lua.execute("enchant[17] = nil; fire('WEAPON_ENCHANT_CHANGED')")
+        self.assertEqual(lua.eval("TempEnchant1:GetID()"), 16, "the stock update gives TempEnchant1 the main hand")
+        self.assertEqual(lua.eval("(select(4, TempEnchant1:GetPoint(1)))"), -35, "and it moves to the left")
+        self.assertEqual(lua.eval("TempEnchant1Border:GetAlpha()"), 0)
         lua.execute("enchant[16], enchant[17] = nil, nil; fire('WEAPON_ENCHANT_CHANGED')")
         self.assertFalse(lua.eval("TempEnchant1:IsShown() or TempEnchant2:IsShown()"))
         self.assertFalse(lua.eval("TempEnchant2.flash:IsPlaying()"))
