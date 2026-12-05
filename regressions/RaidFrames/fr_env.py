@@ -169,12 +169,36 @@ C_UnitAuras = {
         end
     end,
 }
-spellFx = {}
+-- spellFx[id] = { aura codes... }; healFx[id] = { basePoints, baseDice, dieSides }:
+-- a heal effect (code 10) in the first slot.
+spellFx, healFx = {}, {}
+local function fx(auraName) return { effect = 0, auraName = auraName or 0, basePoints = 0, baseDice = 0, dieSides = 0 } end
 C_Spell = { GetSpellEffectInfo = function(id)
     hit('GetSpellEffectInfo')
-    local codes = spellFx[id]; if not codes then return end
-    return { { auraName = codes[1] or 0 }, { auraName = codes[2] or 0 }, { auraName = 0 } }
+    local codes, heal = spellFx[id], healFx[id]
+    if not codes and not heal then return end
+    codes = codes or {}
+    local t = { fx(codes[1]), fx(codes[2]), fx() }
+    if heal then t[1].effect, t[1].basePoints, t[1].baseDice, t[1].dieSides = 10, heal[1], heal[2], heal[3] end
+    return t
 end }
+
+-- NamPower (EVENTS.md): its events carry their values in order.
+function GetNampowerVersion() return 5, 0, 0 end
+function startHeal(caster, target, spell, ms) fire('SPELL_START_OTHER', 0, spell, UnitGUID(caster), UnitGUID(target), 0, ms or 2500, 0, 0) end
+function goHeal(caster, spell) fire('SPELL_GO_OTHER', 0, spell, UnitGUID(caster), '0x0', 0, 1, 0) end
+function healed(caster, target, spell, amount, crit) fire('SPELL_HEAL_BY_OTHER', UnitGUID(target), UnitGUID(caster), spell, amount, crit or 0, 0) end
+
+-- Ready check (Blizzard_RaidUI): DoReadyCheck asks, ConfirmReadyCheck answers.
+function hooksecurefunc(name, fn)
+    local old = _G[name]
+    _G[name] = function(...) local r = old(...); fn(...); return r end
+end
+leader, officer = true, false
+function IsRaidLeader() return leader end
+function IsRaidOfficer() return officer end
+function DoReadyCheck() hit('DoReadyCheck') end
+function ConfirmReadyCheck() end
 function delta(u, info) fire('UNIT_AURA_DELTA', u, info) end
 
 -- Colours (### C_ClassColor.GetClassColor returns RAID_CLASS_COLORS' own table).
