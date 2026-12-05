@@ -230,6 +230,42 @@ function GetSpellBaseCooldown(id) return baseCooldowns[id] end
 function castSpell(id) fire('UNIT_SPELLCAST_SUCCEEDED', 'player', 'Cast-' .. id, id) end
 GameTooltip = CreateFrame('GameTooltip', 'GameTooltip')
 function GameTooltip:SetOwner(owner) self.owner = owner end
+-- The dropdowns as ClassicAPI's menu system builds them (Menu/DropdownButton.lua;
+-- Auras' env): SetupMenu keeps the generator and, on a shown dropdown, runs it at
+-- once (DropdownButton.lua:254); `menu(dd)` gives its radios and buttons,
+-- `pick(dd, text)` chooses the one whose text starts with `text` (a button's icon
+-- markup comes first: pick by "|T" .. icon), `selected(dd)` the checked radio's text.
+function Widget:SetDefaultText(text) self.defaultText = text end
+function Widget:SetupMenu(generator)
+    self.generator = generator
+    if self:IsShown() then menu(self) end
+end
+function Widget:GenerateMenu() menu(self) end
+function menu(dd)
+    local items = {}
+    local root = {}
+    function root:CreateRadio(text, isSelected, setSelected, data)
+        items[#items + 1] = { text = text, checked = isSelected(data), pick = function() setSelected(data) end }
+    end
+    function root:CreateButton(text, onClick) items[#items + 1] = { text = text, pick = onClick } end
+    function root:CreateTitle(text) items[#items + 1] = { text = text, title = true } end
+    dd.generator(dd, root)
+    return items
+end
+function pick(dd, text)
+    for _, item in ipairs(menu(dd)) do
+        if not item.title and string.find(item.text, text, 1, true) then return item.pick() end
+    end
+    error('no menu item ' .. text)
+end
+function selected(dd)
+    for _, item in ipairs(menu(dd)) do if item.checked then return item.text end end
+end
+function menuTexts(dd)
+    local out = {}
+    for _, item in ipairs(menu(dd)) do out[#out + 1] = item.text end
+    return table.concat(out, '|')
+end
 function GameTooltip:SetText(text) self.lines = { text } end
 function GameTooltip:AddLine(text) table.insert(self.lines, text) end
 function tooltipText() return table.concat(GameTooltip.lines or {}, ' / ') end

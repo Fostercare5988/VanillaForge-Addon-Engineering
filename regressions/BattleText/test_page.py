@@ -10,8 +10,10 @@ from bt_env import load, CLAUDE_243
 PAGE = "settingsWindow.find('BattleText')"
 LINES = "settingsWindow.find('Lines')"
 DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "INTER", "icons": True,
-            "inDamage": True, "inMisses": True, "inHeals": True, "outDamage": True, "outMisses": True,
-            "outHeals": True, "minimum": 0, "merge": True, "auras": True, "combat": True, "power": True,
+            "inMelee": True, "inSpells": True, "inDots": True, "inMisses": True, "inHeals": True, "inHots": True,
+            "outMelee": True, "outSpells": True, "outDots": True, "outMisses": True, "outHeals": True,
+            "outHots": True, "minimum": 0, "hideOverheals": True, "merge": True, "auras": True, "combat": True,
+            "power": True,
             "combo": True, "progress": True, "honor": True, "kills": True,
             "manaGains": True, "alertWindfury": True, "alertLowHealth": False, "alertLowMana": True,
             "alertClearcasting": True, "alertReady": True, "alertCooldowns": False}
@@ -34,9 +36,10 @@ class Page(unittest.TestCase):
     def test_a_rogue_who_knows_riposte(self):
         lua = load(setup="known.Riposte = 'Interface\\\\Icons\\\\Ability_Warrior_Challange'")
         self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Ready alerts|Cooldowns ready|Minimap button")
-        self.assertEqual(rows(lua, LINES), "Hits on you|Damage|Misses|Heals|Your hits|Damage|Misses|Heals|Numbers|"
-                         "Hide numbers below|Merge like lines|Notices|Buffs and debuffs|Combat|Power|Combo points|"
-                         "XP and skill-ups|Honor and reputation|Killing blows")
+        self.assertEqual(rows(lua, LINES), "Hidden spells|Hits on you|Melee|Spells|Damage over time|Misses|Heals|"
+                         "Heals over time|Your hits|Melee|Spells|Damage over time|Misses|Heals|Heals over time|"
+                         "Numbers|Hide numbers below|Hide full overheals|Merge like lines|Notices|Buffs and debuffs|"
+                         "Combat|Power|Combo points|XP and skill-ups|Honor and reputation|Killing blows")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"BattleTextDB.{key}"), value, key)
             self.assertEqual(lua.eval(f"Settings.GetSetting('BattleText_{key}'):GetDefaultValue()"), value, key)
@@ -81,7 +84,7 @@ class FirstLogin(unittest.TestCase):
         lua = load(REAL.read_bytes().decode("utf-8", errors="replace"))
         keys = lua.eval("(function() local t = {} for k in pairs(BattleTextDB) do t[#t + 1] = k end "
                         "table.sort(t) return table.concat(t, ',') end)()")
-        self.assertEqual(keys, ",".join(sorted(DEFAULTS)))
+        self.assertEqual(keys, ",".join(sorted(list(DEFAULTS) + ["filters"])))
 
     def test_an_empty_file(self):
         lua = load("BattleTextDB = {}")

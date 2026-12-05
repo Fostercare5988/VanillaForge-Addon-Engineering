@@ -97,12 +97,20 @@ class Look(unittest.TestCase):
 
 
 class Lines(unittest.TestCase):
-    ROWS = (("inDamage", "cleu('SWING_DAMAGE', mob, you, 120, 0, 1)", "Incoming"),
+    ROWS = (("inMelee", "cleu('SWING_DAMAGE', mob, you, 120, 0, 1)", "Incoming"),
+            ("inSpells", "cleu('SPELL_DAMAGE', mob, you, 133, 'Fireball', 4, 300, 0, 4)", "Incoming"),
+            ("inSpells", "cleu('ENVIRONMENTAL_DAMAGE', nil, you, 'FALLING', 300, 0, 1)", "Incoming"),
+            ("inDots", "cleu('SPELL_PERIODIC_DAMAGE', mob, you, 172, 'Corruption', 32, 50, 0, 32)", "Incoming"),
             ("inMisses", "cleu('SWING_MISSED', mob, you, 'DODGE')", "Incoming"),
             ("inHeals", "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, 300, 0, 0)", "Incoming"),
-            ("outDamage", "cleu('SWING_DAMAGE', you, mob, 100, 0, 1)", "Outgoing"),
+            ("inHots", "cleu('SPELL_PERIODIC_HEAL', priest, you, 139, 'Renew', 2, 300, 0, 0)", "Incoming"),
+            ("outMelee", "cleu('SWING_DAMAGE', you, mob, 100, 0, 1)", "Outgoing"),
+            ("outSpells", "cleu('RANGE_DAMAGE', you, mob, 75, 'Auto Shot', 1, 100, 0, 1)", "Outgoing"),
+            ("outSpells", "cleu('SPELL_DAMAGE', you, mob, 7714, 'Fire Strike', 4, 4, 0, 4)", "Outgoing"),
+            ("outDots", "cleu('SPELL_PERIODIC_DAMAGE', you, mob, 172, 'Corruption', 32, 50, 0, 32)", "Outgoing"),
             ("outMisses", "cleu('SWING_MISSED', you, mob, 'PARRY')", "Outgoing"),
             ("outHeals", "cleu('SPELL_HEAL', you, priest, 2054, 'Heal', 2, 300, 0, 0)", "Outgoing"),
+            ("outHots", "cleu('SPELL_PERIODIC_HEAL', you, priest, 139, 'Renew', 2, 300, 0, 0)", "Outgoing"),
             ("auras", "cleu('SPELL_AURA_APPLIED', priest, you, 1243, 'Power Word: Fortitude', 2, 'BUFF')", "Notification"),
             ("combat", "fire('PLAYER_IN_COMBAT_CHANGED', true)", "Notification"),
             ("power", "cleu('SPELL_ENERGIZE', you, you, 2457, 'Thistle Tea', 1, 40, 3)", "Notification"),
@@ -116,6 +124,7 @@ class Lines(unittest.TestCase):
             self.assertNotEqual(says(lua, code, area), "", key)
             use(lua, key, "false")
             self.assertEqual(says(lua, code, area), "", key + " off")
+            use(lua, key, "true")
 
     def test_combo_points_for_a_rogue(self):
         lua = load(setup="targetGUID = '0xMOB' combo = 3")
