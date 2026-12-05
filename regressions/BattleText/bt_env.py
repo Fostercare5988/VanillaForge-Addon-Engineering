@@ -138,6 +138,8 @@ function Anim:SetTarget(r) self.target = r; return true end
 function Anim:SetFromAlpha(a) self.from = a end
 function Anim:SetToAlpha(a) self.to = a end
 function Anim:SetOffset(x, y) self.x, self.y = x, y end
+function Anim:SetCurveType(c) self.curve = c end
+function Widget:SetEnabled(on) self.enabled = on and true or false end
 function Anim:SetScaleFrom(x, y) self.scaleFrom = x end
 function Anim:SetScaleTo(x, y) self.scaleTo = x end
 function Anim:CreateControlPoint()

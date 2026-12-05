@@ -38,7 +38,7 @@ class Page(unittest.TestCase):
     def test_a_rogue_who_knows_riposte(self):
         lua = load(setup="known.Riposte = 'Interface\\\\Icons\\\\Ability_Warrior_Challange'")
         self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Ready alerts|Cooldowns ready|Minimap button")
-        self.assertEqual(rows(lua, LINES), "Each line|Hidden spells|Spells|Hits on you|Melee|Spells|Damage over time|Misses|Heals|"
+        self.assertEqual(rows(lua, LINES), "Each line|Areas|Hidden spells|Spells|Hits on you|Melee|Spells|Damage over time|Misses|Heals|"
                          "Heals over time|Your hits|Melee|Spells|Damage over time|Misses|Heals|Heals over time|"
                          "Numbers|Hide damage below|Hide heals below|Hide power below|Number style|Overkill|"
                          "Hide full overheals|Collect ticks|Damage over time|Heals over time|Power gains|Merge like lines|Partial effects|Absorbed|Blocked|Resisted|Crushing|"
