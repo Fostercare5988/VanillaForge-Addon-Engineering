@@ -47,6 +47,13 @@ polling.
   others. Make every movable named frame while the addon loads, or its place is never saved;
   a frame the client still loses saves its own place (`SetDontSavePosition`; AutoBG's queue
   bars, 2026-11-23). Tests fill the kit's `layoutCache`.
+- **KP-67 A timer that finds itself a little early gives up.** GetTime() reads the clock
+  live (ClassicAPI API.md "GetTimeCached()"), so a timer set from an event late in a frame
+  can run a few ms short by GetTime(). A callback that checks the clock and returns leaves
+  no timer behind: ThreatMeter stopped asking, UnitFrames' buffs stopped flashing and a
+  missed cast stop left the bar up (2026-12-05). Know a timer by its request (a count, a
+  token, one cancellable handle), not by the clock, and when it is short, wait the rest.
+  The kit reads `eventLag` (20 ms) late during events and runs each timer at its own time.
 
 ## Cost
 
