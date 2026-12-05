@@ -236,6 +236,20 @@ function GameTooltip:SetOwner(owner) self.owner = owner end
 -- `pick(dd, text)` chooses the one whose text starts with `text` (a button's icon
 -- markup comes first: pick by "|T" .. icon), `selected(dd)` the checked radio's text.
 function Widget:SetDefaultText(text) self.defaultText = text end
+-- The number helpers (### BreakUpLargeNumbers, ### AbbreviateNumbers), whole numbers only.
+function BreakUpLargeNumbers(n)
+    local s = tostring(math.floor(n))
+    while true do
+        local done
+        s, done = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
+        if done == 0 then return s end
+    end
+end
+function AbbreviateNumbers(n)
+    if n >= 10000 then return math.floor(n / 1000) .. "K" end
+    if n >= 1000 then return (math.floor(n / 100) / 10) .. "K" end
+    return tostring(n)
+end
 function Widget:SetupMenu(generator)
     self.generator = generator
     if self:IsShown() then menu(self) end

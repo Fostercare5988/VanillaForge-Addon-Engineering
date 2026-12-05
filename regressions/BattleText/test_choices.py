@@ -134,13 +134,50 @@ class Lines(unittest.TestCase):
 
 
 class Numbers(unittest.TestCase):
-    def test_hide_numbers_below(self):
+    def test_hide_numbers_below_by_damage_heals_and_power(self):
         lua = load()
-        use(lua, "minimum", 100)
-        self.assertEqual(says(lua, "cleu('SWING_DAMAGE', mob, you, 99, 0, 1) cleu('SWING_DAMAGE', you, mob, 50, 0, 1) "
-                                   "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, 80, 0, 0)"), "")
+        use(lua, "minDamage", 100)
+        self.assertEqual(says(lua, "cleu('SWING_DAMAGE', mob, you, 99, 0, 1) cleu('SWING_DAMAGE', you, mob, 50, 0, 1)"), "")
         self.assertEqual(says(lua, "cleu('SWING_DAMAGE', you, mob, 100, 0, 1) cleu('SWING_MISSED', mob, you, 'DODGE')"),
                          "100|Dodge!", "a miss has no number")
+        self.assertEqual(says(lua, "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, 80, 0, 0)"), "+80 (Halfwit)")
+        use(lua, "minHeals", 100)
+        self.assertEqual(says(lua, "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, 80, 0, 0)"), "")
+        self.assertEqual(says(lua, "cleu('SPELL_ENERGIZE', you, you, 2457, 'Thistle Tea', 1, 20, 3)"), "+20 Energy")
+        use(lua, "minPower", 25)
+        self.assertEqual(says(lua, "cleu('SPELL_ENERGIZE', you, you, 2457, 'Thistle Tea', 1, 20, 3)"), "")
+        self.assertEqual(says(lua, "cleu('SPELL_ENERGIZE', you, you, 2457, 'Thistle Tea', 1, 40, 3)"), "+40 Energy")
+
+    def test_number_styles(self):
+        lua = load()
+        hit = "cleu('SPELL_DAMAGE', you, mob, 133, 'Fireball', 4, 12345, 0, 4)"
+        self.assertEqual(says(lua, hit), "|cffFF444412345|r")
+        use(lua, "numbers", "'group'")
+        self.assertEqual(says(lua, hit), "|cffFF444412,345|r")
+        use(lua, "numbers", "'short'")
+        self.assertEqual(says(lua, hit), "|cffFF444412K|r")
+        self.assertEqual(says(lua, "cleu('SWING_DAMAGE', you, mob, 1234, 0, 1)"), "1.2K")
+
+    def test_overkill(self):
+        lua = load()
+        kill = "cleu('SWING_DAMAGE', you, mob, 500, 300, 1)"
+        self.assertEqual(says(lua, kill), "500")
+        use(lua, "overkill", "true")
+        self.assertEqual(says(lua, kill), "500|cffFF6060 (300 overkill)|r")
+        self.assertEqual(says(lua, "cleu('SPELL_DAMAGE', you, mob, 1752, 'Sinister Strike', 1, 90, 40, 1)"),
+                         "90|cffFF6060 (40 overkill)|r")
+        self.assertEqual(says(lua, "cleu('SWING_DAMAGE', you, mob, 500, 0, 1)"), "500")
+
+    def test_each_trailer_has_its_switch(self):
+        lua = load()
+        resisted = "cleu('SPELL_DAMAGE', mob, you, 133, 'Fireball', 4, 200, 0, 4, 60)"
+        self.assertIn("resisted", says(lua, resisted))
+        use(lua, "tailResist", "false")
+        self.assertEqual(says(lua, resisted), RED + "|cffFF4444200|r")
+        heal = "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, 300, 120, 0)"
+        self.assertIn("<120>", says(lua, heal))
+        use(lua, "tailOverheal", "false")
+        self.assertEqual(says(lua, heal), "+180 (Halfwit)")
 
     def test_merge_off_shows_each_at_once(self):
         lua = load()

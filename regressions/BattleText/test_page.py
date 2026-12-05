@@ -12,7 +12,9 @@ LINES = "settingsWindow.find('Lines')"
 DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "INTER", "icons": True,
             "inMelee": True, "inSpells": True, "inDots": True, "inMisses": True, "inHeals": True, "inHots": True,
             "outMelee": True, "outSpells": True, "outDots": True, "outMisses": True, "outHeals": True,
-            "outHots": True, "minimum": 0, "hideOverheals": True, "merge": True, "auras": True, "combat": True,
+            "outHots": True, "minDamage": 0, "minHeals": 0, "minPower": 0, "numbers": "plain", "overkill": False,
+            "tailAbsorb": True, "tailBlock": True, "tailResist": True, "tailCrushing": True, "tailGlancing": True,
+            "tailOverheal": True, "hideOverheals": True, "merge": True, "auras": True, "combat": True,
             "power": True,
             "combo": True, "progress": True, "honor": True, "kills": True,
             "manaGains": True, "alertWindfury": True, "alertLowHealth": False, "alertLowMana": True,
@@ -38,7 +40,9 @@ class Page(unittest.TestCase):
         self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Ready alerts|Cooldowns ready|Minimap button")
         self.assertEqual(rows(lua, LINES), "Hidden spells|Hits on you|Melee|Spells|Damage over time|Misses|Heals|"
                          "Heals over time|Your hits|Melee|Spells|Damage over time|Misses|Heals|Heals over time|"
-                         "Numbers|Hide numbers below|Hide full overheals|Merge like lines|Notices|Buffs and debuffs|"
+                         "Numbers|Hide damage below|Hide heals below|Hide power below|Number style|Overkill|"
+                         "Hide full overheals|Merge like lines|Partial effects|Absorbed|Blocked|Resisted|Crushing|"
+                         "Glancing|Overheal|Notices|Buffs and debuffs|"
                          "Combat|Power|Combo points|XP and skill-ups|Honor and reputation|Killing blows")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"BattleTextDB.{key}"), value, key)
