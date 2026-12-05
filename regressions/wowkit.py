@@ -41,7 +41,9 @@ What the kit models, and the evidence:
   IsCancelled; a timer or ticker callback gets its handle, After's gets
   nothing), each with the clock at its own due time, then OnUpdate on every
   visible frame with the elapsed time as `arg1` and the second argument, the
-  way the client does once per frame. A timer made while timers run and due
+  way the client does once per frame. A callback's error goes to
+  `geterrorhandler()` and the other timers still run (ClassicAPI's C_Timer);
+  with no handler defined it reaches the test. A timer made while timers run and due
   within 1 ms waits for the next step (the client's next frame). GetTime()
   reads the clock live (ClassicAPI API.md "GetTimeCached()"): while an event
   is handled it reads `eventLag` (0.02 s) past `now`, as late in a frame, so a
@@ -415,7 +417,13 @@ local function dueTimers()
             seq = seq + 1
             t.at, t.seq, t.made, t.run = t.at + t.seconds, seq, from, run
         end
-        t.fn(t.arg)
+        -- ClassicAPI: "An error in `callback` goes to the error handler. The other
+        -- timers still run." A suite with no handler gets the error itself.
+        local ok, err = pcall(t.fn, t.arg)
+        if not ok then
+            if not geterrorhandler then running = false; error(err, 0) end
+            geterrorhandler()(err)
+        end
     end
 end
 runTimers = dueTimers
