@@ -80,23 +80,23 @@ class Window(unittest.TestCase):
         self.lua = load("BattleTextDB = { filters = {} }")
 
     def type(self, text):
-        self.lua.execute(f"BattleTextFiltersName:SetText('{text}') "
-                         "BattleTextFiltersName:GetScript('OnEnterPressed')()")
+        self.lua.execute(f"BattleTextHiddenName:SetText('{text}') "
+                         "BattleTextHiddenName:GetScript('OnEnterPressed')()")
 
     def test_bt_filters_and_the_lines_page_open_it(self):
         lua = self.lua
-        self.assertFalse(lua.eval("BattleTextFilters:IsShown()"))
+        self.assertFalse(lua.eval("BattleTextWindow:IsShown()"))
         lua.execute("SlashCmdList.BATTLETEXT(' filters ')")
-        self.assertTrue(lua.eval("BattleTextFilters:IsShown()"))
-        lua.execute("BattleTextFilters:Hide() settingsWindow.click(settingsWindow.row("
+        self.assertTrue(lua.eval("BattleTextWindow:IsShown()"))
+        lua.execute("BattleTextWindow:Hide() settingsWindow.click(settingsWindow.row("
                     "settingsWindow.find('Lines'), 'Hidden spells'))")
-        self.assertTrue(lua.eval("BattleTextFilters:IsShown()"))
-        self.assertIn("BattleTextFilters", lua.eval("table.concat(UISpecialFrames, ',')").split(","))
+        self.assertTrue(lua.eval("BattleTextWindow:IsShown()"))
+        self.assertIn("BattleTextWindow", lua.eval("table.concat(UISpecialFrames, ',')").split(","))
 
     def test_a_typed_name_hides_at_once_and_twice_is_once(self):
         lua = self.lua
         self.assertNotEqual(says(lua, FIRE_STRIKE_OUT), "")  # worked out once, then remembered
-        lua.execute("__addon_ns.Filters()")
+        lua.execute("__addon_ns.Window('hidden')")
         self.type("  fire strike ")
         self.type("Fire Strike")
         self.assertEqual(names(lua), "fire strike=all")
@@ -106,7 +106,7 @@ class Window(unittest.TestCase):
     def test_a_typed_spell_id_takes_its_name(self):
         lua = self.lua
         lua.execute("spellNames[6774] = 'Slice and Dice' icons[6774] = 'Interface\\\\Icons\\\\Ability_Rogue_SliceDice'"
-                    " __addon_ns.Filters()")
+                    " __addon_ns.Window('hidden')")
         self.type("6774")
         self.type("999999")
         self.assertEqual(names(lua), "Slice and Dice=all")
@@ -118,7 +118,7 @@ class Window(unittest.TestCase):
         lua.execute(r"icons[7714] = 'Interface\\Icons\\Spell_Shadow_ShadowBolt'")
         says(lua, FIRE_STRIKE_OUT + " cleu('SPELL_DAMAGE', you, mob, 133, 'Fireball', 4, 300, 0, 4) "
              + FIRE_STRIKE_OUT + " cleu('SWING_DAMAGE', you, mob, 100, 0, 1)")
-        lua.execute("__addon_ns.Filters()")
+        lua.execute("__addon_ns.Window('hidden')")
         recent = "__addon_ns.menus.recent"
         self.assertEqual(lua.eval(f"menuTexts({recent})"),
                          "|TInterface\\Icons\\Spell_Fire_FlameBolt:16:16|t Fireball|"
@@ -138,7 +138,7 @@ class Window(unittest.TestCase):
 
     def test_the_place_menu_and_remove(self):
         lua = self.lua
-        lua.execute("__addon_ns.Filters()")
+        lua.execute("__addon_ns.Window('hidden')")
         self.type("Fire Strike")
         where = "__addon_ns.filterLines[1].where"
         self.assertEqual(lua.eval(f"selected({where})"), "Everywhere")
@@ -155,10 +155,10 @@ class Window(unittest.TestCase):
     def test_a_long_list_scrolls(self):
         lua = self.lua
         lua.execute("for i = 1, 15 do table.insert(BattleTextDB.filters, { name = 'Spell ' .. i, where = 'all' }) end "
-                    "__addon_ns.Filters()")
+                    "__addon_ns.Window('hidden')")
         self.assertEqual(shown_lines(lua).split(",")[0], "Spell 1")
         self.assertEqual(len(shown_lines(lua).split(",")), 12)
-        lua.execute("BattleTextFilters:GetScript('OnMouseWheel')(BattleTextFilters, -1)")
+        lua.execute("run(__addon_ns.filterLines[1].parent, 'OnMouseWheel', -1)")
         self.assertEqual(shown_lines(lua).split(",")[0], "Spell 2")
         self.type("Spell 16")
         self.assertEqual(shown_lines(lua).split(",")[-1], "Spell 16")

@@ -132,7 +132,11 @@ class Garbage(unittest.TestCase):
         lua = load(setup="playerClass = 'MAGE' players['0xPRIEST'] = 'PRIEST'")
         lua.execute("C_Timer.After = function(_, fn) due = fn end "
                     "function window() local f = due; due = nil; if f then f() end end")
-        code = ("k = k or 100000 collectgarbage('collect') collectgarbage('stop') "
+        # The string table is grown first (strings kept alive), so a resize of it, which
+        # lands wherever the count of strings crosses a power of two, is not charged to
+        # the lines (the window's frames moved one into the measure, 2026-12-05).
+        code = ("k = k or 100000 collectgarbage('collect') "
+                "keep = {} for i = 1, 8192 do keep[i] = 'pad' .. i end collectgarbage('stop') "
                 "before, own, lines = collectgarbage('count'), 0, 0 "
                 "for i = 1, {n} do k = k + 10 "
                 "cleu('SPELL_DAMAGE', you, mob, 133, 'Fireball', 4, k, 0, 4, nil, nil, nil, 1) "
