@@ -29,9 +29,9 @@ class Roster(unittest.TestCase):
         self.assertEqual(lua.eval("shown(1, 1)"), "Claude")
         self.assertEqual(lua.eval("shown(1, 2)"), "Bob")
         self.assertEqual(lua.eval("shown(3, 1)"), "Ann")
-        self.assertEqual(lua.eval("(select(4, btn(3, 1):GetPoint()))"), 2 * (58 + 2))
+        self.assertEqual(lua.eval("(select(4, btn(3, 1):GetPoint()))"), 2 * (58 + 3))
         self.assertEqual(lua.eval("(select(5, btn(1, 2):GetPoint()))"), -(35 + 3))
-        self.assertEqual(lua.eval("grid():GetWidth()"), 3 * 60 - 2,
+        self.assertEqual(lua.eval("grid():GetWidth()"), 3 * 61 - 3,
                          "as wide as the last group in use (review 2026-11-18): the handle covers no empty columns")
 
     def test_a_pass_with_nothing_changed_registers_and_lays_out_nothing(self):
@@ -49,7 +49,7 @@ class Roster(unittest.TestCase):
         self.assertEqual(lua.eval("count('Scale') + count('Point')"), 0)
         lua.execute("member('raid4', 'Cid', 'DRUID'); raid[4] = { group = 2 }; fire('GROUP_ROSTER_UPDATE'); runTimers()")
         self.assertEqual(lua.eval("unitsOf('UNIT_HEALTH')"), "raid1,raid2,raid3,raid4", "a new member is listened to")
-        lua.execute("settingsWindow.use('RaidFrames_aggro', false)")
+        lua.execute("settingsWindow.use('RaidFrames_raid_aggro', 'OFF')")
         self.assertIsNone(lua.eval("grid().events.UNIT_TARGET"), "a page row registers again")
 
     def test_a_roster_change_rebuilds_only_the_changed_buttons(self):
@@ -112,7 +112,7 @@ class Events(unittest.TestCase):
 
     def test_at_rest_solo_only_the_roster_events(self):
         lua = load()
-        self.assertEqual(lua.eval("listening(grid())"), "GROUP_ROSTER_UPDATE,PLAYER_ENTERING_WORLD")
+        self.assertEqual(lua.eval("listening(grid())"), "GROUP_ROSTER_UPDATE,PLAYER_ENTERING_WORLD,ZONE_CHANGED_NEW_AREA")
         self.assertEqual(lua.eval("liveTimers and liveTimers() or #timers"), 0)
         self.assertIsNone(lua.eval("(function() for _, w in ipairs(widgets) do "
                                    "if w.scripts.OnUpdate then return tostring(w.name) end end end)()"),
@@ -145,7 +145,7 @@ class Health(unittest.TestCase):
         self.assertEqual(lua.eval("(select(3, btn(1, 2).nameText:GetPoint()))"), "CENTER")
         self.assertEqual(lua.eval("(select(1, btn(1, 2).hp:GetPoint()))"), "TOP")
         self.assertEqual(lua.eval("btn(1, 2).nameText.fontSize"), 10)
-        lua.execute("settingsWindow.use('RaidFrames_textSize', 12)")
+        lua.execute("settingsWindow.use('RaidFrames_party_textSize', 12)")
         self.assertEqual(lua.eval("btn(1, 2).nameText.fontSize"), 12)
         self.assertEqual(lua.eval("btn(1, 2).hp.fontSize"), 11)
 
@@ -153,11 +153,11 @@ class Health(unittest.TestCase):
         lua = in_party()
         lua.execute("members.party1.hp = 2550; fire('UNIT_HEALTH', 'party1')")
         self.assertEqual(lua.eval("btn(1, 2).hp.text"), "-450")
-        lua.execute("settingsWindow.use('RaidFrames_healthText', 'PERCENT')")
+        lua.execute("settingsWindow.use('RaidFrames_party_healthText', 'PERCENT')")
         self.assertEqual(lua.eval("btn(1, 2).hp.text"), "85%")
         lua.execute("members.party1.hp = 3000; fire('UNIT_HEALTH', 'party1')")
         self.assertEqual(lua.eval("btn(1, 2).hp.text"), "", "nothing at full health")
-        lua.execute("settingsWindow.use('RaidFrames_healthText', 'NONE')")
+        lua.execute("settingsWindow.use('RaidFrames_party_healthText', 'NONE')")
         lua.execute("members.party1.hp = 10; fire('UNIT_HEALTH', 'party1')")
         self.assertEqual(lua.eval("btn(1, 2).hp.text"), "")
         lua.execute("members.party1.dead = true; fire('UNIT_HEALTH', 'party1')")
@@ -184,7 +184,7 @@ class Health(unittest.TestCase):
         self.assertIn("Dead", lua.eval("btn(1, 2).hp.text"), "the cast stopped")
 
     def test_power_and_its_colour(self):
-        lua = in_party("RaidFramesDB = { powerBar = 'ALL' }")
+        lua = in_party("RaidFramesDB = { places = { party = { powerBar = 'ALL' } } }")
         lua.execute("members.party1.power, members.party1.mana, members.party1.maxMana = 3, 40, 100")
         lua.execute("fire('UNIT_DISPLAYPOWER', 'party1')")
         self.assertEqual(lua.eval("btn(1, 2).power:GetValue()"), 40)
@@ -200,14 +200,14 @@ class Health(unittest.TestCase):
         self.assertEqual(lua.eval("btn(1, 2).health:GetHeight()"), 35 - 2 - 4)
         lua.execute("members.party1.power = 3; fire('UNIT_DISPLAYPOWER', 'party1')")
         self.assertFalse(lua.eval("btn(1, 2).power:IsShown()"), "a druid in cat form loses the bar")
-        lua.execute("members.party1.power = 0; settingsWindow.use('RaidFrames_powerBar', 'NONE')")
+        lua.execute("members.party1.power = 0; settingsWindow.use('RaidFrames_party_powerBar', 'NONE')")
         self.assertFalse(lua.eval("btn(1, 2).power:IsShown()"))
-        lua.execute("settingsWindow.use('RaidFrames_powerBar', 'ALL')")
+        lua.execute("settingsWindow.use('RaidFrames_party_powerBar', 'ALL')")
         self.assertTrue(lua.eval("btn(1, 1).power:IsShown()"))
 
     def test_another_power_than_the_bars_changes_nothing(self):
         # ClassicAPI 1.23.1: the player's combo points fire UNIT_POWER_UPDATE with "COMBO_POINTS".
-        lua = in_party("RaidFramesDB = { powerBar = 'ALL' }")
+        lua = in_party("RaidFramesDB = { places = { party = { powerBar = 'ALL' } } }")
         lua.execute("members.player.power = 3; fire('UNIT_DISPLAYPOWER', 'player')")
         lua.execute("members.player.mana = 10; fire('UNIT_POWER_UPDATE', 'player', 'COMBO_POINTS')")
         self.assertNotEqual(lua.eval("btn(1, 1).power:GetValue()"), 10, "no redraw for combo points")
@@ -283,15 +283,27 @@ class Aggro(unittest.TestCase):
     def test_off_stops_listening_and_hides_the_strip(self):
         lua = in_party()
         lua.execute("plate(1, 'Ogre', 'party2')")
-        lua.execute("settingsWindow.use('RaidFrames_aggro', false)")
+        lua.execute("settingsWindow.use('RaidFrames_party_aggro', 'OFF')")
         self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"))
         for e in ("UNIT_TARGET", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED"):
             self.assertIsNone(lua.eval(f"grid().events.{e}"), e)
         lua.execute("unplate(1); member('target', 'Ogre', 'WARRIOR', { enemy = true })")
         lua.execute("members.targettarget = members.party2; fire('PLAYER_TARGET_CHANGED')")
         self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"), "your target's target is not read either")
-        lua.execute("settingsWindow.use('RaidFrames_aggro', true)")
+        lua.execute("settingsWindow.use('RaidFrames_party_aggro', 'STRIP')")
         self.assertTrue(lua.eval("btn(1, 3).aggro:IsShown()"), "on again: the plates up now are read")
+
+    def test_or_as_a_count(self):
+        # 1.5.0 (the design of 2026-12-06, after Cell's target counter): how many
+        # enemies in view attack the member, in red on the left.
+        lua = in_party("RaidFramesDB = { places = { party = { aggro = 'COUNT' } } }")
+        lua.execute("plate(1, 'Ogre', 'party2'); plate(2, 'Troll', 'party2')")
+        self.assertEqual(lua.eval("btn(1, 3).attackers.text"), "2")
+        self.assertFalse(lua.eval("btn(1, 3).aggro:IsShown()"), "no strip beside the count")
+        lua.execute("unplate(1)")
+        self.assertEqual(lua.eval("btn(1, 3).attackers.text"), "1")
+        lua.execute("unplate(2)")
+        self.assertEqual(lua.eval("btn(1, 3).attackers.text"), "")
 
 
 class Target(unittest.TestCase):
@@ -310,7 +322,7 @@ class Target(unittest.TestCase):
         self.assertEqual(self.border(lua, 3), 0)
 
     def test_with_the_aggro_strip_off_too_and_through_a_roster_change(self):
-        lua = in_party("RaidFramesDB = { aggro = false }")
+        lua = in_party("RaidFramesDB = { places = { party = { aggro = 'OFF' } } }")
         lua.execute("members.target = members.party2; fire('PLAYER_TARGET_CHANGED')")
         self.assertEqual(self.border(lua, 3), 1)
         lua.execute("party = { 'Bob' }; members.party1 = members.party2; members.party2 = nil")
@@ -332,7 +344,7 @@ class Marks(unittest.TestCase):
 
 
 class Moving(unittest.TestCase):
-    def test_ctrl_shift_shows_the_handle_and_a_drag_is_the_clients_to_save(self):
+    def test_ctrl_shift_shows_the_handle_and_a_drag_is_the_places_spot(self):
         lua = in_party()
         handle = "(function() for _, w in ipairs(widgets) do if w.parent == grid() and w.strata == nil and w.scripts.OnMouseDown then return w end end end)()"
         lua.execute(f"H = {handle}")
@@ -343,7 +355,9 @@ class Moving(unittest.TestCase):
         lua.execute("press(nil, 1)")
         self.assertFalse(lua.eval("H:IsShown()"))
         self.assertIsNone(lua.eval("grid().moving"))
-        self.assertTrue(lua.eval("grid():IsUserPlaced()"))
+        self.assertFalse(lua.eval("grid():IsUserPlaced()"), "the place keeps the spot, not the client")
+        self.assertEqual(lua.eval("RaidFramesDB.places.party.at[1]"), 100 * 1.05)
+        self.assertIsNone(lua.eval("RaidFramesDB.places.raid.at"), "only the place in use")
 
     def test_solo_nothing_listens_for_the_keys(self):
         lua = load()
@@ -353,12 +367,32 @@ class Moving(unittest.TestCase):
 class FirstLogin(unittest.TestCase):
     def test_the_grid_placed_by_hand_waits_for_the_client(self):
         # The client puts the grid back after PLAYER_ENTERING_WORLD at a first
-        # login (ActionBars, 2026-11-17).
+        # login (ActionBars, 2026-11-17). Until then the spot is the client's.
         lua = in_party(setup="layoutCache.RaidFramesMain = { 300, -200 }")
         self.assertEqual(lua.eval("shown(1, 2)"), "Ann")
-        lua.execute("settingsWindow.use('RaidFrames_scale', 1.3)")
+        self.assertIsNone(lua.eval("grid():GetLeft()"), "not anchored by us before the client")
+        self.assertIsNone(lua.eval("RaidFramesDB.places.party.at"))
+        lua.execute("settingsWindow.use('RaidFrames_party_scale', 1.3)")
         lua.execute("step(0)")
         self.assertEqual(lua.eval("grid():GetLeft()"), 300)
+
+    def test_its_spot_from_14_becomes_every_places_spot(self):
+        # 1.5.0: the spot is each place's; 1.4's, in layout-cache.txt, starts them all.
+        lua = in_party(setup="layoutCache.RaidFramesMain = { 300, -200 }")
+        lua.execute("step(0); fire('GROUP_ROSTER_UPDATE'); runTimers()")
+        for place in ("party", "raid", "bg", "av", "arena"):
+            self.assertEqual(lua.eval(f"RaidFramesDB.places.{place}.at[1]"), 300 * 1.05, place)
+            self.assertEqual(lua.eval(f"RaidFramesDB.places.{place}.at[2]"), 568 * 1.05, place)
+        self.assertFalse(lua.eval("grid():IsUserPlaced()"), "the client keeps it no more")
+        self.assertEqual(lua.eval("(select(4, grid():GetPoint()))"), 300)
+
+    def test_a_drag_before_any_pass_keeps_14s_spot_for_the_other_places(self):
+        lua = in_party(setup="layoutCache.RaidFramesMain = { 300, -200 }")
+        lua.execute("step(0); press(1, 1)")
+        lua.execute("H = (function() for _, w in ipairs(widgets) do if w.parent == grid() and w.scripts.OnMouseDown then return w end end end)()")
+        lua.execute("run(H, 'OnMouseDown'); grid().left = 400; run(H, 'OnMouseUp')")
+        self.assertEqual(lua.eval("RaidFramesDB.places.party.at[1]"), 400 * 1.05, "the dragged place: the new spot")
+        self.assertEqual(lua.eval("RaidFramesDB.places.raid.at[1]"), 300 * 1.05, "the others: 1.4's")
 
 
 if __name__ == "__main__":

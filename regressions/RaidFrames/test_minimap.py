@@ -1,8 +1,8 @@
 """RaidFrames 1.2.0: the minimap button (the user's choice, 2026-11-29). A click opens
-its menu: Use the grid through the page, the party and raid previews while the grid
-is on, a ready check for a raid's leader or assistant, Settings; a right-click opens
-the page; a drag saves the angle; the page's switch hides it, and it shows from the
-first login.
+its menu: Use the grid through the page, the preview of the place you are in while
+the grid is on (1.5.0), a ready check for a raid's leader or assistant, Settings; a
+right-click opens the page of the place you are in; a drag saves the angle; the
+page's switch hides it, and it shows from the first login.
 """
 import unittest
 from fr_env import load, in_raid
@@ -18,13 +18,12 @@ def open_menu(lua):
 
 
 class Menu(unittest.TestCase):
-    def test_the_grid_and_its_previews(self):
+    def test_the_grid_and_the_preview_of_this_place(self):
         lua = load(setup=LEADS)
-        self.assertEqual(open_menu(lua), "RaidFrames|Use the grid|Party preview|Raid preview|-|Settings")
+        self.assertEqual(open_menu(lua), "RaidFrames|Use the grid|Party preview|-|Settings")
         lua.execute("menu:item('Party preview'):pick()")
         open_menu(lua)
         self.assertTrue(lua.eval("menu:item('Party preview'):selected()"))
-        self.assertFalse(lua.eval("menu:item('Raid preview'):selected()"))
         lua.execute("menu:item('Party preview'):pick()")
         self.assertIsNone(lua.eval("__addon_ns.Previewing()"), "a second pick ends it")
         open_menu(lua)
@@ -38,6 +37,7 @@ class Menu(unittest.TestCase):
         self.assertNotIn("Ready check", open_menu(lua), "a plain member")
         lua.execute("officer = true")
         self.assertIn("Ready check", open_menu(lua))
+        self.assertIn("Raid preview", open_menu(lua), "in a raid, the raid's preview")
         lua.execute("menu:item('Ready check'):pick()")
         self.assertEqual(lua.eval("checks"), 1)
         lua.execute("officer, leader = false, true")
@@ -47,9 +47,9 @@ class Menu(unittest.TestCase):
         lua = load(setup=LEADS)
         open_menu(lua)
         lua.execute("menu:item('Settings'):pick()")
-        self.assertEqual(lua.eval("settingsWindow.opened:GetName()"), "RaidFrames")
+        self.assertEqual(lua.eval("settingsWindow.opened:GetName()"), "Party")
         lua.execute("settingsWindow.opened = nil RaidFrames_Minimap:Click('RightButton')")
-        self.assertEqual(lua.eval("settingsWindow.opened:GetName()"), "RaidFrames")
+        self.assertEqual(lua.eval("settingsWindow.opened:GetName()"), "Party")
 
 
 class Button(unittest.TestCase):

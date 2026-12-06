@@ -12,7 +12,9 @@ C_Spell.GetSpellEffectInfo gives three effects with their aura codes. The
 client's group grid follows FrameXML Turtle_GroupUI.lua: GroupFrame listens
 to PLAYER_ENTERING_WORLD, its member frames to nine unit events, and
 GroupFrame_Toggle registers its events and shows it when GROUP_ENABLED is
-"1". Enemies in view are your target and
+"1". The place: GetInstanceInfo's name and type, IsInInstance,
+IsActiveBattlefieldArena and the zone text (`where(...)`), and combat
+(`combat(on)`). Enemies in view are your target and
 the nameplates (nameplateN), whose targets chain (nameplateNtarget) and
 whose UNIT_TARGET and NAME_PLATE_UNIT_* events say when one changes. The
 mocks do not prove drawing, the client's saved positions, or when the
@@ -114,6 +116,23 @@ function unplate(i)
     fire('NAME_PLATE_UNIT_REMOVED', 'nameplate' .. i)
     members['nameplate' .. i], members['nameplate' .. i .. 'target'] = nil, nil
 end
+-- Where you are (### GetInstanceInfo): where(name, kind, arena, zoneText) moves you
+-- there and fires the zone's event. Open world by default.
+place = { name = 'Kalimdor', kind = 'none', text = 'Orgrimmar' }
+function GetInstanceInfo() return place.name, place.kind, 1, 'Normal', 0, 0, false, 1, 0 end
+function IsInInstance() return place.kind ~= 'none' and 1 or nil, place.kind end
+function IsActiveBattlefieldArena() return place.arena and 1 or nil, nil end
+function GetRealZoneText() return place.text end
+function where(name, kind, arena, text)
+    place = { name = name, kind = kind, arena = arena, text = text or name }
+    fire('ZONE_CHANGED_NEW_AREA'); runTimers()
+end
+fighting = false
+function UnitAffectingCombat(u) return u == 'player' and fighting and 1 or nil end
+function combat(on)
+    fighting = on
+    fire(on and 'PLAYER_REGEN_DISABLED' or 'PLAYER_REGEN_ENABLED'); runTimers()
+end
 -- ClassicAPI's Settings window frame (Settings/Blizzard_SettingsPanel.xml).
 SettingsPanel = CreateFrame('Frame', 'SettingsPanel'); SettingsPanel:Hide()
 
@@ -136,14 +155,19 @@ auras = {}
 local function list(u, f) auras[u] = auras[u] or { HELPFUL = {}, HARMFUL = {} }; return auras[u][f] end
 function aura(u, f, t) local l = list(u, f); l[#l + 1] = t; t.instance = t.instance or (#l + (f == 'HARMFUL' and 100 or 0)); return t end
 C_UnitAuras = {
-    -- RAID on debuffs: only those you can dispel (an aura's `yours`).
+    -- RAID on debuffs: only those you can dispel (an aura's `yours`); DISPELLABLE:
+    -- those with a dispel type; CROWD_CONTROL: an aura's `cc` (### Filter parsing).
     GetAuraSlots = function(u, f, max, token, out)
         f = f or 'HELPFUL'
         local harmful, raid = string.find(f, 'HARMFUL') ~= nil, string.find(f, 'RAID') ~= nil
-        if not raid then hit('GetAuraSlots') end
+        local dispellable, cc = string.find(f, 'DISPELLABLE') ~= nil, string.find(f, 'CROWD_CONTROL') ~= nil
+        if not raid and not cc then hit('GetAuraSlots') end
         local l, n = list(u, harmful and 'HARMFUL' or 'HELPFUL'), 0
         for i = 1, #l do
-            if not raid or l[i].yours then n = n + 1; out[n] = (harmful and 1000 or 0) + i end
+            local a = l[i]
+            if (not raid or a.yours) and (not dispellable or a.dispel) and (not cc or a.cc) then
+                n = n + 1; out[n] = (harmful and 1000 or 0) + i
+            end
         end
         for i = n + 1, #out do out[i] = nil end
         out.n = n
@@ -169,10 +193,15 @@ C_UnitAuras = {
         end
     end,
 }
--- spellFx[id] = { aura codes... }; healFx[id] = { basePoints, baseDice, dieSides }:
--- a heal effect (code 10) in the first slot.
-spellFx, healFx = {}, {}
-local function fx(auraName) return { effect = 0, auraName = auraName or 0, basePoints = 0, baseDice = 0, dieSides = 0 } end
+-- spellFx[id] = { aura codes... } (a code may be { code, points, misc }); healFx[id] =
+-- { basePoints, baseDice, dieSides }: a heal effect (code 10) in the first slot.
+-- passive[id], selfBuff[id]: ### C_Spell.IsSpellPassive, C_Spell.IsSelfBuff.
+spellFx, healFx, passive, selfBuff = {}, {}, {}, {}
+local function fx(code)
+    local points, misc = 0, 0
+    if type(code) == 'table' then code, points, misc = code[1], code[2], code[3] end
+    return { effect = 0, auraName = code or 0, basePoints = points or 0, baseDice = 0, dieSides = 0, miscValue = misc or 0 }
+end
 C_Spell = { GetSpellEffectInfo = function(id)
     hit('GetSpellEffectInfo')
     local codes, heal = spellFx[id], healFx[id]
@@ -181,7 +210,8 @@ C_Spell = { GetSpellEffectInfo = function(id)
     local t = { fx(codes[1]), fx(codes[2]), fx() }
     if heal then t[1].effect, t[1].basePoints, t[1].baseDice, t[1].dieSides = 10, heal[1], heal[2], heal[3] end
     return t
-end }
+end, IsSpellPassive = function(id) return passive[id] or false end,
+    IsSelfBuff = function(id) return selfBuff[id] or false end }
 
 -- NamPower (EVENTS.md): its events carry their values in order.
 function GetNampowerVersion() return 5, 0, 0 end
