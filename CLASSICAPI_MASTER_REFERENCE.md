@@ -101,7 +101,9 @@ SlashCmdList.MYADDON = function() Settings.OpenToCategory(category:GetID()) end
   `Settings.RegisterVerticalLayoutSubcategory(parent, name)` return `category,
   layout`. `Settings.RegisterAddOnCategory(category)` lists a top category on
   the AddOns tab. `category:GetID()` is what `Settings.OpenToCategory(id)` and
-  `Settings.GetCategory(id)` take.
+  `Settings.GetCategory(id)` take. `category:SetExpanded(true)` opens it in the
+  window's list with its subcategories shown (`Blizzard_Category.lua:116`);
+  `Settings.OpenToCategory` opens only the target's parents.
 - Settings (each returns a setting object):
   `Settings.RegisterAddOnSetting(category, variable, key, tbl, varType, name, default)`
   keeps the value in `tbl[key]` and writes the default there when it is `nil`;
@@ -130,7 +132,13 @@ SlashCmdList.MYADDON = function() Settings.OpenToCategory(category:GetID()) end
   `Settings.CreateDropdown(category, setting, optionsFunc, tooltip)`, where
   `optionsFunc` returns `container:GetData()` of a
   `Settings.CreateControlTextContainer()` filled with
-  `container:Add(value, label [, tooltip])`;
+  `container:Add(value, label [, tooltip])`. Filled with
+  `container:AddCheckbox(value, label [, tooltip])` instead, the options are
+  ticks over a number setting, option `value` being its bit `value - 1`
+  (`Blizzard_Settings.lua:545`): several in one dropdown, as a proxy setting
+  can keep them, one switch each. `row.getSelectionTextFunc = function(selections) return text end`
+  sets the text shown on a dropdown or a checkbox-dropdown row's dropdown
+  (`Blizzard_SettingControls.lua:683`, `:1228`); `nil` shows the ticked labels;
   `Settings.CreateColorSwatch(category, setting, tooltip)` on a string setting
   that holds a hex color (`CreateColorFromHexString`).
 - Rows added with `layout:AddInitializer(row)`:
@@ -147,9 +155,14 @@ SlashCmdList.MYADDON = function() Settings.OpenToCategory(category:GetID()) end
   (it writes on Enter or when it loses the focus).
 - A row can depend on another:
   `row:SetParentInitializer(parentRow, function() return parentSetting:GetValue() end)`
-  indents it and greys it out while the function returns false.
+  indents it and greys it out while the function returns false;
+  `row:AddModifyPredicate(fn)` greys it out with no parent, for a switch on
+  another page (`Blizzard_SettingControls.lua:164`).
   `row:AddShownPredicate(fn)` hides it; `row:AddSearchTags(...)` adds words
   the search finds.
+- A page shows about 552 pixels before it scrolls: a section heading is 45
+  high and a control row 26, with 9 between rows and 10 above and below
+  (`Blizzard_SettingsList.lua:54`, `Blizzard_SettingControls.xml:18`).
 - **Defaults** needs no addon code: the button asks All Settings or These
   Settings, writes each setting's default and fires its callback.
 - From upstream's port notes: the slider rounds to its step in single

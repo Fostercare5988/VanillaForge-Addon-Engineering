@@ -61,7 +61,9 @@ What the kit models, and the evidence:
   variable registered twice are errors; every write calls the change
   callbacks, Defaults included. Nothing is drawn. A test uses a page through
   `settingsWindow`: `find(name)`, `row(category, name)`, `use(variable,
-  value)` (the player uses the control), `defaults([category])` (the Defaults
+  value)` (the player uses the control), `tick(variable, label, on)` (one
+  option of a dropdown of ticks, a bit of its number setting), `ticked(variable)`
+  (its ticked labels, "a|b"), `defaults([category])` (the Defaults
   button), `enabled(row)`, `visible(row)`, `choices(row)`, `click(row)`, and
   `opened` (the category the window was last opened to).
 * Loading (`load_files`, `toc_files`, `xml_scripts`, and `xml_frames` for the
@@ -486,6 +488,9 @@ function Category:GetID() return self.ID end
 function Category:GetName() return self.name end
 function Category:GetParentCategory() return self.parent end
 function Category:GetSubcategories() return self.subcategories end
+-- Open in the window's list, its pages under it shown (Blizzard_Category.lua:116).
+function Category:SetExpanded(expanded) self.expanded = expanded end
+function Category:IsExpanded() return self.expanded or false end
 local function newCategory(name, parent, frame)
     lastID = lastID + 1
     local c = setmetatable({ name = name, ID = lastID, parent = parent, subcategories = {},
@@ -570,6 +575,7 @@ end
 Settings = {
     VarType = { Boolean = "boolean", String = "string", Number = "number" },
     Default = { True = true, False = false },
+    ControlType = { Radio = 1, Checkbox = 2 },
 }
 function Settings.RegisterAddOnSetting(category, variable, key, tbl, variableType, name, default)
     for _, v in ipairs({ variable, key, variableType, name, default }) do
@@ -688,13 +694,17 @@ function Settings.CreateSliderOptions(minValue, maxValue, rate)
     function options:SetLabelFormatter(labelType, format) self.formatters[labelType] = format or true end
     return options
 end
+-- Add gives one choice of many; AddCheckbox a tick of a number setting, value 1
+-- its first bit (Blizzard_Settings.lua:545).
 function Settings.CreateControlTextContainer()
     local container = { data = {} }
-    function container:Add(value, label, tooltip)
-        local entry = { text = label, label = label, tooltip = tooltip, value = value }
+    local function add(self, value, label, tooltip, controlType)
+        local entry = { text = label, label = label, tooltip = tooltip, value = value, controlType = controlType }
         self.data[#self.data + 1] = entry
         return entry
     end
+    function container:Add(value, label, tooltip) return add(self, value, label, tooltip, Settings.ControlType.Radio) end
+    function container:AddCheckbox(value, label, tooltip) return add(self, value, label, tooltip, Settings.ControlType.Checkbox) end
     function container:GetData() return self.data end
     return container
 end
@@ -769,9 +779,48 @@ local function all(list)
 end
 function window.enabled(row) return all(row.modify) end
 function window.visible(row) return all(row.shown) end
-function window.choices(row) return resolve(row.data.options) end
+function window.choices(row) return resolve(row.data.options or row.data.dropdownOptions) end
 function window.click(row) return row.data.buttonClick() end
 function window.use(variable, value) Settings.SetValue(variable, value) end
+-- A dropdown of ticks: the row whose dropdown keeps `variable`, its options, and
+-- each option's bit.
+local function ticks(variable)
+    local function search(list)
+        for _, c in ipairs(list) do
+            for _, row in ipairs(c.layout.rows) do
+                local setting = row.data.dropdownSetting or row.data.setting
+                if setting and setting.variable == variable then return setting, window.choices(row) end
+            end
+            local setting, options = search(c.subcategories)
+            if setting then return setting, options end
+        end
+    end
+    local setting, options = search(window.categories)
+    assert(setting, "no dropdown keeps " .. tostring(variable))
+    return setting, options
+end
+local function bitOf(option) return 2 ^ (option.value - (option.enumValueOffset or 1)) end
+function window.tick(variable, label, on)
+    local setting, options = ticks(variable)
+    for _, option in ipairs(options) do
+        if option.label == label then
+            assert(option.controlType == Settings.ControlType.Checkbox, label .. " is no tick")
+            local mask, b = setting:GetValue(), bitOf(option)
+            local set = math.floor(mask / b) % 2 == 1
+            if set ~= on then setting:SetValue(mask + (on and b or -b)) end
+            return
+        end
+    end
+    error("no tick " .. tostring(label) .. " in " .. variable)
+end
+function window.ticked(variable)
+    local setting, options = ticks(variable)
+    local out, mask = {}, setting:GetValue()
+    for _, option in ipairs(options) do
+        if math.floor(mask / bitOf(option)) % 2 == 1 then out[#out + 1] = option.label end
+    end
+    return table.concat(out, "|")
+end
 -- The Defaults button: These Settings for a category, All Settings without one.
 function window.defaults(category)
     for _, setting in ipairs(window.settings) do

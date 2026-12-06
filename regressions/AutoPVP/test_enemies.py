@@ -401,13 +401,13 @@ class Rows(unittest.TestCase):
         lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false)")
         self.assertEqual(lua.eval(f"{self.r}.yards.text"), "")
         lua.execute(f"units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true);"
-                    " settingsWindow.use('AutoPVP_wsg_yards', false); step(0.5)")
+                    " settingsWindow.tick('AutoPVP_wsg_parts', 'Distance', false); step(0.5)")
         self.assertEqual(lua.eval(f"{self.r}.yards.text"), "")
         self.assertTrue(lua.eval("AutoPVPDB.places.ab.yards"))
 
     def test_a_racial_switched_off_is_not_shown(self):
         lua = self.lua
-        lua.execute("settingsWindow.use('AutoPVP_wsg_NightElf', false)")
+        lua.execute("settingsWindow.tick('AutoPVP_wsg_racials', 'Shadowmeld', false)")
         self.assertFalse(lua.eval(f"{self.r}.racial:IsShown()"))
         self.assertTrue(lua.eval("row(1).racial:IsShown()"))  # Ashka, a Human: Perception
         lua.execute("settingsWindow.defaults()")
@@ -416,7 +416,7 @@ class Rows(unittest.TestCase):
     def test_a_racial_switched_off_and_used_is_not_swept(self):
         """2026-11-27, Warsong Gulch: a Troll's Berserking switched off broke the row (/err, 9x)."""
         lua = self.lua
-        lua.execute("settingsWindow.use('AutoPVP_wsg_NightElf', false)")
+        lua.execute("settingsWindow.tick('AutoPVP_wsg_racials', 'Shadowmeld', false)")
         lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 20580)")
         self.assertFalse(lua.eval(f"{self.r}.racial:IsShown()"))
         self.assertIsNone(lua.eval(f"{self.r}.racial.cd.cdDuration"))
