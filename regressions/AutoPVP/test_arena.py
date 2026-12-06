@@ -413,7 +413,7 @@ class Stealth(unittest.TestCase):
         the same in AutoBG and AutoArena; a wall or the distance does not matter."""
         lua = self.lua
         lua.execute(f"enemy('{FOE}', {{ name = 'Elf', class = 'HUNTER', yards = 120, blocked = true }}); plate('{FOE}');"
-                    f" fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 20580)")
+                    f" fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 20580); step(0.6)")
         self.assertTrue(lua.eval("AutoPVP_StealthCard:IsShown()"))
         self.assertTrue(lua.eval("said('sound:RaidWarning')"))
         lua.execute("AutoPVP_StealthCard:Click('LeftButton')")
@@ -427,7 +427,7 @@ class Stealth(unittest.TestCase):
         lua.execute("spells[52926] = { auras = { 18, 0, 0 }, ms = 12000 }; spells[99001] = { auras = { 0, 16, 0 } };"
                     " spells[99002] = { auras = { 16, 0, 0 }, passive = true }")
         lua.execute(f"enemy('{FOE}', {{ name = 'Tauren', class = 'WARRIOR' }}); plate('{FOE}');"
-                    f" local id = aura('{FOE}', 52926, 'Spiritwalk'); auraEvent('{FOE}', {{ id }}); step()")
+                    f" local id = aura('{FOE}', 52926, 'Spiritwalk'); auraEvent('{FOE}', {{ id }}); step(0.6)")
         self.assertTrue(lua.eval("AutoPVP_StealthCard:IsShown()"))
         self.assertEqual(lua.eval("AutoPVP_StealthCard.icon.texture"), "Icon52926")
         self.assertEqual(lua.eval("row(1).status.text"), "|cff00ffffINVIS|r")
@@ -441,6 +441,15 @@ class Stealth(unittest.TestCase):
         self.assertIsNone(lua.eval("__addon_ns.Track.list[2].stealth"))  # a passive hides nobody
         lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{TWO}', 'c', 99001); step()")
         self.assertEqual(lua.eval("__addon_ns.Track.list[2].stealth"), "STEALTH")
+
+    def test_each_sighting_of_a_hider_rings_in_an_arena(self):
+        """Outside arenas one hider rings once a minute; in one, every sighting counts."""
+        lua = self.lua
+        lua.execute(f"enemy('{FOE}', {{ name = 'Elf', class = 'ROGUE' }}); aura('{FOE}', 1787); plate('{FOE}')")
+        lua.execute(f"units['{FOE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{FOE}', false); step(5);"
+                    f" units['{FOE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{FOE}', true)")
+        self.assertTrue(lua.eval("AutoPVP_StealthCard:IsShown()"))
+        self.assertEqual(lua.eval("count('sound:RaidWarning')"), 2)
 
     def test_stealth_from_an_aura_ended_by_its_removal_or_by_coming_into_view_without_it(self):
         lua = self.lua
@@ -463,7 +472,7 @@ class Stealth(unittest.TestCase):
         card = "AutoPVP_StealthCard"
         row = "settingsWindow.row(settingsWindow.find('Arenas'), 'Sap on click')"
         lua.execute(f"enemy('{FOE}', {{ name = 'Elf', class = 'ROGUE' }}); plate('{FOE}');"
-                    f" fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 1787); {card}:Click('LeftButton')")
+                    f" fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 1787); step(1); {card}:Click('LeftButton')")
         self.assertTrue(lua.eval("said('^target:Elf$')"))
         self.assertTrue(lua.eval(f"settingsWindow.visible({row})"))
         lua.execute(f"settingsWindow.use('AutoPVP_arena_sapClick', true); log = {{}}; {card}:Click('LeftButton')")
@@ -479,7 +488,7 @@ class Stealth(unittest.TestCase):
         self.assertFalse(lua.eval("said('^cast:')"))
         self.assertIsNone(lua.eval("settingsWindow.opened"))  # the word does not open the page
         lua.execute(f"enemy('{FOE}', {{ name = 'Elf', class = 'ROGUE' }}); plate('{FOE}');"
-                    f" fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 1787); SlashCmdList.AUTOPVP('sap')")
+                    f" fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', 'c', 1787); step(1); SlashCmdList.AUTOPVP('sap')")
         self.assertTrue(lua.eval("said('^cast:Sap:Elf$')"))
 
     def test_a_hide_heard_out_of_view_marks_the_row_and_a_detection_warns_once(self):

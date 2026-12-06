@@ -167,7 +167,7 @@ class Rows(unittest.TestCase):
         lua = self.lua
         card = "AutoPVP_StealthCard"
         row = "settingsWindow.row(settingsWindow.find('Warsong Gulch'), 'Sap on click')"
-        lua.execute(f"units['{ROGUE}'].yards = 8; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); {card}:Click('LeftButton')")
+        lua.execute(f"units['{ROGUE}'].yards = 8; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); step(1); {card}:Click('LeftButton')")
         self.assertTrue(lua.eval("said('^target:Thandril%-NZ$')"))
         self.assertFalse(lua.eval("said('^spell:')"))
         self.assertTrue(lua.eval(f"settingsWindow.visible({row})"))  # you play a Rogue
@@ -185,7 +185,7 @@ class Rows(unittest.TestCase):
         lua = self.lua
         lua.execute("SlashCmdList.AUTOPVP('sap')")  # nobody on the card: nothing
         self.assertFalse(lua.eval("said('^cast:')"))
-        lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); SlashCmdList.AUTOPVP('sap')")
+        lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); step(1); SlashCmdList.AUTOPVP('sap')")
         self.assertTrue(lua.eval("said('^cast:Sap:Thandril%-NZ$')"))
         self.assertFalse(lua.eval("said('^target:')"))  # your target stays
 
@@ -195,8 +195,11 @@ class Rows(unittest.TestCase):
         appear WHENEVER we see them"; a wall does not matter."""
         lua = self.lua
         shown = "AutoPVP_StealthCard:IsShown()"
-        # He stealths in your view, behind a wall: the card at once, with a sound.
+        # He stealths in your view, behind a wall, and stays in it: the card a moment
+        # later, with a sound.
         lua.execute(f"units['{ROGUE}'].yards = 15; units['{ROGUE}'].blocked = true; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787)")
+        self.assertFalse(lua.eval(shown))
+        lua.execute("step(0.6)")
         self.assertTrue(lua.eval(shown))
         self.assertIn("is stealthed 15 yd away", lua.eval("AutoPVP_StealthCard.line.text"))
         self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)
@@ -206,12 +209,13 @@ class Rows(unittest.TestCase):
         self.assertIn("is stealthed 22 yd away", lua.eval("AutoPVP_StealthCard.line.text"))
         lua.execute("AutoPVP_StealthCard:Click('LeftButton')")
         self.assertTrue(lua.eval("said('^target:Thandril%-NZ$')"))
-        # Out of your view: the card goes. Seen again: back, with a sound.
+        # Out of your view: the card goes. Seen again: back at once, and quiet (one
+        # hider rings once a minute outside arenas).
         lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false)")
         self.assertFalse(lua.eval(shown))
         lua.execute(f"sid = aura('{ROGUE}', 1787, 'Stealth'); units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true)")
         self.assertTrue(lua.eval(shown))
-        self.assertEqual(lua.eval("count('sound:RaidWarning')"), 2)
+        self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)
         # Out of stealth: the card goes.
         lua.execute(f"removeAura('{ROGUE}', sid); auraEvent('{ROGUE}', nil, {{ sid }})")
         self.assertFalse(lua.eval(shown))
@@ -222,7 +226,7 @@ class Rows(unittest.TestCase):
         sight of him. Fails on bf58e9c (1.1.3, its 40-yard rule)."""
         lua = self.lua
         shown = "AutoPVP_StealthCard:IsShown()"
-        lua.execute(f"units['{ROGUE}'].yards = 70; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); step(0.2)")
+        lua.execute(f"units['{ROGUE}'].yards = 70; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); step(0.6)")
         self.assertTrue(lua.eval(shown))
         self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)
         self.assertEqual(lua.eval(f"{self.r}.status.text"), "|cffc7b5ffSTEALTH|r")
@@ -231,6 +235,48 @@ class Rows(unittest.TestCase):
         self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1)  # one sound per sighting
         lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false)")
         self.assertFalse(lua.eval(shown))
+
+    def test_a_hider_who_leaves_your_view_as_he_hides_pops_no_card(self):
+        """2026-12-06, the player: "In AV I get the Stealth Card popup+sound very
+        often and I am NOT seeing anybody". His cast and aura reach us before the
+        server takes him out of view: the card and its sound came for a moment
+        each time anyone in sight hid. Fails on 2a18017."""
+        lua = self.lua
+        shown = "AutoPVP_StealthCard:IsShown()"
+        lua.execute(f"units['{ROGUE}'].yards = 90; fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); step(0.1)")
+        self.assertFalse(lua.eval(shown))
+        lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step(1)")
+        self.assertFalse(lua.eval(shown))
+        self.assertEqual(lua.eval(f"__addon_ns.Track.byGUID['{ROGUE}'].stealth"), "STEALTH")  # his row says it
+        # The same by an aura: an invisibility potion drunk in sight.
+        seen(lua, MAGE)
+        lua.execute(f"auraEvent('{MAGE}', {{ aura('{MAGE}', 3680) }}); step(0.2); units['{MAGE}'].visible = false;"
+                    f" fireGUID('UNIT_VISIBILITY_CHANGED', '{MAGE}', false); step(1)")
+        self.assertFalse(lua.eval(shown))
+        self.assertFalse(lua.eval("said('sound:RaidWarning')"))
+
+    def test_an_enemy_who_left_his_stealth_out_of_view_comes_back_with_no_card(self):
+        """2026-12-06, the player (above). Coming into view, his old stealth was drawn
+        before his auras were read: the card and its sound for a moment. Fails on 2a18017."""
+        lua = self.lua
+        lua.execute(f"sid = aura('{ROGUE}', 1787, 'Stealth'); auraEvent('{ROGUE}', {{ sid }}); units['{ROGUE}'].visible = false;"
+                    f" fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step(20); removeAura('{ROGUE}', sid); log = {{}}")
+        lua.execute(f"units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true); step(1)")
+        self.assertFalse(lua.eval("said('sound:RaidWarning')"))
+        self.assertFalse(lua.eval("AutoPVP_StealthCard:IsShown()"))
+        self.assertEqual(lua.eval(f"{self.r}.status.text"), "100%")
+
+    def test_one_hider_rings_once_a_minute_outside_arenas(self):
+        """A hider at the edge of your sight comes and goes with each step: the card
+        follows him, the sound comes once a minute (old AutoBG's rule). Fails on 2a18017."""
+        lua = self.lua
+        shown = "AutoPVP_StealthCard:IsShown()"
+        lua.execute(f"aura('{ROGUE}', 1787, 'Stealth')")
+        for wait in (5, 5, 5, 60):
+            lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step({wait});"
+                        f" units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true)")
+            self.assertTrue(lua.eval(shown))
+            self.assertEqual(lua.eval("count('sound:RaidWarning')"), 1 if wait == 5 else 2)
 
     def test_a_cast_only_stealth_ends_when_an_aura_goes_in_view(self):
         lua = self.lua

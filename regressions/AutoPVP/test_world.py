@@ -171,7 +171,7 @@ class Spy(unittest.TestCase):
         lua = load()
         lua.execute(f"enemy('{self.SNEAK}', {{ name = 'Sneak', class = 'ROGUE', yards = 9 }}); plate('{self.SNEAK}')")
         self.assertFalse(lua.eval(self.SHOWN))
-        lua.execute(f"aura('{self.SNEAK}', 1787, 'Stealth'); fireGUID('UNIT_AURA_DELTA', '{self.SNEAK}', {{ isFullUpdate = true }})")
+        lua.execute(f"aura('{self.SNEAK}', 1787, 'Stealth'); fireGUID('UNIT_AURA_DELTA', '{self.SNEAK}', {{ isFullUpdate = true }}); step(0.6)")
         self.assertTrue(lua.eval(self.SHOWN))
 
     def test_a_stealth_seen_far_off_pops_the_card_too(self):
