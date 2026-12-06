@@ -245,6 +245,7 @@ function GetItemInfo(id) return items[id] and items[id][1] end
 C_Item = { GetItemQualityByID = function(id) return items[id] and items[id][2] end }
 function GetItemCooldown(id) local c = itemCooldowns[id] or { 0, 0, 1 }; return c[1], c[2], c[3] end
 local history = {}
+function GetNampowerVersion() return 5, 0, 1 end
 function GetSpellIdCooldown(id) history.itemId = itemSpells[id] or 0; return history end
 function link(id) return "|cffffffff|Hitem:" .. id .. ":0:0:0|h[" .. items[id][1] .. "]|h|r" end
 -- Spells with a cooldown of their own (### GetSpellBaseCooldown: ms, 0 for the
