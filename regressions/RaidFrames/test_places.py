@@ -72,6 +72,28 @@ class Places(unittest.TestCase):
         self.assertEqual(lua.eval("grid():GetWidth()"), 2 * 61 - 3)
         self.assertEqual(lua.eval("grid():GetHeight()"), 6 * 38 - 3)
 
+    def test_use_the_grid_here_off_in_alterac_valley_alone(self):
+        # The player (2026-12-06): "a single toggle for AV to turn off the raid frames".
+        lua = raid_of(load())
+        lua.execute("settingsWindow.use('RaidFrames_av_grid', false)")
+        self.assertTrue(lua.eval("grid():IsShown()"), "the raid keeps its grid")
+        lua.execute("where('Alterac Valley', 'pvp')")
+        self.assertFalse(lua.eval("grid():IsShown()"))
+        self.assertFalse(lua.eval("btn(1, 1):IsShown()"))
+        self.assertIsNone(lua.eval("unitsOf('UNIT_HEALTH')"), "nothing listened to")
+        self.assertIsNone(lua.eval("grid().events.UNIT_TARGET"))
+        self.assertFalse(lua.eval("GroupFrame:IsShown()"), "the game's frames stay out")
+        lua.execute("fire('GROUP_ROSTER_UPDATE'); runTimers()")
+        self.assertFalse(lua.eval("grid():IsShown()"))
+        lua.execute("SettingsPanel:Show(); settingsWindow.click(settingsWindow.row(settingsWindow.find('Alterac Valley'), 'Preview frames'))")
+        self.assertTrue(lua.eval("grid():IsShown()"), "its preview still shows, to set it up")
+        lua.execute("SettingsPanel:Hide()")
+        self.assertFalse(lua.eval("grid():IsShown()"))
+        lua.execute("where('Warsong Gulch', 'pvp')")
+        self.assertEqual(lua.eval("shown(1, 2)"), "Ann", "another battleground: the grid again")
+        lua.execute("where('Alterac Valley', 'pvp'); settingsWindow.use('RaidFrames_av_grid', true)")
+        self.assertEqual(lua.eval("shown(1, 2)"), "Ann", "back on at once")
+
     def test_a_place_switch_alone_draws_the_shown_members_again_once(self):
         lua = raid_of(load())
         lua.execute("calls.Refresh = 0; local refresh = __addon_ns.Refresh "

@@ -159,8 +159,8 @@ class Page(unittest.TestCase):
         self.assertEqual(pages, "Party|Raid|Battlegrounds|Alterac Valley|Arenas")
         for place in ("Party", "Alterac Valley"):
             self.assertEqual(self.names(lua, f"settingsWindow.find({place!r})"),
-                             "On each member|Show|Health text|Power bar|Attackers|Auras|Your heals over time|"
-                             "Debuffs|Which debuffs|Also show|This place|Preview frames|Copy from")
+                             "Use the grid here|Preview frames|Copy from|On each member|Show|Health text|Power bar|"
+                             "Attackers|Auras|Your heals over time|Debuffs|Which debuffs|Also show")
             self.assertEqual(self.names(lua, f"settingsWindow.find({place!r}).subcategories[1]"),
                              "Size|Width|Height|Scale|Gap|Groups per row|Text and icons|Text size|"
                              "Heals over time size|Their corner|Debuff size|Their corner|Preview frames")
@@ -209,13 +209,14 @@ class Page(unittest.TestCase):
     def test_copy_from_takes_another_places_settings_but_not_its_spot(self):
         lua = in_party()
         lua.execute("RaidFramesDB.places.party.at = { 10, 500 }; RaidFramesDB.places.bg.at = { 600, 300 }")
-        lua.execute("settingsWindow.use('RaidFrames_bg_width', 70)")
+        lua.execute("settingsWindow.use('RaidFrames_bg_width', 70); settingsWindow.use('RaidFrames_bg_grid', false)")
         lua.execute("calls.Refresh = 0; local refresh = __addon_ns.Refresh "
                     "__addon_ns.Refresh = function(...) calls.Refresh = calls.Refresh + 1; return refresh(...) end")
         lua.execute("settingsWindow.use('RaidFrames_party_copy', 'bg')")
         for key, value in {"width": 70, "buffMax": 2, "debuffKind": "ANYONE", "missing": False}.items():
             self.assertEqual(lua.eval(f"RaidFramesDB.places.party.{key}"), value, key)
         self.assertEqual(lua.eval("RaidFramesDB.places.party.at[1]"), 10, "its own spot stays")
+        self.assertIs(lua.eval("RaidFramesDB.places.party.grid"), True, "and its own switch")
         self.assertEqual(lua.eval("btn(1, 1):GetWidth()"), 70, "the grid in use is drawn again")
         self.assertEqual(lua.eval("count('Refresh')"), 3, "once: one pass for the three members")
         self.assertEqual(lua.eval("Settings.GetSetting('RaidFrames_party_debuffMax'):GetValue()"), 2,
