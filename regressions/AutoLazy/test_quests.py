@@ -1,7 +1,8 @@
-"""Shift turn-ins (spec K5-K7; tests 5-8). Quest IDs and items are the OctoWoW
-database's (spec 3, evidence): 8243 Zanza's Potent Potables (19858 x1; Spirit
-20079, Sheen 20080, Swiftness 20081), 5402 Minion's Scourgestones (12840 x20),
-7223 Armor Scraps (17422 x20).
+"""Shift quests and gossip (spec K5-K7; tests 5-8; accepting and gossip since
+1.1.0). Quest IDs and items are the OctoWoW database's (spec 3, evidence):
+8243 Zanza's Potent Potables (19858 x1; Spirit 20079, Sheen 20080, Swiftness
+20081), 5402 Minion's Scourgestones (12840 x20), 7223 Armor Scraps (17422
+x20).
 """
 import unittest
 from al_env import load
@@ -66,39 +67,57 @@ class Offered(unittest.TestCase):
         lua.execute("shift = true; gossip({}, { { 7223 } })")
         self.assertEqual(picks(lua), "offered:7223")
 
-    def test_too_few_items_a_monster_or_no_objective_is_not_picked(self):
-        lua = load(setup="quest(7223, { 'item', 17422, 20 }) bags[17422] = 19 quest(9, { 'item', 17422, 1 }, { 'monster', 5, 1 })"
-                         " quest(10)")
-        lua.execute("shift = true; gossip({}, { { 7223 }, { 9 }, { 10 } })")
-        self.assertEqual(picks(lua), "")
+    def test_carried_turn_ins_come_before_other_offers(self):
+        lua = load(setup="quest(7223, { 'item', 17422, 20 }) bags[17422] = 20 quest(9, { 'monster', 5, 8 })")
+        lua.execute("shift = true; gossip({}, { { 9 }, { 7223 } })")
+        self.assertEqual(picks(lua), "offered:7223")
+
+    def test_other_offers_are_taken_in_list_order_and_uncached_ones_asked_for(self):
+        lua = load(setup="quest(7223, { 'item', 17422, 20 }) bags[17422] = 19")
+        lua.execute("shift = true; gossip({}, { { 11 }, { 7223 } })")
+        self.assertEqual(picks(lua), "offered:11")
+        self.assertEqual(lua.eval("last('load')"), 11)
 
     def test_complete_quests_come_before_offers(self):
         lua = load(setup="quest(7223, { 'item', 17422, 20 }) bags[17422] = 20")
         lua.execute("shift = true; gossip({ { 1, true } }, { { 7223 } })")
         self.assertEqual(picks(lua), "active:1")
 
-    def test_an_uncached_quest_is_asked_for_and_picked_when_it_comes(self):
-        lua = load(setup="bags[17422] = 20")
-        lua.execute("shift = true; gossip({}, { { 7223 } })")
-        self.assertEqual(lua.eval("last('load')"), 7223)
-        self.assertEqual(picks(lua), "")
-        lua.execute("quest(7223, { 'item', 17422, 20 }) fire('QUEST_DATA_LOAD_RESULT', 7223, 1)")
-        self.assertEqual(picks(lua), "offered:7223")
+    def test_an_accept_page_is_accepted(self):
+        lua = load()
+        lua.execute("shift = true; gossip({}, { { 9 } }) page('QUEST_DETAIL', 9)")
+        self.assertEqual(lua.eval("last('AcceptQuest')"), 9)
 
-    def test_not_after_the_window_closed(self):
-        lua = load(setup="bags[17422] = 20")
-        lua.execute("shift = true; gossip({}, { { 7223 } }) closeAll()")
-        lua.execute("quest(7223, { 'item', 17422, 20 }) fire('QUEST_DATA_LOAD_RESULT', 7223, 1)")
-        self.assertEqual(picks(lua), "")
+    def test_an_accept_page_without_shift_or_with_the_switch_off_waits(self):
+        lua = load()
+        lua.execute("page('QUEST_DETAIL', 9)")
+        lua = load("AutoLazyDB = { shiftQuests = false }")
+        lua.execute("shift = true; page('QUEST_DETAIL', 9)")
+        self.assertEqual(lua.eval("count('AcceptQuest')"), 0)
 
-    def test_an_accept_page_is_never_accepted_and_that_offer_waits(self):
-        lua = load(setup="quest(7223, { 'item', 17422, 20 }) bags[17422] = 20")
-        lua.execute("shift = true; gossip({}, { { 7223 } }) page('QUEST_DETAIL', 7223)")
+    def test_a_failed_accept_is_not_tried_again(self):
+        lua = load()
+        lua.execute("shift = true; gossip({}, { { 9 }, { 10 } }) page('QUEST_DETAIL', 9) closeAll()")  # a full log
+        lua.execute("gossip({}, { { 9 }, { 10 } }) page('QUEST_DETAIL', 10) fire('QUEST_ACCEPTED', 1, 10)")
+        self.assertEqual(picks(lua), "offered:9,offered:10")
+        lua.execute("fire('QUEST_ACCEPTED', 1, 9) gossip({}, { { 9 } })")  # it went after all
+        self.assertEqual(picks(lua), "offered:9,offered:10,offered:9")
+
+    def test_a_turn_in_without_its_items_is_opened_once(self):
+        lua = load(setup="quest(7223, { 'item', 17422, 20 }) bags[17422] = 19")
+        lua.execute("shift = true; gossip({}, { { 7223 } }) completable = false; page('QUEST_PROGRESS', 7223) closeAll()")
         lua.execute("gossip({}, { { 7223 } })")
-        self.assertEqual(picks(lua), "offered:7223")
-        self.assertIsNone(lua.eval("AcceptQuest"))
-        lua.execute("fire('QUEST_TURNED_IN', 7223, 0, 0) gossip({}, { { 7223 } })")
+        self.assertEqual(picks(lua) + str(lua.eval("count('CompleteQuest')")), "offered:72230")
+        lua.execute("fire('QUEST_TURNED_IN', 7223, 0, 0) gossip({}, { { 7223 } })")  # by hand, later
         self.assertEqual(picks(lua), "offered:7223,offered:7223")
+
+    def test_a_follow_up_is_accepted_in_the_chain_only(self):
+        lua = load(setup="quest(7223, { 'item', 17422, 20 }) bags[17422] = 20")
+        lua.execute("shift = true; gossip({}, { { 7223 } }) shift = false; page('QUEST_PROGRESS', 7223) page('QUEST_COMPLETE', 7223)")
+        lua.execute("fire('QUEST_TURNED_IN', 7223, 0, 0) page('QUEST_DETAIL', 7224)")
+        self.assertEqual(lua.eval("last('AcceptQuest')"), 7224)
+        lua.execute("step(3) page('QUEST_DETAIL', 7225)")
+        self.assertEqual(lua.eval("count('AcceptQuest')"), 1)
 
     def test_a_follow_ups_accept_page_does_not_hold_the_turn_in_back(self):
         lua = load(setup="quest(7223, { 'item', 17422, 20 }) bags[17422] = 40")
@@ -106,6 +125,32 @@ class Offered(unittest.TestCase):
         lua.execute("fire('QUEST_TURNED_IN', 7223, 0, 0) page('QUEST_DETAIL', 7224) closeAll()")
         lua.execute("gossip({}, { { 7223 } })")
         self.assertEqual(picks(lua), "offered:7223,offered:7223")
+
+
+class Gossip(unittest.TestCase):
+    def test_an_npcs_only_option_is_chosen(self):
+        lua = load()
+        lua.execute("shift = true; gossip({}, {}, { 'Show me where I can fly.' })")
+        self.assertEqual(picks(lua), "option#1")
+
+    def test_of_several_options_none(self):
+        lua = load()
+        lua.execute("shift = true; gossip({}, {}, { 'I want to browse your goods.', 'Make this inn your home.' })")
+        self.assertEqual(picks(lua), "")
+
+    def test_a_quest_comes_first_and_an_unfinished_one_does_not_hold_it_back(self):
+        lua = load()
+        lua.execute("shift = true; gossip({ { 1, true } }, {}, { 'Train me.' })")
+        lua.execute("gossip({ { 1, false } }, {}, { 'Train me.' })")
+        self.assertEqual(picks(lua), "active:1,option#1")
+
+    def test_no_shift_or_the_switch_off_chooses_nothing(self):
+        lua = load()
+        lua.execute("gossip({}, {}, { 'Show me where I can fly.' })")
+        self.assertEqual(picks(lua), "")
+        lua = load("AutoLazyDB = { shiftQuests = false }")
+        lua.execute("shift = true; gossip({}, {}, { 'Show me where I can fly.' })")
+        self.assertEqual(picks(lua), "")
 
 
 class Rewards(unittest.TestCase):
@@ -142,8 +187,8 @@ class Repeat(unittest.TestCase):
     def test_it_stops_when_the_items_run_out(self):
         lua = load(setup=self.SETUP)
         lua.execute("page('QUEST_COMPLETE', 5402) fire('QUEST_TURNED_IN', 5402, 0, 0) bags[12840] = 0 bags[17422] = 0")
-        lua.execute("shift = true; gossip({}, { { 5402 } })")
-        self.assertEqual(picks(lua), "")
+        lua.execute("shift = true; gossip({}, { { 5402 } }) completable = false; page('QUEST_PROGRESS', 5402) gossip({}, { { 5402 } })")
+        self.assertEqual(picks(lua) + str(lua.eval("count('CompleteQuest')")), "offered:54020")  # opened once, then left
 
     def test_another_npc_gets_no_repeat_first(self):
         lua = load(setup=self.SETUP)

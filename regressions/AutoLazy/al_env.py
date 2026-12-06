@@ -88,7 +88,7 @@ function IsRightShiftKeyDown() return nil end
 function UnitGUID(unit) return guids[unit] end
 GossipFrame = CreateFrame('Frame', 'GossipFrame'); GossipFrame:Hide()
 QuestFrameGreetingPanel = CreateFrame('Frame', 'QuestFrameGreetingPanel'); QuestFrameGreetingPanel:Hide()
-active, available, details, bags = {}, {}, {}, {}
+active, available, details, bags, options = {}, {}, {}, {}, {}
 local function copy(list)
     local out = {}
     for i, q in ipairs(list) do out[i] = { questID = q[1], isComplete = q[2], title = 'Quest ' .. q[1] } end
@@ -99,6 +99,8 @@ C_GossipInfo = {
     GetAvailableQuests = function() return copy(available) end,
     SelectActiveQuest = function(id) record('pick', 'active:' .. id) end,
     SelectAvailableQuest = function(id) record('pick', 'offered:' .. id) end,
+    GetNumOptions = function() return GossipFrame:IsShown() and #options or 0 end,
+    SelectOptionByIndex = function(i) record('pick', 'option#' .. i) end,
 }
 function SelectActiveQuest(i) record('pick', 'active#' .. i) end
 function SelectAvailableQuest(i) record('pick', 'offered#' .. i) end
@@ -125,11 +127,16 @@ function quest(id, ...)
 end
 completable, choices = true, {}
 function IsQuestCompletable() return completable and 1 or nil end
+function AcceptQuest() record('AcceptQuest', dialog and dialog.questID) end
 function CompleteQuest() record('CompleteQuest', true) end
 function GetNumQuestChoices() return #choices end
 function GetQuestItemID(kind, i) if kind == 'choice' then return choices[i] end end
 function GetQuestReward(i) record('GetQuestReward', i) end
-function gossip(a, o) active, available, dialog = a or {}, o or {}, nil; GossipFrame:Show(); fire('GOSSIP_SHOW') end
+-- A gossip window: its active and offered quests ({ id, isComplete }) and its options (names).
+function gossip(a, o, opts)
+    active, available, options, dialog = a or {}, o or {}, opts or {}, nil
+    GossipFrame:Show(); fire('GOSSIP_SHOW')
+end
 function greeting(a, o) active, available = a or {}, o or {}; QuestFrameGreetingPanel:Show(); page('QUEST_GREETING') end
 function closeAll() GossipFrame:Hide(); QuestFrameGreetingPanel:Hide(); dialog = nil end
 

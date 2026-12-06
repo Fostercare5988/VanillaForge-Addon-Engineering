@@ -23,7 +23,7 @@ def rows(lua):
 class Page(unittest.TestCase):
     def test_the_rows_in_play_order(self):
         self.assertEqual(rows(load()), "Loot|Auto-roll farm items|Corrupted Sand|Bijous|Coins|Scarabs|"
-                         "Wartorn Scraps|Accept bind-on-pickup|Hide roll spam|Quests|Shift turn-ins|"
+                         "Wartorn Scraps|Accept bind-on-pickup|Hide roll spam|Quests|Shift quests and gossip|"
                          "Minimap|Minimap tray|Hide Pirate Radio and Group Finder")
 
     def test_the_defaults_are_claudes_settings(self):
@@ -86,8 +86,8 @@ class AtRest(unittest.TestCase):
         lua = load()
         lua.execute('fire("ZONE_CHANGED_NEW_AREA") fire("PLAYER_ENTERING_WORLD") step(1) step(1)')
         self.assertEqual(lua.eval("listening()"),
-                         "CONFIRM_LOOT_ROLL,GOSSIP_SHOW,LOOT_BIND_CONFIRM,LOOT_CLOSED,QUEST_COMPLETE,"
-                         "QUEST_DATA_LOAD_RESULT,QUEST_DETAIL,QUEST_GREETING,QUEST_PROGRESS,QUEST_TURNED_IN,"
+                         "CONFIRM_LOOT_ROLL,GOSSIP_SHOW,LOOT_BIND_CONFIRM,LOOT_CLOSED,QUEST_ACCEPTED,QUEST_COMPLETE,"
+                         "QUEST_DETAIL,QUEST_GREETING,QUEST_PROGRESS,QUEST_TURNED_IN,"
                          "START_LOOT_ROLL")
         self.assertEqual(lua.eval("liveTimers()"), 0)
 
