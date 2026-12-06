@@ -85,7 +85,7 @@ class Places(unittest.TestCase):
         self.assertFalse(lua.eval("GroupFrame:IsShown()"), "the game's frames stay out")
         lua.execute("fire('GROUP_ROSTER_UPDATE'); runTimers()")
         self.assertFalse(lua.eval("grid():IsShown()"))
-        lua.execute("SettingsPanel:Show(); settingsWindow.click(settingsWindow.row(settingsWindow.find('Alterac Valley'), 'Preview frames'))")
+        lua.execute("SettingsPanel:Show(); settingsWindow.click(settingsWindow.row(settingsWindow.find('Alterac Valley'), 'Preview'))")
         self.assertTrue(lua.eval("grid():IsShown()"), "its preview still shows, to set it up")
         lua.execute("SettingsPanel:Hide()")
         self.assertFalse(lua.eval("grid():IsShown()"))
@@ -148,7 +148,7 @@ class Kinds(unittest.TestCase):
         self.assertEqual(lua.eval("btn(1, 2).defIcon.point"), "TOPRIGHT")
         lua.execute("settingsWindow.use('RaidFrames_party_buffSpot', 'TOPRIGHT')")
         self.assertEqual(lua.eval("btn(1, 2).defIcon.point"), "TOPLEFT", "the rows' corners are taken first")
-        lua.execute("settingsWindow.tick('RaidFrames_party_also', 'Big defensives', false)")
+        lua.execute("settingsWindow.tick('RaidFrames_party_also', 'Defensives', false)")
         self.assertFalse(lua.eval("btn(1, 2).defIcon:IsShown()"))
 
     def test_which_debuffs(self):

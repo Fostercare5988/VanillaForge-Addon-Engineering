@@ -153,17 +153,17 @@ class Page(unittest.TestCase):
 
     def test_the_rows_in_play_order_and_the_sizes_on_layout(self):
         lua = load()
-        self.assertEqual(self.names(lua, "settingsWindow.find('RaidFrames')"), "Use the grid|Minimap button")
+        self.assertEqual(self.names(lua, "settingsWindow.find('RaidFrames')"), "Enable|Minimap button")
         pages = lua.eval("(function() local t = {} for _, c in ipairs(settingsWindow.find('RaidFrames').subcategories) "
                          "do t[#t + 1] = c.name end return table.concat(t, '|') end)()")
         self.assertEqual(pages, "Party|Raid|Battlegrounds|Alterac Valley|Arenas")
         for place in ("Party", "Alterac Valley"):
             self.assertEqual(self.names(lua, f"settingsWindow.find({place!r})"),
-                             "Use the grid here|Preview frames|Copy from|On each member|Show|Health text|Power bar|"
-                             "Attackers|Auras|Your heals over time|Debuffs|Which debuffs|Also show")
+                             "Enable|Preview|Copy from|Frames|Show|Health text|Power bar|"
+                             "Attackers|Auras|Your HoTs|Debuffs|Debuff filter|Extras")
             self.assertEqual(self.names(lua, f"settingsWindow.find({place!r}).subcategories[1]"),
-                             "Size|Width|Height|Scale|Gap|Groups per row|Text and icons|Text size|"
-                             "Heals over time size|Their corner|Debuff size|Their corner|Preview frames")
+                             "Size|Width|Height|Scale|Gap|Groups per row|Text size|Icons|"
+                             "HoT size|HoT corner|Debuff size|Debuff corner|Preview")
         choices = lua.eval("(function() local t = {} for _, c in ipairs(settingsWindow.choices(settingsWindow.row("
                            "settingsWindow.find('Party'), 'Attackers'))) do t[#t + 1] = c.label end "
                            "return table.concat(t, '|') end)()")
@@ -192,7 +192,7 @@ class Page(unittest.TestCase):
     def test_the_tick_dropdowns_keep_plain_switches(self):
         lua = load()
         self.assertEqual(lua.eval("settingsWindow.ticked('RaidFrames_party_also')"),
-                         "Crowd control|Big defensives|Missing buffs")
+                         "Crowd control|Defensives|Missing buffs")
         lua.execute("settingsWindow.tick('RaidFrames_party_show', 'Range fade', false)")
         self.assertIs(lua.eval("RaidFramesDB.places.party.range"), False)
         self.assertIs(lua.eval("RaidFramesDB.places.party.outline"), True)
@@ -201,7 +201,7 @@ class Page(unittest.TestCase):
 
     def test_which_debuffs_greys_with_the_debuffs_switch(self):
         lua = load()
-        row = "settingsWindow.row(settingsWindow.find('Party'), 'Which debuffs')"
+        row = "settingsWindow.row(settingsWindow.find('Party'), 'Debuff filter')"
         self.assertTrue(lua.eval(f"settingsWindow.enabled({row})"))
         lua.execute("settingsWindow.use('RaidFrames_party_debuffs', false)")
         self.assertFalse(lua.eval(f"settingsWindow.enabled({row})"))
@@ -233,7 +233,7 @@ class Page(unittest.TestCase):
         self.assertEqual(lua.eval("settingsWindow.opened:GetName()"), "Battlegrounds")
 
 
-def preview(lua, page, name="Preview frames"):
+def preview(lua, page, name="Preview"):
     lua.execute(f"settingsWindow.click(settingsWindow.row({page}, {name!r}))")
 
 

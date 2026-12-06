@@ -43,7 +43,7 @@ class Icons(unittest.TestCase):
         # enable so raiders can see."
         lua = with_auras()
         self.assertFalse(lua.eval("RaidFramesDB.places.party.long"), "off by default")
-        lua.execute("settingsWindow.tick('RaidFrames_party_also', 'Your long buffs', true)")
+        lua.execute("settingsWindow.tick('RaidFrames_party_also', 'Long buffs', true)")
         self.assertEqual(lua.eval("iconsOf(btn(1, 2))"), "rejuv@9 mark@9 poly@12 agony@12")
 
     def test_your_buffs_along_the_top_and_debuffs_along_the_bottom(self):
@@ -123,7 +123,7 @@ class HealCorner(unittest.TestCase):
 
     def test_off_hides_the_corner_but_keeps_your_buffs(self):
         lua = with_auras()
-        lua.execute("settingsWindow.tick('RaidFrames_party_show', [[Others' heals over time]], false)")
+        lua.execute("settingsWindow.tick('RaidFrames_party_show', [[Other HoTs]], false)")
         self.assertFalse(lua.eval("btn(1, 2).hot:IsShown()"))
         self.assertIn("rejuv@9", lua.eval("iconsOf(btn(1, 2))"))
 
