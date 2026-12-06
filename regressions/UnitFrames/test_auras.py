@@ -47,6 +47,15 @@ class Rows(unittest.TestCase):
         self.assertTrue(lua.eval("GameTooltip.aura.byInstance"))
         self.assertEqual(lua.eval("GameTooltip.aura[2]"), lua.eval("a2.instance"))
 
+    def test_an_aura_without_an_instance_id_shows_its_spell_on_hover(self):
+        """/err 2026-12-06, Alterac Valley: Auras.lua:12 "Usage: GameTooltip:
+        SetUnitAuraByAuraInstanceID". An aura only the cast cache knows has no
+        auraInstanceID (docs/api UnitAuras.md AuraData); its spell's tooltip shows."""
+        lua = load(setup="aura('target', 'HARMFUL', { name = 'Rend', icon = 'rend', id = 772, cacheOnly = true })")
+        target(lua)
+        lua.execute("this = UnitFramesTargetDebuffs.buttons[1]; this:GetScript('OnEnter')()")
+        self.assertEqual(lua.eval("GameTooltip.spell"), 772)
+
     def test_debuffs_follow_the_buffs_and_take_their_place_when_there_are_none(self):
         lua = load(setup="aura('player', 'HARMFUL', { name = 'Rend', icon = 'rend' })")
         self.assertIs(lua.eval("select(2, UnitFramesPlayerDebuffs:GetPoint(1)) == PlayerFrame"), True)

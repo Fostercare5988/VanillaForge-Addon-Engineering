@@ -155,7 +155,7 @@ local function list(x, f) auras[x] = auras[x] or { HELPFUL = {}, HARMFUL = {} };
 local instances = 0
 function aura(x, f, t)
     local l = list(x, f); l[#l + 1] = t
-    instances = instances + 1; t.instance = instances
+    instances = instances + 1; if not t.cacheOnly then t.instance = instances end -- UnitAuras.md AuraData: nil for an aura only the cast cache knows
     return t
 end
 C_UnitAuras = {
@@ -229,7 +229,11 @@ function GameTooltip:SetOwner(owner) self.owner = owner end
 function GameTooltip:IsOwned(f) return self.owner == f and 1 or nil end
 function GameTooltip:Hide() self.owner = nil end
 function GameTooltip:SetUnitAura(x, i, f) self.aura = { x, i, f } end
-function GameTooltip:SetUnitAuraByAuraInstanceID(x, id, f) self.aura = { x, id, f, byInstance = true } end
+function GameTooltip:SetUnitAuraByAuraInstanceID(x, id, f)
+    if type(id) ~= 'number' then error('Usage: GameTooltip:SetUnitAuraByAuraInstanceID("unit", auraInstanceID [, "filter"])') end
+    self.aura = { x, id, f, byInstance = true }
+end
+function GameTooltip:SetSpellByID(id) self.spell = id end
 
 -- The stock frames (FrameXML).
 local function frame(kind, name, parent) return CreateFrame(kind, name, parent) end
