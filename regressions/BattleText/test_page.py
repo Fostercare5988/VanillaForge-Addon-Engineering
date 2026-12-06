@@ -8,7 +8,7 @@ from pathlib import Path
 from bt_env import load, CLAUDE_243
 
 PAGE = "settingsWindow.find('BattleText')"
-LINES = "settingsWindow.find('Lines')"
+PAGES = {name: f"settingsWindow.find('{name}')" for name in ("Alerts", "Hits", "Numbers", "Notices")}
 DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "INTER", "icons": True,
             "inMelee": True, "inSpells": True, "inDots": True, "inMisses": True, "inHeals": True, "inHots": True,
             "outMelee": True, "outSpells": True, "outDots": True, "outMisses": True, "outHeals": True,
@@ -20,7 +20,13 @@ DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "
             "loot": False, "lootQuality": 1, "money": False, "emotes": False, "enemyBuffs": False,
             "manaGains": True, "alertWindfury": True, "alertLowHealth": False, "alertLowMana": True,
             "alertClearcasting": True, "alertReady": True, "alertCooldowns": False, "cooldownMin": 3}
-MAIN_TOP = "Show battle text|Text|Text size|Scroll speed|Font|Spell icons|Move text areas|Test|Alerts|"
+MAIN = ("Show battle text|Text|Text size|Scroll speed|Font|Spell icons|Move text areas|Test|"
+        "The BattleText window|Each line|Areas|Hidden spells|Spells|Minimap button")
+HITS = ("Hits on you|Melee|Spells|Damage over time|Misses|Heals|Heals over time|"
+        "Your hits|Melee|Spells|Damage over time|Misses|Heals|Heals over time")
+NUMBERS = ("Hide damage below|Hide heals below|Hide power below|Number style|Overkill|Hide full overheals|"
+           "Collect ticks|Damage over time|Heals over time|Power gains|Merge like lines|"
+           "Partial effects|Absorbed|Blocked|Resisted|Crushing|Glancing|Overheal")
 REAL = Path.home() / "Desktop" / "OctoWoW" / "WTF" / "Account" / "NIKORULES" / "SavedVariables" / "BattleText.lua"
 
 
@@ -38,24 +44,24 @@ def rows(lua, page=PAGE):
 class Page(unittest.TestCase):
     def test_a_rogue_who_knows_riposte(self):
         lua = load(setup="known.Riposte = 'Interface\\\\Icons\\\\Ability_Warrior_Challange'")
-        self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Ready alerts|Cooldowns ready|Shortest cooldown|Minimap button")
-        self.assertEqual(rows(lua, LINES), "Each line|Areas|Hidden spells|Spells|Hits on you|Melee|Spells|Damage over time|Misses|Heals|"
-                         "Heals over time|Your hits|Melee|Spells|Damage over time|Misses|Heals|Heals over time|"
-                         "Numbers|Hide damage below|Hide heals below|Hide power below|Number style|Overkill|"
-                         "Hide full overheals|Collect ticks|Damage over time|Heals over time|Power gains|Merge like lines|Partial effects|Absorbed|Blocked|Resisted|Crushing|"
-                         "Glancing|Overheal|Notices|Buffs and debuffs|"
-                         "Combat|Power|Combo points|XP and skill-ups|Honor and reputation|Killing blows|Extra attacks and more|"
-                         "Loot|Loot from|Money|Creature emotes|Your enemy target's buffs")
+        self.assertEqual(rows(lua), MAIN)
+        self.assertEqual(rows(lua, PAGES["Alerts"]), "Windfury!|Low Health!|Ready alerts|Cooldowns|Cooldowns ready|"
+                         "Shortest cooldown")
+        self.assertEqual(rows(lua, PAGES["Hits"]), HITS)
+        self.assertEqual(rows(lua, PAGES["Numbers"]), NUMBERS)
+        self.assertEqual(rows(lua, PAGES["Notices"]), "You|Buffs and debuffs|Combat|Power|Combo points|"
+                         "Extra attacks and more|Progress|XP and skill-ups|Honor and reputation|Killing blows|"
+                         "Loot|Loot|Loot from|Money|Around you|Creature emotes|Your enemy target's buffs")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"BattleTextDB.{key}"), value, key)
             self.assertEqual(lua.eval(f"Settings.GetSetting('BattleText_{key}'):GetDefaultValue()"), value, key)
 
     def test_a_mage_has_the_mana_rows_and_clearcasting(self):
         lua = load(setup="playerClass = 'MAGE'")
-        self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Low Mana!|Clearcasting!|Cooldowns ready|Shortest cooldown|"
-                         "Minimap button")
-        self.assertIn("|Power|All mana gains|XP and skill-ups|", rows(lua, LINES))
-        self.assertNotIn("Combo points", rows(lua, LINES))
+        self.assertEqual(rows(lua, PAGES["Alerts"]), "Windfury!|Low Health!|Low Mana!|Clearcasting!|Cooldowns|"
+                         "Cooldowns ready|Shortest cooldown")
+        self.assertIn("|Power|All mana gains|Extra attacks and more|", rows(lua, PAGES["Notices"]))
+        self.assertNotIn("Combo points", rows(lua, PAGES["Notices"]))
 
     def test_defaults_put_each_back_and_leave_the_places(self):
         lua = load(setup="playerClass = 'MAGE'")
@@ -63,7 +69,9 @@ class Page(unittest.TestCase):
         changed = {bool: lambda v: "false" if v else "true", int: lambda v: str(v + 5), str: lambda v: "'FRIZ'"}
         for key, value in DEFAULTS.items():
             lua.execute(f"settingsWindow.use('BattleText_{key}', {changed[type(value)](value)})")
-        lua.execute(f"settingsWindow.defaults({PAGE}) settingsWindow.defaults({LINES})")
+        lua.execute(f"settingsWindow.defaults({PAGE})")
+        for page in PAGES.values():
+            lua.execute(f"settingsWindow.defaults({page})")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"BattleTextDB.{key}"), value, key)
         self.assertEqual(lua.eval("BattleTextDB.areas.Incoming.x"), 1)

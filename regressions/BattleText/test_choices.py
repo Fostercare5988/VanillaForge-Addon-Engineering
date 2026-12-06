@@ -57,7 +57,7 @@ class Master(unittest.TestCase):
         lua = load()
         row = f"settingsWindow.row({PAGE}, %r)"
         use(lua, "enabled", "false")
-        for name in ("Text size", "Font", "Test", "Windfury!", "Cooldowns ready"):
+        for name in ("Text size", "Font", "Test", "Each line"):
             self.assertFalse(lua.eval(f"settingsWindow.enabled({row % name})"), name)
         self.assertTrue(lua.eval(f"settingsWindow.enabled({row % 'Minimap button'})"))
 

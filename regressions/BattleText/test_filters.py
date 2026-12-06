@@ -89,7 +89,7 @@ class Window(unittest.TestCase):
         lua.execute("SlashCmdList.BATTLETEXT(' filters ')")
         self.assertTrue(lua.eval("BattleTextWindow:IsShown()"))
         lua.execute("BattleTextWindow:Hide() settingsWindow.click(settingsWindow.row("
-                    "settingsWindow.find('Lines'), 'Hidden spells'))")
+                    "settingsWindow.find('BattleText'), 'Hidden spells'))")
         self.assertTrue(lua.eval("BattleTextWindow:IsShown()"))
         self.assertIn("BattleTextWindow", lua.eval("table.concat(UISpecialFrames, ',')").split(","))
 
