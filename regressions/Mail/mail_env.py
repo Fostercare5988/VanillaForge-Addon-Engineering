@@ -12,7 +12,7 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
   SendMailFrame_Update, SendMailFrame_CanSend, SendMailFrame_Reset and
   SendMailRadioButton_OnClick, reduced to what Mail reads or changes. The
   client's frame is registered first, so it hears each event before Mail.
-* The server: inbox requests (take money, take item, delete, check) wait
+* The server: inbox requests (take money, take item, delete, return, check) wait
   until `answer()`, which applies the oldest and fires MAIL_INBOX_UPDATE;
   `SendMail` waits until `deliver()` (MAIL_SEND_SUCCESS) or `refuse(err)`
   (UI_ERROR_MESSAGE, then MAIL_FAILED). Taking an item into full bags gives
@@ -105,6 +105,8 @@ for i = 1, 7 do
     b:SetScript("OnEnter", function() InboxFrameItem_OnEnter() end)
     frame("Texture", "MailItem" .. i .. "ButtonIcon", b)
     frame("Frame", "MailItem" .. i .. "ExpireTime", row)
+    frame("FontString", "MailItem" .. i .. "Sender", row)
+    frame("FontString", "MailItem" .. i .. "Subject", row)
 end
 SendMailFrame = frame("Frame", "SendMailFrame", MailFrame); SendMailFrame:Hide()
 local function edit(name)
@@ -213,6 +215,12 @@ local function ask(kind, i) log[#log + 1] = kind .. " " .. i; requests[#requests
 function TakeInboxMoney(i) ask("money", i) end
 function TakeInboxItem(i) ask("item", i) end
 function DeleteInboxItem(i) ask("delete", i) end
+function ReturnInboxItem(i) ask("return", i) end
+-- Mail that is not a player's, or came back once, can only be deleted (MailFrame.lua:427).
+function InboxItemCanDelete(i)
+    local m = inbox[i]
+    return m and (m.returned or m.npc or string.find(m.sender or "", "Auction House$")) and 1 or nil
+end
 checks = 0
 function CheckInbox() checks = checks + 1; requests[#requests + 1] = { "check" } end
 bagsFull = false
@@ -228,10 +236,11 @@ function answer()
         if bagsFull then return fire("UI_ERROR_MESSAGE", ERR_INV_FULL) end
         if m.max then return fire("UI_ERROR_MESSAGE", ERR_ITEM_MAX_COUNT) end
         taken[#taken + 1] = m.item[1]; m.item = nil
-    elseif kind == "delete" and index then drop(inbox, index) end
+    elseif kind == "delete" and index then drop(inbox, index)
+    elseif kind == "return" and index then drop(inbox, index); sentBack[#sentBack + 1] = m.sender end
     fire("MAIL_INBOX_UPDATE")
 end
-taken = {}
+taken, sentBack = {}, {}
 function answerAll() for _ = 1, 200 do if #requests == 0 then return end; answer() end end
 function mail(m) inbox[#inbox + 1] = m; return m end
 
