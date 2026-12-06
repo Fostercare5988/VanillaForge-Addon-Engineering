@@ -8,7 +8,7 @@ from np_env import load, ENEMY_ROGUE, ENEMY_NPC
 PAGE = "settingsWindow.find('Nameplates')"
 DEFAULTS = {"size": 90, "followUI": True, "classColors": True, "health": True, "glow": True,
             "targeting": True, "combo": True, "marks": True, "markSize": 30, "markPlace": "ABOVE",
-            "auras": True, "casts": True, "cooldowns": True}
+            "auras": True, "auraSize": 24, "casts": True, "cooldowns": True, "cooldownSize": 32}
 
 
 def rows(lua):
@@ -24,7 +24,8 @@ class Page(unittest.TestCase):
         lua = load()
         self.assertEqual(rows(lua), "Plates|Plate size|Follow UI scale|Class colours|Health text|Target|"
                          "Target glow|Targeting you|Combo points|Raid marks|Move raid marks|Mark size|"
-                         "Mark place|Auras and casts|Auras|Cast bars|Enemy cooldowns|Minimap|Minimap button")
+                         "Mark place|Auras and casts|Auras|Aura size|Cast bars|Enemy cooldowns|Cooldown size|"
+                         "Minimap|Minimap button")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"NameplatesDB.{key}"), value, key)
             self.assertEqual(lua.eval(f"Settings.GetSetting('Nameplates_{key}'):GetDefaultValue()"), value, key)
@@ -43,12 +44,15 @@ class Page(unittest.TestCase):
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"NameplatesDB.{key}"), value, key)
 
-    def test_mark_rows_follow_the_switch(self):
+    def test_size_rows_follow_their_switch(self):
         lua = load()
-        size = f"settingsWindow.row({PAGE}, 'Mark size')"
-        self.assertTrue(lua.eval(f"settingsWindow.enabled({size})"))
-        lua.execute("settingsWindow.use('Nameplates_marks', false)")
-        self.assertFalse(lua.eval(f"settingsWindow.enabled({size})"))
+        for label, switch in (("Mark size", "marks"), ("Mark place", "marks"),
+                              ("Aura size", "auras"), ("Cooldown size", "cooldowns")):
+            row = f"settingsWindow.row({PAGE}, '{label}')"
+            self.assertTrue(lua.eval(f"settingsWindow.enabled({row})"), label)
+            lua.execute(f"settingsWindow.use('Nameplates_{switch}', false)")
+            self.assertFalse(lua.eval(f"settingsWindow.enabled({row})"), label)
+            lua.execute(f"settingsWindow.use('Nameplates_{switch}', true)")
 
     def test_the_slash_command_opens_the_page(self):
         lua = load()

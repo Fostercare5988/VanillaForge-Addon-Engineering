@@ -80,5 +80,14 @@ class Auras(unittest.TestCase):
         self.assertNotIn("UNIT_AURA_DELTA", lua.eval("listening()"))
 
 
+class Size(unittest.TestCase):
+    def test_the_icons_and_the_count_take_the_aura_size(self):
+        lua = load()
+        lua.execute(f"show('nameplate1', {ENEMY_ROGUE}); settingsWindow.use('Nameplates_auraSize', 40)")
+        icon = "__addon_ns.byToken.nameplate1.auras.icons[1]"
+        self.assertAlmostEqual(lua.eval(f"{icon}.width"), 40 * 0.9)
+        self.assertAlmostEqual(lua.eval(f"{icon}.count.fontSize"), 40 * 0.45 * 0.9)
+
+
 if __name__ == "__main__":
     unittest.main()

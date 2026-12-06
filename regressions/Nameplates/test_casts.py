@@ -162,6 +162,18 @@ class Cooldowns(unittest.TestCase):
         used(lua, 1)
         self.assertEqual(cds(lua), ["blind", None, None, None, None])
 
+    def test_the_icons_take_their_size_and_sit_where_the_auras_would_when_off(self):
+        lua = self.lua
+        k = 0.9  # plate size 90%, UI scale 1
+        row = "__addon_ns.byToken.nameplate1.cds"
+        self.assertAlmostEqual(lua.eval(f"{row}.icons[1].width"), 32 * k)
+        self.assertAlmostEqual(lua.eval(f"{row}.points[1][5]"), (44 + 24 + 8) * k)  # mark 30 + 4, then 10
+        lua.execute("settingsWindow.use('Nameplates_cooldownSize', 44)")
+        self.assertAlmostEqual(lua.eval(f"{row}.icons[1].width"), 44 * k)
+        self.assertAlmostEqual(lua.eval(f"{row}.icons[2].points[1][4]"), (44 + 2) * k)
+        lua.execute("settingsWindow.use('Nameplates_auras', false)")
+        self.assertAlmostEqual(lua.eval(f"{row}.points[1][5]"), 44 * k)
+
     def test_cooldowns_alone_listen_to_no_cast_bar_event(self):
         lua = self.lua
         lua.execute("settingsWindow.use('Nameplates_casts', false)")
