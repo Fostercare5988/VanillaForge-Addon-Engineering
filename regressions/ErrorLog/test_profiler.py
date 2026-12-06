@@ -194,6 +194,32 @@ class Timing(unittest.TestCase):
         self.assertAlmostEqual(lua.eval(f"{db}.cpu.Raid * {db}.seconds"), 7, places=3)
         self.assertAlmostEqual(lua.eval(f"({db}.cpu['!ErrorLog'] or 0) * {db}.seconds"), 0, places=3)
 
+    def test_a_timer_made_inside_a_timed_call_counts_for_the_file_that_set_it(self):
+        """/lag 2026-12-06: Mail's and AutoPVP's timers, set in their events, were named
+        !ErrorLog (garbage, CPU, slow calls): a function made while a timed call runs
+        carries the profiler's tag, so the line that set it names the addon."""
+        lua = self.lua
+        lua.execute('''
+            metrics["!ErrorLog"] = { [1] = 7 / 60 }
+            stackLine = "Interface\\\\AddOns\\\\Mail\\\\Send.lua:367: in function <x>"
+            C_Timer.After(0, tag(function() spend(7) alloc(3) end, "!ErrorLog"))
+            stackLine = "Interface\\\\FrameXML\\\\UIParent.lua:80: in function <x>"
+            C_Timer.After(0, tag(function() spend(6) end, "!ErrorLog"))
+            for _ = 1, 60 do step(0.016) end fire("PLAYER_LOGOUT")''')
+        db = "ErrorLog_DB"
+        self.assertEqual(lua.eval(f"{db}.slow['Mail Send.lua:367 timer'].worst"), 7)
+        self.assertIsNotNone(lua.eval(f"{db}.garbageBy['Mail Send.lua:367 timer']"))
+        self.assertAlmostEqual(lua.eval(f"{db}.cpu.Mail * {db}.seconds"), 7, places=3)
+        self.assertIsNone(lua.eval(f"{db}.garbage['!ErrorLog']"))
+        self.assertIsNotNone(lua.eval(f"{db}.slow['FrameXML UIParent.lua:80 timer']"))
+
+    def test_a_handler_made_inside_a_timed_call_counts_for_its_frames_file(self):
+        lua = self.lua
+        lua.execute('raidFrame:SetScript("OnEvent", tag(function() spend(120) end, "!ErrorLog")) '
+                    'step(0.016) fire("UNIT_HEALTH", "party1") step(0.016)')
+        self.assertEqual(lua.eval("ErrorLog_DB.slow['Raid Grid.lua:40 OnEvent'].worst"), 120)
+        self.assertTrue(lua.eval("ErrorLog_DB.hitches[1].top").startswith("Raid "))
+
     def test_an_error_in_a_timed_timer_reaches_the_log_and_stops_nothing(self):
         lua = self.lua
         lua.execute('C_Timer.After(0, tag(function() error("tick broke") end, "Raid")) '
