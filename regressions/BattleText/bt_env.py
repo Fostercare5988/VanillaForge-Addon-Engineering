@@ -39,6 +39,12 @@ SKILL_RANK_UP = "Your skill in %s has increased to %d."
 MAX_COMBO_POINTS = 5 -- FrameXML TargetFrame.lua:1
 COMBATLOG_FILTER_ME = 0x511
 COMBATLOG_OBJECT_TYPE_PLAYER, COMBATLOG_OBJECT_TYPE_NPC = 0x400, 0x800
+COMBATLOG_OBJECT_REACTION_HOSTILE, COMBATLOG_OBJECT_TARGET = 0x40, 0x10000
+LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %s.", "You receive loot: %sx%d."
+LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %s.", "You receive item: %sx%d."
+LOOT_ITEM_CREATED_SELF, LOOT_ITEM_CREATED_SELF_MULTIPLE = "You create: %s.", "You create: %sx%d."
+money = 0
+function GetMoney() return money end
 bit = { band = function(a, b)
     local r, p = 0, 1
     while a > 0 and b > 0 do
@@ -228,6 +234,19 @@ spellNames = { [2457] = "Battle Stance" }
 -- ### GetItemIcon(itemID): the icon path, nil for an item not cached.
 itemIcons = { [19019] = "Interface\\Icons\\INV_Sword_39" }
 function GetItemIcon(id) return itemIcons[id] end
+-- Items by ID: name and quality (### C_Item.GetItemQualityByID), and the cooldown of
+-- an item you used (### GetItemCooldown: startTime, duration, enable; enable 0 while
+-- it waits to start). itemSpells: the spell an item casts, as NamPower's spell
+-- history ties them (### GetSpellIdCooldown's itemId, 0 for none).
+items = { [929] = { "Healing Potion", 1 }, [2589] = { "Linen Cloth", 1 }, [2934] = { "Ruined Leather Scraps", 0 },
+    [19019] = { "Thunderfury", 5 } }
+itemCooldowns, itemSpells = {}, {}
+function GetItemInfo(id) return items[id] and items[id][1] end
+C_Item = { GetItemQualityByID = function(id) return items[id] and items[id][2] end }
+function GetItemCooldown(id) local c = itemCooldowns[id] or { 0, 0, 1 }; return c[1], c[2], c[3] end
+local history = {}
+function GetSpellIdCooldown(id) history.itemId = itemSpells[id] or 0; return history end
+function link(id) return "|cffffffff|Hitem:" .. id .. ":0:0:0|h[" .. items[id][1] .. "]|h|r" end
 -- Spells with a cooldown of their own (### GetSpellBaseCooldown: ms, 0 for the
 -- global cooldown only, nil for no spell); castSpell is the player's cast going off.
 baseCooldowns = {}

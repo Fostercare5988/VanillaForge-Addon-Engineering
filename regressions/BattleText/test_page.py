@@ -17,8 +17,9 @@ DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "
             "tailOverheal": True, "hideOverheals": True, "merge": True, "auras": True, "combat": True,
             "power": True,
             "combo": True, "progress": True, "honor": True, "kills": True, "extras": True,
+            "loot": False, "lootQuality": 1, "money": False, "emotes": False, "enemyBuffs": False,
             "manaGains": True, "alertWindfury": True, "alertLowHealth": False, "alertLowMana": True,
-            "alertClearcasting": True, "alertReady": True, "alertCooldowns": False}
+            "alertClearcasting": True, "alertReady": True, "alertCooldowns": False, "cooldownMin": 3}
 MAIN_TOP = "Show battle text|Text|Text size|Scroll speed|Font|Spell icons|Move text areas|Test|Alerts|"
 REAL = Path.home() / "Desktop" / "OctoWoW" / "WTF" / "Account" / "NIKORULES" / "SavedVariables" / "BattleText.lua"
 
@@ -37,20 +38,21 @@ def rows(lua, page=PAGE):
 class Page(unittest.TestCase):
     def test_a_rogue_who_knows_riposte(self):
         lua = load(setup="known.Riposte = 'Interface\\\\Icons\\\\Ability_Warrior_Challange'")
-        self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Ready alerts|Cooldowns ready|Minimap button")
+        self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Ready alerts|Cooldowns ready|Shortest cooldown|Minimap button")
         self.assertEqual(rows(lua, LINES), "Each line|Areas|Hidden spells|Spells|Hits on you|Melee|Spells|Damage over time|Misses|Heals|"
                          "Heals over time|Your hits|Melee|Spells|Damage over time|Misses|Heals|Heals over time|"
                          "Numbers|Hide damage below|Hide heals below|Hide power below|Number style|Overkill|"
                          "Hide full overheals|Collect ticks|Damage over time|Heals over time|Power gains|Merge like lines|Partial effects|Absorbed|Blocked|Resisted|Crushing|"
                          "Glancing|Overheal|Notices|Buffs and debuffs|"
-                         "Combat|Power|Combo points|XP and skill-ups|Honor and reputation|Killing blows|Extra attacks and more")
+                         "Combat|Power|Combo points|XP and skill-ups|Honor and reputation|Killing blows|Extra attacks and more|"
+                         "Loot|Loot from|Money|Creature emotes|Your enemy target's buffs")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"BattleTextDB.{key}"), value, key)
             self.assertEqual(lua.eval(f"Settings.GetSetting('BattleText_{key}'):GetDefaultValue()"), value, key)
 
     def test_a_mage_has_the_mana_rows_and_clearcasting(self):
         lua = load(setup="playerClass = 'MAGE'")
-        self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Low Mana!|Clearcasting!|Cooldowns ready|"
+        self.assertEqual(rows(lua), MAIN_TOP + "Windfury!|Low Health!|Low Mana!|Clearcasting!|Cooldowns ready|Shortest cooldown|"
                          "Minimap button")
         self.assertIn("|Power|All mana gains|XP and skill-ups|", rows(lua, LINES))
         self.assertNotIn("Combo points", rows(lua, LINES))
@@ -155,16 +157,18 @@ class Move(unittest.TestCase):
 
 
 class Filter(unittest.TestCase):
-    def test_reset_and_set_to_you_once_with_no_pet_filter(self):
+    def test_reset_and_set_to_you_once_with_no_pet_filter_and_your_targets_new_auras(self):
         lua = load()
         self.assertEqual(lua.eval("filters.resets"), 1)
-        self.assertEqual(lua.eval("#filters"), 2)
+        self.assertEqual(lua.eval("#filters"), 3)
         self.assertEqual((lua.eval("filters[1].source"), lua.eval("filters[1].dest")), (0x511, None))
         self.assertEqual((lua.eval("filters[2].source"), lua.eval("filters[2].dest")), (None, 0x511))
         events = lua.eval("filters[1].events").split(",")
         self.assertIn("SWING_DAMAGE", events)
         self.assertIn("PARTY_KILL", events)
         self.assertEqual(lua.eval("filters[1].events"), lua.eval("filters[2].events"))
+        self.assertEqual((lua.eval("filters[3].events"), lua.eval("filters[3].source"), lua.eval("filters[3].dest")),
+                         ("SPELL_AURA_APPLIED", None, 0x10000))
         lua.execute('fire("PLAYER_ENTERING_WORLD")')
         self.assertEqual(lua.eval("filters.resets"), 1)
         self.assertIn(",COMBAT_LOG_EVENT,", lua.eval("listening()"))
