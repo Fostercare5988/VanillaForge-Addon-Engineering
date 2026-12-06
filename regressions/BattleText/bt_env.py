@@ -204,6 +204,18 @@ end
 function UnitName(u) if u == "target" and targetGUID then return target.name end if u == "player" then return "Claude" end end
 inCombat = false
 function UnitAffectingCombat(u) assert(u == "player"); return inCombat end
+-- ReloadUI: counted; a test plays the reload by loading again over saved() (the
+-- saved variables as the client writes them at a reload).
+reloads = 0
+function ReloadUI() reloads = reloads + 1 end
+local function lit(v)
+    if type(v) == "string" then return string.format("%q", v) end
+    if type(v) ~= "table" then return tostring(v) end
+    local out = {}
+    for k, x in pairs(v) do out[#out + 1] = "[" .. lit(k) .. "] = " .. lit(x) end
+    return "{ " .. table.concat(out, ", ") .. " }"
+end
+function saved() return "BattleTextDB = " .. lit(BattleTextDB) .. " BattleTextProfiles = " .. lit(BattleTextProfiles) end
 -- ### PlaySoundFile: the files played, in order.
 sounds = {}
 function PlaySoundFile(file, channel) sounds[#sounds + 1] = file; return true, #sounds end

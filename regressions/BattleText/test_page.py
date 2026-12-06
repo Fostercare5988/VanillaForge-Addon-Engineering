@@ -22,7 +22,7 @@ DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "
             "alertClearcasting": True, "alertReady": True, "alertCooldowns": False, "cooldownMin": 3,
             "lowHealth": 40, "lowMana": 35}
 MAIN = ("Show battle text|Text|Text size|Scroll speed|Font|Spell icons|Move text areas|Test|"
-        "The BattleText window|Each line|Areas|Hidden spells|Spells|Triggers|Minimap button")
+        "The BattleText window|Each line|Areas|Hidden spells|Spells|Triggers|Profiles|Minimap button")
 HITS = ("Hits on you|Melee|Spells|Damage over time|Misses|Heals|Heals over time|"
         "Your hits|Melee|Spells|Damage over time|Misses|Heals|Heals over time")
 NUMBERS = ("Hide damage below|Hide heals below|Hide power below|Number style|Overkill|Hide full overheals|"
@@ -99,7 +99,7 @@ class FirstLogin(unittest.TestCase):
         lua = load(REAL.read_bytes().decode("utf-8", errors="replace"))
         keys = lua.eval("(function() local t = {} for k in pairs(BattleTextDB) do t[#t + 1] = k end "
                         "table.sort(t) return table.concat(t, ',') end)()")
-        self.assertEqual(keys, ",".join(sorted(list(DEFAULTS) + ["filters", "spells", "kinds", "triggers"])))
+        self.assertEqual(keys, ",".join(sorted(list(DEFAULTS) + ["filters", "spells", "kinds", "triggers", "profile"])))
 
     def test_an_empty_file(self):
         lua = load("BattleTextDB = {}")
