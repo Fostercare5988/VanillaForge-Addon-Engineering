@@ -58,6 +58,31 @@ class Waiting(unittest.TestCase):
         self.assertIn("Item 400.", lua.eval("chatText()"))
         self.assertNotIn("Item 300", lua.eval("chatText()"))
 
+    def test_an_item_with_none_left_moves_from_a_slot_the_profile_changes(self):
+        lua = load(SAVED, "bars[1] = { kind = 'spell', id = 9 } bars[7] = { kind = 'item', id = 300 }")
+        lua.execute("ActionBars.LoadProfile('PVP')")
+        self.assertEqual(lua.eval("bars[1].kind .. bars[1].id"), "item300", "placed with none in the bags")
+        self.assertIsNone(lua.eval("bars[7]"), "the spell went to slot 7, which the profile has empty")
+        self.assertIsNone(lua.eval("cursor"))
+        self.assertIn('Loaded "PVP": 2 buttons changed.', lua.eval("chatText()"))
+        self.assertIn("Placed when they reach your bags: Item 400.", lua.eval("chatText()"))
+
+    def test_a_moved_item_leaves_an_empty_slot_counted(self):
+        lua = load(SAVED, "bars[7] = { kind = 'item', id = 400 }")
+        lua.execute("ActionBars.LoadProfile('PVP')")
+        self.assertEqual(lua.eval("bars[2].id"), 400)
+        self.assertIsNone(lua.eval("bars[7]"))
+        self.assertIn("2 buttons changed", lua.eval("chatText()"))
+
+    def test_a_slot_the_profile_keeps_the_item_in_is_not_taken_from(self):
+        lua = load("""ActionBarsDB = { profiles = { PVP = { actions = {
+            [1] = { kind = 'item', id = 300 }, [2] = { kind = 'item', id = 300 } } } } }""",
+                   "bars[1] = { kind = 'item', id = 300 }")
+        lua.execute("ActionBars.LoadProfile('PVP')")
+        self.assertEqual(lua.eval("bars[1].id"), 300)
+        self.assertIsNone(lua.eval("bars[2]"))
+        self.assertIn("Placed when they reach your bags: Item 300.", lua.eval("chatText()"))
+
 
 if __name__ == "__main__":
     unittest.main()
