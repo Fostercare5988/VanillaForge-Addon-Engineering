@@ -183,10 +183,30 @@ function UnitGUID(u) if u == "player" then return ME end if u == "target" then r
 function UnitClass(u) if u == "player" then return playerClass, playerClass end end
 function UnitXP() return xp end
 function UnitXPMax() return xpMax end
-function UnitHealth(u) assert(u == "player"); return health end
-function UnitHealthMax(u) assert(u == "player"); return healthMax end
-function UnitPower(u, t) assert(u == "player" and t == 0); return mana end
-function UnitPowerMax(u, t) assert(u == "player" and t == 0); return manaMax end
+-- Your target's health and own power (### UnitPower: no type is the unit's own power).
+target = { name = "Defias Thug", health = 1000, healthMax = 1000, power = 500, powerMax = 500 }
+function UnitHealth(u)
+    if u == "target" then return targetGUID and target.health or 0 end
+    assert(u == "player"); return health
+end
+function UnitHealthMax(u)
+    if u == "target" then return targetGUID and target.healthMax or 0 end
+    assert(u == "player"); return healthMax
+end
+function UnitPower(u, t)
+    if u == "target" then assert(t == nil); return targetGUID and target.power or 0 end
+    assert(u == "player" and (t == 0 or t == nil)); return mana
+end
+function UnitPowerMax(u, t)
+    if u == "target" then assert(t == nil); return targetGUID and target.powerMax or 0 end
+    assert(u == "player" and (t == 0 or t == nil)); return manaMax
+end
+function UnitName(u) if u == "target" and targetGUID then return target.name end if u == "player" then return "Claude" end end
+inCombat = false
+function UnitAffectingCombat(u) assert(u == "player"); return inCombat end
+-- ### PlaySoundFile: the files played, in order.
+sounds = {}
+function PlaySoundFile(file, channel) sounds[#sounds + 1] = file; return true, #sounds end
 function GetComboPoints(a, b) assert(a == "player" and b == "target"); return targetGUID and combo or 0 end
 players = {}  -- GUID -> class file name (### GetPlayerInfoByGUID; nil is a cache miss)
 function GetPlayerInfoByGUID(guid)
