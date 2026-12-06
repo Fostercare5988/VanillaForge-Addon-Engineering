@@ -159,10 +159,21 @@ class RightClick(unittest.TestCase):
         self.assertEqual(lua.eval("#inbox"), 0)
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
 
-    def test_cod_and_plain_rows_are_left(self):
-        lua = load(setup='''mail({ sender = "A", cod = 5, item = { "Ore", 1 } }); mail({ sender = "B" })''')
-        lua.execute("rightClickRow(1); rightClickRow(2); answerAll()")
+    def test_a_cod_row_is_left(self):
+        lua = load(setup='''mail({ sender = "A", cod = 5, item = { "Ore", 1 } })''')
+        lua.execute("rightClickRow(1); answerAll()")
         self.assertEqual(log(lua), [])
+
+    def test_a_letter_that_carries_nothing_is_deleted(self):
+        # The player's note 2026-12-06: a right-click deletes the leftover
+        # letter, instead of opening it and pressing Delete.
+        lua = load(setup='''mail({ sender = "A", subject = "Hi" })
+            mail({ sender = "B", item = { "Ore", 1 } })
+            mail({ sender = "C", subject = "Thanks", gm = 1 })''')
+        lua.execute("rightClickRow(1); rightClickRow(2); rightClickRow(3); answerAll()")
+        self.assertEqual(log(lua), ["delete 1", "item 1", "delete 1", "delete 1"])
+        self.assertEqual(lua.eval("#inbox"), 0)
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
 
     def test_a_left_click_opens_as_before(self):
         lua = load(setup='mail({ sender = "A", money = 5 })')
@@ -175,7 +186,12 @@ class RightClick(unittest.TestCase):
         lua.execute("run(MailItem1Button, 'OnEnter')")
         self.assertIn("Right-click to take", list(lua.eval("GameTooltip.lines").values()))
         lua.execute("run(MailItem2Button, 'OnEnter')")
-        self.assertNotIn("Right-click to take", list(lua.eval("GameTooltip.lines").values()))
+        lines = list(lua.eval("GameTooltip.lines").values())
+        self.assertNotIn("Right-click to take", lines)
+        self.assertNotIn("Right-click to delete", lines)
+        lua = load(setup='mail({ sender = "A", subject = "Hi" })')
+        lua.execute("run(MailItem1Button, 'OnEnter')")
+        self.assertIn("Right-click to delete", list(lua.eval("GameTooltip.lines").values()))
 
     def test_an_inbox_answered_at_once_ends_cleanly(self):
         # Seen in play 2026-11-23 (Inbox.lua:39): the client can fire
