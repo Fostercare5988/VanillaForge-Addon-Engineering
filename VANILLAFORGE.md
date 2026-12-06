@@ -90,7 +90,7 @@ forms they replace: `%` not `mod`, `gmatch` not `gfind`, `#s` not `string.len`,
 `...` not `unpack(arg)` (linter rule A4). `#` is not `table.getn`; leave
 `table.getn` where code relies on it. Handlers always get `this`, `event` and
 `arg1`...; positional `(self, event, ...)` arguments usually work too. Follow
-the addon's existing convention. Details: ClassicAPI's `docs/API.md`, section Lua.
+the addon's existing convention. Details: ClassicAPI's `docs/api/Lua.md`.
 
 ## 2. How the addons are written
 

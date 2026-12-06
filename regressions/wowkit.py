@@ -28,7 +28,7 @@ What the kit models, and the evidence:
 * Events (`fire(event, ...)`): every frame registered for the event, in
   registration order, gets OnEvent with `this`, `event` and `arg1`...`arg9`
   set and `(self, event, ...)` passed (ClassicAPI's modern script arguments).
-  `RegisterUnitEvent` follows ClassicAPI's API.md: the frame gets the event
+  `RegisterUnitEvent` follows ClassicAPI's docs/api: the frame gets the event
   only when the first argument is a string naming one of its units (case
   ignored); a non-string first argument always gets through; a registration
   keeps its kind until it is unregistered; `IsEventRegistered` returns the
@@ -45,7 +45,7 @@ What the kit models, and the evidence:
   `geterrorhandler()` and the other timers still run (ClassicAPI's C_Timer);
   with no handler defined it reaches the test. A timer made while timers run and due
   within 1 ms waits for the next step (the client's next frame). GetTime()
-  reads the clock live (ClassicAPI API.md "GetTimeCached()"): while an event
+  reads the clock live (ClassicAPI docs/api/Time.md "GetTimeCached()"): while an event
   is handled it reads `eventLag` (0.02 s) past `now`, as late in a frame, so a
   timer can find itself a little short by GetTime(). An addon must not give up
   there (ThreatMeter and UnitFrames did, 2026-12-05). A test of exact times
@@ -359,7 +359,7 @@ function fireGUID(e, guid, ...)
 end
 
 -- Time. Timers count from `now`, the frame's start; GetTime() reads the clock live
--- (ClassicAPI API.md "GetTimeCached()"), so while an event is handled it reads
+-- (ClassicAPI docs/api/Time.md "GetTimeCached()"), so while an event is handled it reads
 -- `eventLag` seconds past it. A test sets eventLag = 0 for exact sums.
 now, timers, eventLag = 100, {}, 0.02
 function GetTime() return depth > 0 and now + eventLag or now end
@@ -787,7 +787,7 @@ function window.defaults(category)
     end
 end
 
--- MenuUtil (ClassicAPI API.md, "Menus and dropdowns"): the generator runs on a
+-- MenuUtil (ClassicAPI docs/api, "Menus and dropdowns"): the generator runs on a
 -- description that records what it was given; `menu` is the last one opened.
 -- A radio's and a checkbox's isSelected and setSelected get its data.
 local Desc = {}

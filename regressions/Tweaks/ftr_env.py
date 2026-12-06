@@ -2,7 +2,7 @@
 history; the suite of the old 1.22 is gone with it) on the shared game model
 (wowkit). VANILLAFORGE_ADDON_ROOT names the addon's folder (tools/run_suite.py sets it).
 
-The game is modelled as ClassicAPI documents it (docs/API.md) and as the
+The game is modelled as ClassicAPI documents it (docs/api) and as the
 client's FrameXML runs it: tooltips fire OnTooltipCleared, then
 OnTooltipSetItem with the item's GUID as arg1 (### OnTooltipSet* scripts);
 SetTooltipMoney and MoneyFrame_Update record the price (FrameXML

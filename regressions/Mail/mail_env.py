@@ -38,7 +38,7 @@ ROOT = Path(os.environ["VANILLAFORGE_ADDON_ROOT"])
 
 MOCK = r'''
 CLASSIC_API_VERSION = 12100
--- The error handler: every error a guarded callback raises lands here (API.md, xpcall).
+-- The error handler: every error a guarded callback raises lands here (docs/api, xpcall).
 luaErrors = {}
 function geterrorhandler() return function(m) luaErrors[#luaErrors + 1] = m end end
 hooked = {}

@@ -1,6 +1,6 @@
 """AutoLazy 1.0 (written new, 2026-11-18) on the shared game model (wowkit).
 
-The game is modelled as ClassicAPI documents it (docs/API.md) and as the
+The game is modelled as ClassicAPI documents it (docs/api) and as the
 client's FrameXML runs it: the roll strings are GlobalStrings.lua's; a chat
 event reaches each chat window through ChatFrame_OnEvent with
 GetCurrentChatEvent() giving its text; C_GossipInfo lists the quests of a
@@ -105,7 +105,17 @@ function SelectAvailableQuest(i) record('pick', 'offered#' .. i) end
 C_QuestLog = {
     GetQuestDetails = function(id) return details[id] end,
     RequestLoadQuestByID = function(id) record('load', id) end,
+    GetQuestDialogInfo = function() return dialog end,
 }
+-- The open quest window (### C_QuestLog.GetQuestDialogInfo()): its quest and
+-- source, which need not be the "npc" unit (an object, an item); nil when shut.
+-- Gossip is no quest window.
+dialog, source = nil, nil
+local PANELS = { QUEST_GREETING = 0, QUEST_DETAIL = 1, QUEST_PROGRESS = 2, QUEST_COMPLETE = 3 }
+function page(e, questID, ...)
+    dialog = { questID = questID, questGiverGUID = source or guids.npc, panelType = PANELS[e], text = '' }
+    fire(e, ...)
+end
 C_Item = { GetItemCount = function(id) return bags[id] or 0 end }
 -- { { 'item', id, count }, ... } as GetQuestDetails' requirements.
 function quest(id, ...)
@@ -119,9 +129,9 @@ function CompleteQuest() record('CompleteQuest', true) end
 function GetNumQuestChoices() return #choices end
 function GetQuestItemID(kind, i) if kind == 'choice' then return choices[i] end end
 function GetQuestReward(i) record('GetQuestReward', i) end
-function gossip(a, o) active, available = a or {}, o or {}; GossipFrame:Show(); fire('GOSSIP_SHOW') end
-function greeting(a, o) active, available = a or {}, o or {}; QuestFrameGreetingPanel:Show(); fire('QUEST_GREETING') end
-function closeAll() GossipFrame:Hide(); QuestFrameGreetingPanel:Hide() end
+function gossip(a, o) active, available, dialog = a or {}, o or {}, nil; GossipFrame:Show(); fire('GOSSIP_SHOW') end
+function greeting(a, o) active, available = a or {}, o or {}; QuestFrameGreetingPanel:Show(); page('QUEST_GREETING') end
+function closeAll() GossipFrame:Hide(); QuestFrameGreetingPanel:Hide(); dialog = nil end
 
 -- The minimap and what the installed addons put on it.
 Minimap = CreateFrame('Minimap', 'Minimap')

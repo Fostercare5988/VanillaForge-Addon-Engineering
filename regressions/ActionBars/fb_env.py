@@ -2,7 +2,7 @@
 
 The addon is loaded from its TOC with `## LoadSavedVariablesFirst`, so saved
 data given to `load(saved=...)` exists when its files run. Its game API is
-modelled as ClassicAPI documents it (docs/API.md): GetActionInfo (a set by
+modelled as ClassicAPI documents it (docs/api): GetActionInfo (a set by
 its name), GetCursorInfo (a spell as "spell", book slot, "spell", spellID),
 FindSpellBookSlotByID, C_Item.GetItemCount and C_Item.PickupItem (equipment
 first, then bags; a locked item stays put), the macro calls and

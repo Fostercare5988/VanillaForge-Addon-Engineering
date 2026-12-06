@@ -94,26 +94,35 @@ CALLED = re.compile(r"[A-Za-z_][\w.:]*(?=\s*\()")
 NOTED = re.compile(r"`([A-Za-z_][\w.:]*(?:\([^`]*\))?)`")
 
 
+WORDS = {"AddOns", "ClassicAPI"}  # words of that shape
+
+
 def api_names(text):
-    return set(API_NAME.findall(text)) - {"AddOns", "ClassicAPI"}  # words of that shape
+    return set(API_NAME.findall(text)) - WORDS
 
 
 def sections(text):
-    """{heading: its text}, code blocks' own # lines left alone."""
-    found, heading, fenced = {}, "", False
+    """{heading: its text}, code blocks' own # lines left alone. A heading is known by
+    its words, not its level, and a link by its text, not its target: a section that
+    only moved is no change (ClassicAPI 1.24.4 split docs/API.md into docs/api/, one
+    level down). A heading that comes more than once keeps all its texts, in order."""
+    chunks, heading, fenced = {}, "", False
     for line in text.splitlines():
         fenced ^= line.lstrip().startswith("```")
-        if not fenced and re.match(r"#{2,6} ", line):
-            heading = line.strip()
-        found[heading] = found.get(heading, "") + line + "\n"
-    return found
+        if not fenced and re.match(r"#{1,6} ", line):
+            heading = line.lstrip("#").strip()
+            chunks.setdefault(heading, []).append("")
+            continue
+        texts = chunks.setdefault(heading, [""])
+        texts[-1] += re.sub(r"\]\([^)]*\)", "]", line) + "\n"
+    return {heading: "".join(sorted(texts)) for heading, texts in chunks.items()}
 
 
 def heading_names(heading):
     """What a doc section is about: the functions its heading calls (a method
     without its frame), or the events and functions it names."""
     return {name.split(":")[-1] for name in CALLED.findall(heading) or FULL_NAME.findall(heading)
-            if re.search("[A-Z]", name)}
+            if re.search("[A-Z]", name)} - WORDS
 
 
 def changed_names(before, after, notes=""):
@@ -196,23 +205,30 @@ def report_addons(folders, changed, added):
 
 
 def report_docs(name, folder, old, new, notes, diff_path):
-    """Print what the docs changed; (changed, added) names for the addons."""
+    """Print what the docs changed; (changed, added) names for the addons. The changed
+    pages are read as one text, so a section that moved to another page is no change."""
     spec = [":(glob)" + pattern.lstrip("/") for pattern in DOCS[name]]
     diff_path.write_text(git(folder, "diff", old, new, "--", *spec), "utf-8")
-    changed, added = changed_names("", "", notes), set()
-    for path in git(folder, "diff", "--name-only", old, new, "--", *spec).split("\n"):
-        if not path.endswith(".md"):
-            continue
-        before, after = ("" if not git(folder, "ls-tree", ref, "--", path) else git(folder, "show", f"{ref}:{path}")
-                         for ref in (old, new))
-        changed |= changed_names(before, after)
-        added |= api_names(after) - api_names(before)
-        was, now = sections(before), sections(after)
-        print(f"\n{path}: {sum(h in now and now[h] != was[h] for h in was)} sections changed")
-        for sign, these, others in (("+", now, was), ("-", was, now)):
-            for heading in these:
-                if heading and heading not in others:
-                    print(f"  {sign} {heading}")
+    moves = [line.split("\t") for line in git(folder, "diff", "--name-status", "--no-renames", old, new,
+                                                 "--", *spec).splitlines() if line.endswith(".md")]
+    texts = [""] * 2
+    for status, path in moves:
+        for i, ref in enumerate((old, new)):
+            if status != ("A" if i == 0 else "D"):
+                texts[i] += git(folder, "show", f"{ref}:{path}") + "\n"
+    before, after = texts
+    changed, added = changed_names(before, after, notes), api_names(after) - api_names(before)
+    for status, word in (("A", "added"), ("D", "deleted")):
+        paths = [path for s, path in moves if s == status]
+        if paths:
+            shown = ", ".join(paths[:5]) + (f" and {len(paths) - 5} more" if len(paths) > 5 else "")
+            print(f"\nPages {word} ({len(paths)}): {shown}")
+    was, now = sections(before), sections(after)
+    print(f"\nThe docs ({len(moves)} pages changed): {sum(h in now and now[h] != was[h] for h in was)} sections changed")
+    for sign, these, others in (("+", now, was), ("-", was, now)):
+        for heading in these:
+            if heading and heading not in others:
+                print(f"  {sign} {heading}")
     print(f"\nFull doc diff: {diff_path}")
     return changed, added
 

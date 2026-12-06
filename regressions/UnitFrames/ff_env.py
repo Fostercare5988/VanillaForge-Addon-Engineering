@@ -6,7 +6,7 @@ The stock frames are modelled from the client's FrameXML (.private/framexml):
 BuffFrame.lua's BuffButton_Update and BuffFrame_Enchant_OnUpdate as they run,
 TextStatusBar.lua's TextStatusBar_UpdateTextString, TargetFrame.lua's target of
 target (shown while the target has a target), and the frames' stock OnUpdate
-scripts as counters. The DLL calls are modelled as ClassicAPI's docs/API.md
+scripts as counters. The DLL calls are modelled as ClassicAPI's docs/api
 gives them: RegisterUnitEvent filters by unit; UNIT_AURA_DELTA carries the
 changed instance IDs; GetAuraSlots fills a table, UnitAuraBySlot gives the
 positional values; C_Item.GetWeaponEnchantInfo gives the enchant IDs. NamPower's
@@ -52,8 +52,8 @@ function Widget:GetEffectiveScale() return 1 end
 function Widget:GetFrameLevel() return 1 end
 function Widget:SetDontSavePosition(on) self.dontSave = on end
 function Widget:SetDrawLayer(layer) self.layer = layer end
-function Widget:SetEnabled(on) if on then self:Enable() else self:Disable() end end -- API.md button:SetEnabled
--- Animation groups (API.md, AnimationGroup): the engine plays them; here, whether one plays.
+function Widget:SetEnabled(on) if on then self:Enable() else self:Disable() end end -- docs/api button:SetEnabled
+-- Animation groups (docs/api, AnimationGroup): the engine plays them; here, whether one plays.
 function Widget:CreateAnimationGroup()
     local g = newWidget('AnimationGroup', nil, self)
     function g:Play(reverse, offset) self.playing, self.offset = true, offset or 0; hit('Play') end

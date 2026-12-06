@@ -48,7 +48,7 @@ polling.
   a frame the client still loses saves its own place (`SetDontSavePosition`; AutoBG's queue
   bars, 2026-11-23). Tests fill the kit's `layoutCache`.
 - **KP-67 A timer that finds itself a little early gives up.** GetTime() reads the clock
-  live (ClassicAPI API.md "GetTimeCached()"), so a timer set from an event late in a frame
+  live (ClassicAPI docs/api/Time.md "GetTimeCached()"), so a timer set from an event late in a frame
   can run a few ms short by GetTime(). A callback that checks the clock and returns leaves
   no timer behind: ThreatMeter stopped asking, UnitFrames' buffs stopped flashing and a
   missed cast stop left the bar up (2026-12-05). Know a timer by its request (a count, a

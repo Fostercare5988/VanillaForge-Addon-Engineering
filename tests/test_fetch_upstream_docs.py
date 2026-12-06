@@ -31,7 +31,7 @@ class FetchUpstreamDocs(unittest.TestCase):
                               check=True, capture_output=True, text=True).stdout.strip()
 
     def commit(self, text):
-        for path in ("README.md", "EVENTS.md", "docs/API.md", "docs/raw_globals.txt", "nampower.dll", "nampower/main.cpp",
+        for path in ("README.md", "EVENTS.md", "docs/API.md", "docs/api/Quest.md", "docs/raw_globals.txt", "nampower.dll", "nampower/main.cpp",
                      "src/embed/AddOns/!!!ClassicAPI/Settings/Page.lua", "src/embed/AddOns/!!!ClassicAPI/icon.blp"):
             target = self.origin / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -52,7 +52,7 @@ class FetchUpstreamDocs(unittest.TestCase):
         self.assertEqual(set(self.fetch("nampower", self.commits[1])), {"README.md", "EVENTS.md"})
         # ClassicAPI's also cover the client's name lists and the embedded addons' Lua.
         self.assertEqual(set(self.fetch("classicapi", self.commits[1])), {
-            "README.md", "docs/API.md", "docs/raw_globals.txt", "src/embed/AddOns/!!!ClassicAPI/Settings/Page.lua"})
+            "README.md", "docs/API.md", "docs/api/Quest.md", "docs/raw_globals.txt", "src/embed/AddOns/!!!ClassicAPI/Settings/Page.lua"})
 
     def test_the_pinned_commit_and_a_moved_pin(self):
         self.assertEqual(self.fetch("nampower", self.commits[0])["README.md"], "one")

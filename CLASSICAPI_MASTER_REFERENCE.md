@@ -7,8 +7,8 @@ holds only what they lack; a copy of them here went stale (until 2026-12-04 it w
 
 | Question | Where |
 | --- | --- |
-| A function, method or event | `docs/API.md`: search for the name, or for the job in its `##` sections (Action, Aura, Container, Cooldown under Frame, CombatLog, Input, Item, Lua, Macros, NamePlate, Spell, Unit, UnitAuras...) |
-| An event's arguments | `docs/Events.md`, then `docs/API.md` |
+| A function, method or event | `docs/api/`, one page per system (`docs/api/README.md` lists every function): search for the name, or for the job in its pages (Action, Aura, Container, Cooldown under Frame, CombatLog, Input, Item, Lua, Macros, NamePlate, Spell, Unit, UnitAuras...) |
+| An event's arguments | `docs/Events.md`, then `docs/api/Events.md` |
 | What the 1.12 client itself has | `docs/BlizzardScriptAPI.md`, `docs/raw_globals.txt`, `docs/raw_methods.txt` |
 | How a helper library or the Settings window works | its Lua: `src/embed/AddOns/!!!ClassicAPI/` |
 | What upstream still wants to build | `TODO.md` (a wish, not an API) |
@@ -18,7 +18,7 @@ A name from Retail or Classic Era proves nothing until it is found there.
 
 ## What catches people out
 
-Each is in `docs/API.md` under the name given; the rest are ours.
+Each is in `docs/api/` under the name given; the rest are ours.
 
 - **Auras:** a `C_UnitAuras` index is not a `UnitBuff` index, and it moves when an aura
   goes: keep `auraInstanceID`. `expirationTime` 0 means unknown, not gone.
@@ -47,7 +47,7 @@ Each is in `docs/API.md` under the name given; the rest are ours.
 
 `#` reads the table; `table.getn`, `insert` and `remove` keep a stored length. Use one
 of the two per list (KNOWN_PATTERNS KP-65), and leave `table.getn` in code that counts
-on the stored one: `n` fields, trailing nils, tables with weak values (API.md "Stale
+on the stored one: `n` fields, trailing nils, tables with weak values (`docs/api/Lua.md` "Stale
 table lengths").
 
 ### Cooldown API
@@ -74,7 +74,7 @@ meanwhile. `BAG_UPDATE_DELAYED` redraws the view; it does not say the sort is do
 One window holds every option page: ClassicAPI's port of the modern client's
 Settings window (`SettingsPanel`). It opens from **AddOn Options** in the game
 menu; ClassicAPI's own pages are on the first tab, addon pages on the AddOns
-tab. `docs/API.md` has only "InterfaceOptions" and "SettingsUtil"; this is read from
+tab. `docs/api/` has only the InterfaceOptions and SettingsUtil pages; this is read from
 the window's own Lua (`src/embed/AddOns/!!!ClassicAPI/Settings/`; `Options/Panel.lua`
 is a working example). Every maintained addon has its options there.
 

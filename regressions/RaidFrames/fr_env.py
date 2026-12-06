@@ -3,7 +3,7 @@ shared game model (wowkit).
 
 VANILLAFORGE_ADDON_ROOT names the addon's folder (tools/run_suite.py sets it).
 
-The game is modelled as ClassicAPI documents it (docs/API.md): unit events
+The game is modelled as ClassicAPI documents it (docs/api): unit events
 reach a frame only for the units it registered (### frame:RegisterUnitEvent);
 UNIT_IN_RANGE_UPDATE carries the new range; C_UnitAuras.GetAuraSlots fills a
 table and UnitAuraBySlot gives the classic positional values, own auras first

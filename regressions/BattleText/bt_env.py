@@ -1,6 +1,6 @@
 """BattleText 1.0 (written new, 2026-11-22) on the shared game model (wowkit).
 
-The game is modelled as ClassicAPI documents it (docs/API.md):
+The game is modelled as ClassicAPI documents it (docs/api):
 
 * Animation groups (### region:CreateAnimationGroup, "AnimationGroup",
   "Animation", "Path and ControlPoint"): a group lasts as long as its longest

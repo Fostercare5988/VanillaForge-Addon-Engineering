@@ -1,6 +1,6 @@
 """Restock 1.0 (written new, 2026-11-22) on the shared game model (wowkit).
 
-The game is modelled as ClassicAPI documents it (docs/API.md): C_MerchantFrame.GetItemInfo
+The game is modelled as ClassicAPI documents it (docs/api): C_MerchantFrame.GetItemInfo
 (price per purchase, stackCount per purchase, numAvailable, -1 unlimited),
 C_Container.GetContainerItemInfo with the `buf` argument (stackCount, itemID),
 CalculateTotalNumberOfFreeBagSlots (general bags only), C_Item.GetItemCount (bags and

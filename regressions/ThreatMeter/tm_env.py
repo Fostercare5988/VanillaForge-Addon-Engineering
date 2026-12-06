@@ -3,7 +3,7 @@
 The game is modelled as the docs give it: ClassicAPI's PLAYER_IN_COMBAT_CHANGED
 (inCombat), GROUP_ROSTER_UPDATE, frame:RegisterUnitEvent, C_ClassColor (one shared
 colour per class), AbbreviateNumbers (rounded down, one decimal below ten of a unit),
-statusBar:SetValue(value, interpolation) and the animation groups (docs/API.md); the
+statusBar:SetValue(value, interpolation) and the animation groups (docs/api); the
 stock unit, group and chat calls are the client's. The server's side of the threat
 protocol (Threat.lua's header) is test data: `answer(body)` is the server's reply, and
 what the real server puts in it is UNVERIFIED beyond the old addon's play (2026-11-08).

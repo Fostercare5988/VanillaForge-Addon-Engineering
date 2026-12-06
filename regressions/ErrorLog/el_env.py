@@ -1,6 +1,6 @@
 """!ErrorLog 1.0 (written new, 2026-11-30) on the shared game model (wowkit).
 
-The game is modelled as ClassicAPI documents it (docs/API.md):
+The game is modelled as ClassicAPI documents it (docs/api):
 
 * Script binding types (### Script binding types): each script has an intrinsic
   precall, the handler and an intrinsic postcall, run in that order; `SetScript`

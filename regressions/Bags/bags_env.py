@@ -1,6 +1,6 @@
 """Bags 1.0 (written new, 2026-11-22) on the shared game model (wowkit).
 
-The game is modelled as the docs have it (ClassicAPI docs/API.md, the client's
+The game is modelled as the docs have it (ClassicAPI docs/api, the client's
 FrameXML in `.private/framexml`):
 
 * Bags and the bank: `bags[bag] = { size, link, slots = { [slot] = item } }`,

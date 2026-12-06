@@ -1,7 +1,7 @@
 """Brainwasher 1.0 (written new, 2026-11-22) on the shared game model (wowkit).
 
 The device is modelled by its option texts (read in play on OctoWoW, 2026-10-21,
-from the old addon) through ClassicAPI's C_GossipInfo (API.md "C_GossipInfo.GetOptions()");
+from the old addon) through ClassicAPI's C_GossipInfo (docs/api "C_GossipInfo.GetOptions()");
 the gossip window is the stock GossipFrame with its greeting scroll frame
 (FrameXML GossipFrame.xml); popups are the stock StaticPopup's (`StaticPopup_Show`
 with a 4th `data` argument, the edit-box dialog's children named `<dialog>EditBox`).

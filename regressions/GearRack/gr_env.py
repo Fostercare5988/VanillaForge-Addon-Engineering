@@ -1,7 +1,7 @@
 """The GearRack 2.0 regressions on the shared game model (wowkit).
 
 The addon is loaded from its TOC with `## LoadSavedVariablesFirst`. Its game
-API is modelled as ClassicAPI's docs/API.md describes it:
+API is modelled as ClassicAPI's docs/api describes it:
 
 * Items are copies with GUIDs (`item(guid, id, name, ...)`), worn (`wear`) or
   in bags (`carry`). `GetInventoryItemsForSlot` keys them by the packed

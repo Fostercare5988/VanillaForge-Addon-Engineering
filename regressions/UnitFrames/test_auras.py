@@ -32,7 +32,7 @@ class Rows(unittest.TestCase):
     def test_two_copies_of_one_spell_keep_their_own_stacks_and_time(self):
         """Audit 2026-12-05: a button was found by spell ID and caster; two copies whose
         casts were not seen (no caster) both matched the first button, so the second's
-        update was drawn on the first. Each aura has its own auraInstanceID (API.md
+        update was drawn on the first. Each aura has its own auraInstanceID (docs/api
         AuraData), and the tooltip opens by it."""
         lua = load(setup="a1 = aura('player', 'HARMFUL', { name = 'Rend', icon = 'rend', id = 772, duration = 10, expires = now + 10 })"
                          "; a2 = aura('player', 'HARMFUL', { name = 'Rend', icon = 'rend', id = 772, duration = 21, expires = now + 21 })")

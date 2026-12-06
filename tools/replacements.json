@@ -7,7 +7,7 @@
       "unless": "\"CVAR_UPDATE\"",
       "finding": "Reads a character cvar with no CVAR_UPDATE: at a login it holds the default until the server sync, after the addons load.",
       "better": "Read it again on CVAR_UPDATE; the saved value arrives there at a login (on /reload it is already set).",
-      "source": "ClassicAPI docs/API.md#character-cvars; commit ea4debe (1.23.7)"
+      "source": "ClassicAPI docs/api/CVar.md#character-cvars; commit ea4debe (1.23.7)"
     },
     {
       "id": "bag-update-burst",
@@ -15,7 +15,7 @@
       "unless": "\"BAG_UPDATE_DELAYED\"",
       "finding": "Listens to BAG_UPDATE (one per bag, many per loot or trade) and rescans or coalesces the burst by hand.",
       "better": "BAG_UPDATE_DELAYED: no payload, once per frame after any BAG_UPDATE (the keyring is not covered). Keep BAG_UPDATE only where the bag number matters.",
-      "source": "ClassicAPI docs/API.md#bag_update_delayed-event"
+      "source": "ClassicAPI docs/api/Events.md#bag_update_delayed-event"
     },
     {
       "id": "fake-item-lock",
@@ -23,7 +23,7 @@
       "unless": "\\bC_Item\\.LockItem\\b",
       "finding": "Replaces GetContainerItemInfo for every addon to show items it holds (queued, reserved) as locked.",
       "better": "C_Item.LockItem / C_Item.UnlockItem({bagID, slotIndex}): the client's own lock bit, so every bag addon greys the item and gets ITEM_LOCK_CHANGED. Client-side only; a server update for the item clears it, so keep the addon's own guard on the item.",
-      "source": "ClassicAPI docs/API.md#c_itemlockitemitemlocation, #c_itemunlockitemitemlocation"
+      "source": "ClassicAPI docs/api/Item.md#c_itemlockitemitemlocation, #c_itemunlockitemitemlocation"
     },
     {
       "id": "action-range-usable-polling",
@@ -31,42 +31,42 @@
       "unless": "EnableActionRangeCheck",
       "finding": "Polls action slots for range every frame, or re-reads every button's usable state on each ACTIONBAR_UPDATE_USABLE.",
       "better": "C_ActionBar.EnableActionRangeCheck(slot, true) with ACTION_RANGE_CHECK_UPDATE (fires on change only), and ACTION_USABLE_CHANGED (only the slots that changed). Keep an OnUpdate only while a button flashes or its tooltip is shown.",
-      "source": "ClassicAPI docs/API.md#c_actionbarenableactionrangecheckslot-enable, #action_usable_changed-event"
+      "source": "ClassicAPI docs/api/Action.md#c_actionbarenableactionrangecheckslot-enable, Events.md#action_usable_changed-event"
     },
     {
       "id": "action-slot-loop",
       "pattern": "\\bfor\\s+\\w+\\s*=\\s*1\\s*,\\s*(120|NUM_ACTIONBAR_BUTTONS\\s*\\*\\s*\\w+)\\b",
       "finding": "Walks all 120 action slots, usually to find where a spell sits or what a slot casts.",
       "better": "C_ActionBar.FindSpellActionButtons(spell) / HasSpellActionButtons / IsOnBarOrSpecialBar for where a spell is; C_ActionBar.GetSpell(slot) for what a spell, macro or item slot casts.",
-      "source": "ClassicAPI docs/API.md#c_actionbarfindspellactionbuttonsspell--settosearch, #c_actionbargetspellactionid"
+      "source": "ClassicAPI docs/api/Action.md#c_actionbarfindspellactionbuttonsspell--settosearch, #c_actionbargetspellactionid"
     },
     {
       "id": "player-class-scanners",
       "pattern": "\\b(GetFriendInfo|GetGuildRosterInfo|GetWhoInfo)\\s*\\(",
       "finding": "Scans friends, guild or /who, often to remember players' classes. (The battleground scoreboard stays the source for enemies never seen, so it is not reported.)",
       "better": "C_PlayerCache.GetPlayerInfoByName(name) and GetPlayerInfoByGUID(guid): group, nearby, friends, this session and ClassicAPI's saved cache.",
-      "source": "ClassicAPI docs/API.md#namecache"
+      "source": "ClassicAPI docs/api/NameCache.md#namecache"
     },
     {
       "id": "dismount-on-error",
       "pattern": "\\bSPELL_FAILED_NOT_(MOUNTED|SHAPESHIFT|STANDING)\\b|\\bERR_(ATTACK_MOUNTED|TAXIPLAYERALREADYMOUNTED|TAXIPLAYERSHAPESHIFTED|CANT_INTERACT_SHAPESHIFTED|NO_ITEMS_WHILE_SHAPESHIFTED)\\b",
       "finding": "Dismounts, leaves a form or stands up when a spell, an attack, a flight master, an NPC or an item fails for it.",
       "better": "ClassicAPI's autoDismount, autoUnshift and autoStand (AddOn Options > ClassicAPI). They act before casts, NPC talk, object use, looting, item use, melee attack and the flight map, when the action is sent; retire the error handler.",
-      "source": "ClassicAPI docs/API.md#stand-dismount-and-form-settings-autostand-autodismount-autounshift"
+      "source": "ClassicAPI docs/api/Spell.md#stand-dismount-and-form-settings-autostand-autodismount-autounshift"
     },
     {
       "id": "unfiltered-unit-events",
       "pattern": "RegisterEvent\\(\\s*\"UNIT_(HEALTH|MAXHEALTH|MANA|MAXMANA|RAGE|MAXRAGE|ENERGY|MAXENERGY|AURA|DISPLAYPOWER|INVENTORY_CHANGED|SPELLCAST_[A-Z_]+)\"",
       "finding": "Registers a unit event for every token. ClassicAPI fires unit events once per token, including every nameplateN, markN and focus, so a frame for a few units runs for every nameplate in a battleground.",
       "better": "frame:RegisterUnitEvent(event, units...): the engine drops other units before Lua runs.",
-      "source": "ClassicAPI docs/API.md#frameregisteruniteventevent-units"
+      "source": "ClassicAPI docs/api/Frame.md#frameregisteruniteventevent-units"
     },
     {
       "id": "hand-made-unit-click",
       "pattern": "\\bTargetUnit\\s*\\(|FriendsDropDown|\\bUnitPopup_ShowMenu\\s*\\(|\\bSpellTargetUnit\\s*\\(",
       "finding": "A unit button that targets, casts on or opens the unit menu by hand.",
       "better": "Unit button attributes: SetAttribute(\"unit\", u), type1 \"target\" (casts a cursor spell, drops a cursor item), type2 \"menu\"; hover becomes the mouseover. A child that keeps its own tooltip passes clicks on with owner:Click(GetMouseButtonClicked()). NamPower's SetMouseoverUnit stays right for such a child.",
-      "source": "ClassicAPI docs/API.md (unit attribute, type1/type2 verbs)"
+      "source": "ClassicAPI docs/api/Frame.md (unit attribute, type1/type2 verbs)"
     },
     {
       "id": "error-handler-silenced",
@@ -81,42 +81,42 @@
       "pattern": "GameMenuButtonKeybindings\\s*:\\s*ClearAllPoints|GameMenuFrame\\s*:\\s*SetHeight",
       "finding": "Squeezes an own button into the game menu.",
       "better": "InterfaceOptions_AddCategory(panel): Game Menu > AddOn Options.",
-      "source": "ClassicAPI docs/API.md#interfaceoptionsframe-and-addon-option-panels"
+      "source": "ClassicAPI docs/api/InterfaceOptions.md#interfaceoptionsframe-and-addon-option-panels"
     },
     {
       "id": "lua-drawn-statusbar",
       "pattern": "\\.SetMinMaxValues\\s*=|\\.SetStatusBarColor\\s*=\\s*Bar",
       "finding": "A Frame dressed up as a StatusBar, redrawn in Lua on every value change.",
       "better": "CreateFrame(\"StatusBar\"); ClassicAPI adds SetReverseFill, SetFillStyle and SetRotatesTexture.",
-      "source": "ClassicAPI docs/API.md#statusbarsetreversefillisreversefill--statusbargetreversefill"
+      "source": "ClassicAPI docs/api/Frame.md#statusbarsetreversefillisreversefill--statusbargetreversefill"
     },
     {
       "id": "shagutweaks-alias",
       "pattern": "\\bShaguTweaks\\b",
       "finding": "Reads or poses as ShaguTweaks, an addon not in this setup.",
       "better": "Ask the DLL for the data (for sell prices: C_Item.GetItemSellPriceByID).",
-      "source": "ClassicAPI docs/API.md (C_Item.GetItemSellPriceByID)"
+      "source": "ClassicAPI docs/api/Item.md (C_Item.GetItemSellPriceByID)"
     },
     {
       "id": "combat-text-parsing",
       "pattern": "CHAT_MSG_SPELL_|CHAT_MSG_COMBAT_(?!HONOR_GAIN)",
       "finding": "Parses combat chat text. (Honor gains have no structured event and are not reported.)",
       "better": "COMBAT_LOG_EVENT_UNFILTERED with CombatLogGetCurrentEventInfo; NamPower spell events with IDs.",
-      "source": "ClassicAPI docs/API.md (combat log events); NamPower EVENTS.md"
+      "source": "ClassicAPI docs/api/CombatLog.md (combat log events); NamPower EVENTS.md"
     },
     {
       "id": "tooltip-scanning",
       "pattern": "TextLeft\\d*\\s*:\\s*Get(Text|TextColor)\\b|TextLeft\"\\s*\\.\\.",
       "finding": "Reads information by filling a hidden tooltip and scanning its text.",
       "better": "The structured C_ API for that data (C_Item, C_Spell, C_UnitAuras).",
-      "source": "ClassicAPI docs/API.md (Item, Spell, UnitAuras)"
+      "source": "ClassicAPI docs/api/Item.md, Spell.md, UnitAuras.md"
     },
     {
       "id": "aura-by-index",
       "pattern": "\\bUnitBuff\\s*\\(|\\bUnitDebuff\\s*\\(",
       "finding": "Walks auras by index; each index call re-walks the aura list.",
       "better": "C_UnitAuras.GetAuraSlots(unit, filter, nil, nil, slots) then UnitAuraBySlot: one walk.",
-      "source": "ClassicAPI docs/API.md#c_unitaurasgetauraslotsunit--filter--maxslots--continuationtoken"
+      "source": "ClassicAPI docs/api/UnitAuras.md#c_unitaurasgetauraslotsunit--filter--maxslots--continuationtoken"
     },
     {
       "id": "cooldown-countdown-text",
@@ -124,42 +124,42 @@
       "unless": "\"countdownForCooldowns\"|SetDrawSwipe\\(false\\)",
       "finding": "Draws its own countdown text over cooldown frames.",
       "better": "Native Cooldown frames draw countdown numbers by default (ClassicAPI 1.23.7: no CVar gates them); SetHideCountdownNumbers, GetCountdownFontString and the thresholds set them per frame. The stock buttons' sweeps are 1.12 Models with none: give each a native Cooldown child with SetDrawSwipe(false), SetDrawBling(false) and the formatter, set from the CooldownFrame_SetTimer hook, with no timer (ActionBars Look.lua; first in FostercareTweaks, 2026-11-13).",
-      "source": "ClassicAPI docs/API.md (Frame: Cooldown countdown numbers)"
+      "source": "ClassicAPI docs/api/Frame.md (Cooldown countdown numbers)"
     },
     {
       "id": "aura-full-reread",
       "pattern": "Register(Unit)?Event\\(\\s*\"UNIT_AURA\"",
       "finding": "Rereads every aura of the unit on each UNIT_AURA.",
       "better": "UNIT_AURA_DELTA lists the added, updated and removed auraInstanceIDs; read each with C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id, buf). Reread all only on isFullUpdate and when a token names another unit.",
-      "source": "ClassicAPI docs/API.md (UNIT_AURA_DELTA)"
+      "source": "ClassicAPI docs/api/Events.md (UNIT_AURA_DELTA)"
     },
     {
       "id": "offhand-weapon-compare",
       "pattern": "OffhandHasWeapon\\s*\\(\\s*\\)\\s*[=~]=",
       "finding": "Compares OffhandHasWeapon() with a value. The engine returns 1 or nil, so a comparison with true or false is never right.",
       "better": "Test its truth; IsDualWielding() when the question is whether the player dual wields.",
-      "source": "ClassicAPI docs/API.md (IsDualWielding)"
+      "source": "ClassicAPI docs/api/Item.md (IsDualWielding)"
     },
     {
       "id": "lowered-sort-compare",
       "pattern": "return\\s+string\\.lower\\([^)]*\\)\\s*<\\s*string\\.lower\\(|local\\s+l?a\\s*=\\s*string\\.lower\\(\\s*a\\b",
       "finding": "Sorts by lowering both strings, which builds two new strings on every comparison.",
       "better": "strcmputf8i(a, b) < 0: case-insensitive, makes no strings.",
-      "source": "ClassicAPI docs/API.md (strcmputf8i)"
+      "source": "ClassicAPI docs/api/Lua.md (strcmputf8i)"
     },
     {
       "id": "strsplit-into-table",
       "pattern": "\\{\\s*strsplit\\(",
       "finding": "Packs strsplit's returns into a table; the returns go through the Lua stack first.",
       "better": "strsplittable(sep, str [, pieces]) returns the array directly, with no stack limit.",
-      "source": "ClassicAPI docs/API.md (strsplittable)"
+      "source": "ClassicAPI docs/api/Lua.md (strsplittable)"
     },
     {
       "id": "shapeshift-form-loop",
       "pattern": "for\\s+\\w+\\s*=\\s*1\\s*,\\s*GetNumShapeshiftForms\\(\\)",
       "finding": "Loops over the stance bar to find the active form. Not one: a file that already reads the active form by GetShapeshiftForm() loops for another reason (GearRack's one row per form, 2026-12-02).",
       "better": "GetShapeshiftForm() returns the active stance-bar index, 0 for none; GetShapeshiftFormInfo(index) then gives its name.",
-      "source": "ClassicAPI docs/API.md (GetShapeshiftForm)",
+      "source": "ClassicAPI docs/api/State.md (GetShapeshiftForm)",
       "unless": "\\bGetShapeshiftForm\\s*\\(\\s*\\)"
     },
     {
@@ -167,21 +167,21 @@
       "pattern": "dur(ation)?\\s*>\\s*1\\.5\\b|dur(ation)?\\s*<=\\s*1\\.5\\b|1\\.5\\s*>=\\s*dur",
       "finding": "Guesses the global cooldown from a 1.5 s duration; a rogue's or cat's GCD is 1 s.",
       "better": "C_Spell.GetSpellCooldown(spell).isOnGCD says whether the reported cooldown is the GCD.",
-      "source": "ClassicAPI docs/API.md (C_Spell.GetSpellCooldown)"
+      "source": "ClassicAPI docs/api/Spell.md (C_Spell.GetSpellCooldown)"
     },
     {
       "id": "range-target-precheck",
       "pattern": "(UnitCanAttack|UnitIsFriend|UnitCanAssist)\\([^)]*\\).*Is(Spell|Item)InRange|Is(Spell|Item)InRange.*(UnitCanAttack|UnitIsFriend|UnitCanAssist)\\(",
       "finding": "Checks the target's reaction next to a range check.",
       "better": "C_Spell.IsSpellInRange / C_Item.IsItemInRange return nil for a unit the spell cannot be cast on.",
-      "source": "ClassicAPI docs/API.md (C_Spell.IsSpellInRange)"
+      "source": "ClassicAPI docs/api/Spell.md (C_Spell.IsSpellInRange)"
     },
     {
       "id": "hand-made-crit-chance",
       "pattern": "chance to crit|function\\s+[\\w.:]+[.:]Get(Ranged)?CritChance\\s*\\(",
       "finding": "Works out melee or ranged crit by hand (spellbook tooltips, agility formulas).",
       "better": "GetCritChance() / GetRangedCritChance() return the engine's value with gear, buffs, talents and forms.",
-      "source": "ClassicAPI docs/API.md (GetCritChance)"
+      "source": "ClassicAPI docs/api/Spell.md (GetCritChance)"
     },
     {
       "id": "pcall-stock-function",
@@ -202,28 +202,28 @@
       "pattern": "GetItemInfo\\s*\\([^)]*\\)[^\n]*\n?[^\n]*(ITEMTYPE|SUBTYPE|\"Quiver\"|\"Soul Bag\"|\"Container\")|\\bITEMTYPE_\\w+|\\bSUBTYPE_\\w+",
       "finding": "Decides a bag's kind from English item-type text, one GetItemInfo call per slot.",
       "better": "C_Container.GetContainerNumFreeSlots(bag) second return (family bitmask; equipped bags, and the bank bags while the bank is open), C_Item.GetItemFamily(item) for saved links. Read once per bag.",
-      "source": "ClassicAPI docs/API.md#c_containergetcontainernumfreeslotsbagid and #c_itemgetitemfamilyitem"
+      "source": "ClassicAPI docs/api/Container.md#c_containergetcontainernumfreeslotsbagid and Item.md#c_itemgetitemfamilyitem"
     },
     {
       "id": "container-slot-walk",
       "pattern": "\\bC_Container\\.HasContainerItem\\s*\\(|for\\s+\\w+\\s*=\\s*1\\s*,\\s*GetContainerNumSlots\\s*\\([^)]*\\)\\s*do\\s*\\n?\\s*if\\s+not\\s+(C_Container\\.)?(GetContainerItemInfo|HasContainerItem|GetContainerItemLink)\\b",
       "finding": "Walks a bag slot by slot to find or count empty slots. C_Container.HasContainerItem answers bags 0 to 4 only, so in the bank every slot looks empty.",
       "better": "C_Container.GetContainerNumFreeSlots(bag) (count and family) and C_Container.GetContainerFreeSlots(bag) (the empty slots): carried bags, and the main bank and bank bags while the bank is open.",
-      "source": "ClassicAPI docs/API.md#c_containergetcontainernumfreeslotsbagid, #c_containergetcontainerfreeslotsbagid; KNOWN_PATTERNS.md KP-61"
+      "source": "ClassicAPI docs/api/Container.md#c_containergetcontainernumfreeslotsbagid, #c_containergetcontainerfreeslotsbagid; KNOWN_PATTERNS.md KP-61"
     },
     {
       "id": "handler-argument-sniffing",
       "pattern": "\\barg1_param\\b|type\\s*\\(\\s*arg1_param\\s*\\)",
       "finding": "A handler works out whether it got this/event/arg1 or positional arguments.",
       "better": "function(self, event, arg1, ...) : positional script arguments are the ClassicAPI default; XML bodies pass (this, event, arg1) explicitly.",
-      "source": "ClassicAPI docs/API.md (SetModernScriptArgs)"
+      "source": "ClassicAPI docs/api/Frame.md (SetModernScriptArgs)"
     },
     {
       "id": "superwow-spellinfo",
       "pattern": "(?<![\\w.])SpellInfo\\s*\\(",
       "finding": "SuperWoW's SpellInfo(spellID).",
       "better": "GetSpellInfo(spellID) (ClassicAPI): name, rank, icon, cost, ..., minRange, maxRange, spellID, for any spell ID.",
-      "source": "ClassicAPI docs/API.md#getspellinfospellid--getspellinfoslot-booktype"
+      "source": "ClassicAPI docs/api/Spell.md#getspellinfospellid--getspellinfoslot-booktype"
     },
     {
       "id": "unit-castevent-casts-only",
@@ -237,7 +237,7 @@
       "pattern": "\\bUnitInRange\\s*\\(",
       "finding": "Asks UnitInRange for group members, usually from a repeating timer, whether or not anyone moved.",
       "better": "UNIT_IN_RANGE_UPDATE (unitTarget, isInRange): fires only when the value changes, and the client checks only while a frame is registered. RegisterUnitEvent limits the units checked; RegisterEvent covers pet, party, raid and their pets. The first check does not fire, so read UnitInRange once when a unit starts to show. Group members out of view: UNIT_DISTANCE_CHECK_UPDATE (isInDistance) and UNIT_CONNECTION (isConnected).",
-      "source": "ClassicAPI docs/API.md#unit_in_range_update-event",
+      "source": "ClassicAPI docs/api/Events.md#unit_in_range_update-event",
       "unless": "\"UNIT_IN_RANGE_UPDATE\""
     },
     {
@@ -245,21 +245,21 @@
       "pattern": "\"UNIT_(MANA|RAGE|ENERGY|FOCUS|MAXMANA|MAXRAGE|MAXENERGY|MAXFOCUS)\"",
       "finding": "Registers one stock event per power type (UNIT_MANA, UNIT_RAGE, UNIT_ENERGY and their MAX twins) and branches on the event name.",
       "better": "UNIT_POWER_UPDATE / UNIT_POWER_FREQUENT and UNIT_MAXPOWER, all with (unitTarget, powerType \"MANA\"|\"RAGE\"|\"FOCUS\"|\"ENERGY\"|\"HAPPINESS\"). One registration, and for a visible unit they fire for every power, not only the primary. Mostly tidiness, not a speed-up: check the stock events do not fire as well before counting a saving. Pair with RegisterUnitEvent.",
-      "source": "ClassicAPI docs/API.md#unit_power_update--unit_power_frequent--unit_maxpower-events"
+      "source": "ClassicAPI docs/api/Events.md#unit_power_update--unit_power_frequent--unit_maxpower-events"
     },
     {
       "id": "hand-made-number-format",
       "pattern": "%\\.1f[kKmM]\\b|function\\s+[A-Za-z_.:]*(Abbrev|ShortValue|FormatNumber|FormatHP)\\w*",
       "finding": "Shortens or groups large numbers by hand (1.2k, 12.3m, 1,234,567).",
       "better": "AbbreviateNumbers(n) (\"1.2K\"), AbbreviateLargeNumbers(n), BreakUpLargeNumbers(n [, natural]); both take an options table with breakpointData for other suffixes. Output is fixed (\"K\", \"M\"): keep the hand-made one if the look must stay (lowercase k).",
-      "source": "ClassicAPI docs/API.md#abbreviatenumbersnumber--options"
+      "source": "ClassicAPI docs/api/Localization.md#abbreviatenumbersnumber--options"
     },
     {
       "id": "hand-made-money-format",
       "pattern": "function\\s+[A-Za-z_.:]*(FormatMoney|FormatGold|GetCoinText|MoneyString)\\w*",
       "finding": "Builds a gold/silver/copper string by hand.",
       "better": "GetMoneyString(copper [, separateThousands, useCoinIcons, checkGoldThreshold]); GetMoneyString(51234, nil, true) draws coin icons.",
-      "source": "ClassicAPI docs/API.md (Constants.MoneyFormattingConstants, GetMoneyString)"
+      "source": "ClassicAPI docs/api/Currency.md (Constants.MoneyFormattingConstants, GetMoneyString)"
     },
     {
       "id": "mount-state-poll",
@@ -267,21 +267,21 @@
       "unless": "PLAYER_MOUNT_DISPLAY_CHANGED|\"UI_ERROR_MESSAGE\"",
       "finding": "Reads the mount state, often from an aura or timer handler.",
       "better": "PLAYER_MOUNT_DISPLAY_CHANGED fires when the player mounts, dismounts or changes mount; read IsMounted() inside it.",
-      "source": "ClassicAPI docs/API.md#player_mount_display_changed-event"
+      "source": "ClassicAPI docs/api/Events.md#player_mount_display_changed-event"
     },
     {
       "id": "tooltip-set-method-hooks",
       "pattern": "hooksecurefunc\\(\\s*\\w*Tooltip\\w*\\s*,\\s*\"Set\\w+\"",
       "finding": "Hooks a tooltip's Set* methods one by one (SetBagItem, SetLootItem, SetHyperlink, ...) to add lines to item, spell or unit tooltips.",
       "better": "OnTooltipSetItem / OnTooltipSetSpell / OnTooltipSetUnit / OnTooltipSetGameObject: one script per object type that fires after any Set* call (read this:GetItem()). Keep a Set* hook only for what GetItem cannot give, such as a bag slot's stack count.",
-      "source": "ClassicAPI docs/API.md#ontooltipset-scripts"
+      "source": "ClassicAPI docs/api/GameTooltip.md#ontooltipset-scripts"
     },
     {
       "id": "container-info-without-buffer",
       "pattern": "C_Container\\.GetContainerItemInfo\\(\\s*[^,()]+,\\s*[^,()]+\\)",
       "finding": "Reads bag slots with C_Container.GetContainerItemInfo(bag, slot), which builds a new table per call; bag updates read every slot.",
       "better": "Pass a reused table as the third argument (buf): the function fills it, clears missing fields and returns it; an empty slot returns nil and leaves it alone.",
-      "source": "ClassicAPI docs/API.md#c_containergetcontaineriteminfocontainerindex-slotindex--buf"
+      "source": "ClassicAPI docs/api/Container.md#c_containergetcontaineriteminfocontainerindex-slotindex--buf"
     },
     {
       "id": "chat-history-copy",
@@ -289,7 +289,7 @@
       "unless": ":GetMessageInfo\\(",
       "finding": "Keeps a chat history by copying every line from an AddMessage wrapper into saved variables, and replays it with AddMessage.",
       "better": "smf:GetMessageInfo(index) reads a frame's lines (text, colour and extra values) when they are needed, for example at PLAYER_LOGOUT; smf:BackFillMessage(text, r, g, b, ...) restores them behind newer lines. No per-line wrapper.",
-      "source": "ClassicAPI docs/API.md#smfgetmessageinfoindex and #smfbackfillmessagetext-r-g-b-"
+      "source": "ClassicAPI docs/api/Frame.md#smfgetmessageinfoindex and #smfbackfillmessagetext-r-g-b-"
     },
     {
       "id": "worldmap-window-by-hand",
@@ -304,7 +304,7 @@
       "unless": ":SetTimerDuration\\(",
       "finding": "Reads cast times and sets a status bar's value (and a countdown text) on every frame.",
       "better": "UnitCastingDuration(unit) / UnitChannelDuration(unit) give a duration object. statusBar:SetTimerDuration(duration, interpolation, direction) fills the bar by itself, and C_DurationUtil.CreateDurationTextBinding() writes the countdown text. Call again on UNIT_SPELLCAST_DELAYED / CHANNEL_UPDATE. Anchor a spark to the bar's texture so it needs no OnUpdate.",
-      "source": "ClassicAPI docs/API.md#durationutil",
+      "source": "ClassicAPI docs/api/DurationUtil.md#durationutil",
       "unless_scope": "addon"
     },
     {
@@ -312,7 +312,7 @@
       "pattern": "\\b(ActionButton_ShowOverlayGlow|ActionButton_HideOverlayGlow|ShowOverlayGlow)\\b",
       "finding": "Finds proc alerts and glows by scanning auras or spell names.",
       "better": "SPELL_ACTIVATION_OVERLAY_SHOW / _HIDE and _GLOW_SHOW / _GLOW_HIDE events, and IsSpellOverlayed(spellID).",
-      "source": "ClassicAPI docs/API.md#spellactivationoverlay (API only, the addon draws the art)"
+      "source": "ClassicAPI docs/api/SpellActivationOverlay.md#spellactivationoverlay (API only, the addon draws the art)"
     },
     {
       "id": "ui-scale-poll",
@@ -320,7 +320,7 @@
       "unless": "[\"']UI_SCALE_CHANGED[\"']",
       "finding": "Reads the UI scale on a timer or every refresh to notice a change.",
       "better": "UI_SCALE_CHANGED event: fires when the scale or window size is applied to UIParent.",
-      "source": "ClassicAPI docs/API.md#ui_scale_changed-event"
+      "source": "ClassicAPI docs/api/Events.md#ui_scale_changed-event"
     },
     {
       "id": "name-completion-lists",
@@ -328,7 +328,7 @@
       "unless": "\\bC_AutoComplete\\.GetAutoCompleteResults\\b",
       "finding": "Builds its own list of known names (group, guild, friends, whispers) for an edit box.",
       "better": "C_AutoComplete.GetAutoCompleteResults(name, numResults, cursorPosition, allowFullMatch, includeFlags, excludeFlags) and IsRecognizedName. Alts saved across sessions are not covered.",
-      "source": "ClassicAPI docs/API.md#autocomplete"
+      "source": "ClassicAPI docs/api/AutoComplete.md#autocomplete"
     },
     {
       "id": "nameplate-rebind-poll",
@@ -351,21 +351,21 @@
       "unless_scope": "addon",
       "finding": "Hides a Cooldown frame's native numbers to draw its own countdown text (a prefix such as ~, a color, minutes) on a timer.",
       "better": "cooldown:SetCountdownFormatter(C_StringUtil.CreateNumericRuleFormatter()) with breakpoints such as { threshold = 0, step = 1, rounding = Up, format = \"~%d\" } and { threshold = 60, format = \"~%dm\", components = { { div = 60, step = 1, rounding = Up } } }; OnCooldownDone for the end. Numbers show unless SetHideCountdownNumbers(true).",
-      "source": "ClassicAPI docs/API.md#c_stringutilcreatenumericruleformatter, Cooldown methods (SetCountdownFormatter)"
+      "source": "ClassicAPI docs/api/Localization.md#c_stringutilcreatenumericruleformatter, Cooldown methods (SetCountdownFormatter)"
     },
     {
       "id": "lua-unit-token-filter",
       "pattern": "string\\.find\\(\\s*\\w+\\s*,\\s*\"\\^(nameplate|party|raid|target|focus)",
       "finding": "Drops unit events for other tokens in Lua, after the handler already ran for every token naming the unit.",
       "better": "frame:RegisterUnitEvent(event, units...); for plates, nameplate1 to nameplate150 in one call (the call takes that whole range since 1.23.1; no growing list).",
-      "source": "ClassicAPI docs/API.md#frameregisteruniteventevent-units"
+      "source": "ClassicAPI docs/api/Frame.md#frameregisteruniteventevent-units"
     },
     {
       "id": "remote-pushback-poll",
       "pattern": "(?i)pushback",
       "finding": "Re-reads another unit's cast on a timer or every frame so the bar follows pushback.",
       "better": "Nothing to follow: the server sends pushback only to the caster, so another unit's cast keeps its first span. Fill the bar with statusBar:SetTimerDuration from C_Spell.UnitCastingInfo times; end it on the cast events, with a slow backstop for casts the engine clears silently.",
-      "source": "ClassicAPI docs/API.md#unit_spellcast_-events (non-player limits), #c_spellunitcastinginfounit--c_spellcastinginfo"
+      "source": "ClassicAPI docs/api/Events.md#unit_spellcast_-events (non-player limits), Spell.md#c_spellunitcastinginfounit--c_spellcastinginfo"
     },
     {
       "id": "spellcast-succeeded-beside-castevent",
@@ -373,7 +373,7 @@
       "requires": "UNIT_CASTEVENT",
       "finding": "Registers ClassicAPI UNIT_SPELLCAST_SUCCEEDED for other units. A lead only when the addon also reads SuperWoW UNIT_CASTEVENT: that reports the same casts (SMSG_SPELL_GO, instants included) for every unit, so the token events add only de-duplication work.",
       "better": "Keep one cast source: UNIT_CASTEVENT when swings matter too, otherwise NamPower SPELL_GO_OTHER; UNIT_SPELLCAST_* for the player or token-bound frames.",
-      "source": "ClassicAPI docs/API.md#unit_spellcast_-events; SuperWoW wiki Features.md (UNIT_CASTEVENT)"
+      "source": "ClassicAPI docs/api/Events.md#unit_spellcast_-events; SuperWoW wiki Features.md (UNIT_CASTEVENT)"
     },
     {
       "id": "combat-state-poll",
@@ -381,21 +381,21 @@
       "unless": "[\"']UNIT_FLAGS[\"']",
       "finding": "Asks another unit's combat state on a timer or every frame (FostercareNameplates' idle-neutral fade rechecked it every 0.5 s until 2026-11-13).",
       "better": "UNIT_FLAGS: a stock unit event (engine id 40) that ClassicAPI fires for every token naming the unit, nameplateN included; read UnitAffectingCombat when it fires. That it fires on the combat flag is a game check (FostercareNameplates Details.lua).",
-      "source": "ClassicAPI docs/Events.md (UNIT_FLAGS), docs/API.md#unit-tokens-nameplaten"
+      "source": "ClassicAPI docs/Events.md (UNIT_FLAGS), docs/api/NamePlate.md#unit-tokens-nameplaten"
     },
     {
       "id": "cooldown-model-template",
       "pattern": "CreateFrame\\(\\s*[\"']Cooldown[\"'][^)]*CooldownFrameTemplate",
       "finding": "Makes a native Cooldown frame with CooldownFrameTemplate, the 1.12 Model template (Cooldown.xml: a model file, scale 0.75 and an OnUpdateModel script).",
       "better": "CreateFrame(\"Cooldown\", name, parent) and SetAllPoints: a Cooldown needs no template. Check the numbers' size after the change (the template may have scaled the frame).",
-      "source": "ClassicAPI docs/API.md#createframecooldown--name-parent-template; FrameXML Cooldown.xml"
+      "source": "ClassicAPI docs/api/Frame.md#createframecooldown--name-parent-template; FrameXML Cooldown.xml"
     },
     {
       "id": "hand-rolled-hookscript",
       "pattern": "local\\s+(\\w+)\\s*=\\s*([\\w.]+):GetScript\\(([\\\"']\\w+[\\\"'])\\)\\s+\\2:SetScript\\(\\3,\\s*function\\s*\\([^)]*\\)\\s*(?:if\\s+\\1\\s+then\\s+)?\\1\\(",
       "finding": "Keeps a frame's old script and sets a wrapper that calls it first and then its own (a hand-made HookScript), often decoding the arguments per call. A wrapper that decides whether the old script runs at all is not one: HookScript cannot stop it (GearRack's Alt-click, Mail's name list, 2026-12-02).",
       "better": "frame:HookScript(script, handler): the old handler runs first, both get the same arguments, and an error in the hook reaches the error handler. A closure that names its frame needs no arguments at all.",
-      "source": "ClassicAPI docs/API.md#framehookscriptscripttype-handler"
+      "source": "ClassicAPI docs/api/Frame.md#framehookscriptscripttype-handler"
     },
     {
       "id": "invite-window-constant",
@@ -425,7 +425,7 @@
       "pattern": "(?m)^(?![^\\n]*OnDragStart)[^\\n]*?SetScript\\([\"']OnUpdate[\"']\\s*,(?!\\s*nil\\b)",
       "finding": "An OnUpdate script. A lead when it rewrites a countdown's text (or checks for its end) every frame. Not one: clearing it (nil), or one set in OnDragStart, which runs only while dragged (VANILLAFORGE.md section 2).",
       "better": "C_DurationUtil.CreateDurationTextBinding with a C_StringUtil.CreateNumericRuleFormatter writes the text in the engine (whole seconds, m:ss, a color for the last seconds); a C_Timer at the end replaces the per-frame expiry check.",
-      "source": "ClassicAPI docs/API.md#c_durationutilcreatedurationtextbinding, #c_stringutilcreatenumericruleformatter",
+      "source": "ClassicAPI docs/api/DurationUtil.md#c_durationutilcreatedurationtextbinding, Localization.md#c_stringutilcreatenumericruleformatter",
       "unless": "CreateDurationTextBinding"
     },
     {
@@ -433,7 +433,7 @@
       "pattern": "COMBAT_LOG_EVENT_UNFILTERED",
       "finding": "Takes the whole nearby combat log in Lua. An addon that reads only some units or subevents throws the rest away, one Lua call per event (hundreds a second in a raid or battleground).",
       "better": "CombatLogAddFilter(events, source, dest) and COMBAT_LOG_EVENT: the engine drops the rest before Lua (FostercareBattleText 2.3.0: your and your pet's combat). The client has ONE filter, kept over /reload, and COMBAT_LOG_EVENT gets the union of every addon's filters, so only one addon can own it: BattleText does (Combat.lua; since 2026-11-13). Before adopting it elsewhere, grep every installed addon for CombatLogAddFilter, CombatLogResetFilter and COMBAT_LOG_EVENT, and agree on one owner.",
-      "source": "ClassicAPI docs/API.md#combatlogaddfilterevents--source--dest--spell--combatlogresetfilter",
+      "source": "ClassicAPI docs/api/CombatLog.md#combatlogaddfilterevents--source--dest--spell--combatlogresetfilter",
       "unless": "CombatLogAddFilter"
     },
     {
@@ -442,7 +442,7 @@
       "unless": "\\bGetActionInfo\\s*\\(",
       "finding": "Reads what an action slot holds from SuperWoW's GetActionText type and id returns.",
       "better": "GetActionInfo(slot): \"spell\", spellID / \"item\", itemID / \"macro\", macroSlot / \"equipmentset\", setName; nothing for an empty slot or a deleted macro. No SuperWoW needed (ActionBars Profiles.lua).",
-      "source": "ClassicAPI docs/API.md#getactioninfoslot"
+      "source": "ClassicAPI docs/api/Action.md#getactioninfoslot"
     },
     {
       "id": "spellbook-walk-for-spell",
@@ -450,7 +450,7 @@
       "unless": "\\bFindSpellBookSlotByID\\s*\\(",
       "finding": "Walks every spellbook tab and slot to find where a known spell ID sits (to pick it up or show it).",
       "better": "FindSpellBookSlotByID(spellID) returns the slot and bookType, or nil when the spell is not known.",
-      "source": "ClassicAPI docs/API.md#findspellbookslotbyidspellid"
+      "source": "ClassicAPI docs/api/SpellBook.md#findspellbookslotbyidspellid"
     },
     {
       "id": "bag-walk-to-pick-up-item",
@@ -458,7 +458,7 @@
       "unless": "\\bC_Item\\.PickupItem\\s*\\(|\\bC_Item\\.GetItemLocation\\s*\\(",
       "finding": "Scans equipment and bags for an item ID to know whether it is carried and where, then picks it up by bag and slot (the line is the bag read). A slot's own pickup with no item read (a poison on a weapon, taking an item off) is not one (GearRack, 2026-12-02).",
       "better": "C_Item.GetItemCount(id) (equipped items count) and C_Item.PickupItem(id) (equipment first, then bags; a locked item stays put). Keep the walk where the bag and slot themselves matter. An addon that follows one exact copy by GUID (C_Item.GetItemLocation) picks it up at that location: PickupItem cannot tell two copies apart.",
-      "source": "ClassicAPI docs/API.md#c_itemgetitemcountiteminfo-includebank-includeuses, #c_itempickupitemiteminfo"
+      "source": "ClassicAPI docs/api/Item.md#c_itemgetitemcountiteminfo-includebank-includeuses, #c_itempickupitemiteminfo"
     },
     {
       "id": "macro-icon-info-list",
@@ -466,7 +466,7 @@
       "unless": "\\bGetMacroItemIcons\\s*\\(",
       "finding": "An icon picker built from GetNumMacroIcons/GetMacroIconInfo, which lists no INV_ item icons.",
       "better": "GetLooseMacroIcons, GetLooseMacroItemIcons, GetMacroIcons and GetMacroItemIcons append spell and item icon names to a table (BrainwasherPro 1.1.0).",
-      "source": "ClassicAPI docs/API.md#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons"
+      "source": "ClassicAPI docs/api/Macros.md#getmacroicons--getmacroitemicons--getloosemacroicons--getloosemacroitemicons"
     },
     {
       "id": "equipment-scanned-on-inventory-event",
@@ -474,7 +474,7 @@
       "unless": "\"PLAYER_EQUIPMENT_CHANGED\"",
       "finding": "Reads the equipped slots on UNIT_INVENTORY_CHANGED to see what changed; the event also fires for every charge, durability point and arrow used.",
       "better": "PLAYER_EQUIPMENT_CHANGED(equipmentSlot, hasCurrent): one fire per slot that changed, also when only the copy (GUID) did. Keep UNIT_INVENTORY_CHANGED for charges, durability and ammo (GearRack 2026-11-15).",
-      "source": "ClassicAPI docs/API.md#player_equipment_changed-event"
+      "source": "ClassicAPI docs/api/Events.md#player_equipment_changed-event"
     },
     {
       "id": "modifier-release-polled",
@@ -482,7 +482,7 @@
       "unless": "\"MODIFIER_STATE_CHANGED\"",
       "finding": "Waits for a modifier key to be let go by checking it again on a timer or OnUpdate (the line is the timer's; a check up to 12 lines below it). A check at a click or a wheel turn is not one (GearRack's Alt-click, 2026-12-02).",
       "better": "MODIFIER_STATE_CHANGED(key, down): LSHIFT/RSHIFT/LCTRL/RCTRL/LALT/RALT, on press and release only, also reconciled after alt-tab; IsLeftAltKeyDown and the others read the same state (GearRack 2026-11-15).",
-      "source": "ClassicAPI docs/API.md#modifier_state_changed-event, #isleftaltkeydown--isrightaltkeydown"
+      "source": "ClassicAPI docs/api/Events.md#modifier_state_changed-event, Input.md#isleftaltkeydown--isrightaltkeydown"
     },
     {
       "id": "own-set-swap-engine",
@@ -491,7 +491,7 @@
       "unless_scope": "addon",
       "finding": "Equips gear sets by moving items through the cursor in stages, with its own lock scans, retries and timeouts.",
       "better": "C_EquipmentSet: sets saved from worn gear by item GUID, UseEquipmentSet swaps each item server-side without the cursor (bank too while open; in combat only weapons), EQUIPMENT_SWAP_PENDING/FINISHED report it. Slots 1-19 only (no ammo); a set is saved from worn gear, never from an item list.",
-      "source": "ClassicAPI docs/API.md#c_equipmentsetuseequipmentsetsetid, #equipment_swap_finished-event"
+      "source": "ClassicAPI docs/api/EquipmentSet.md#c_equipmentsetuseequipmentsetsetid, Events.md#equipment_swap_finished-event"
     },
     {
       "id": "spirit-healer-time-polled",
@@ -506,7 +506,7 @@
       "pattern": "SHAMAN\\s*=\\s*\\{\\s*r\\s*=",
       "finding": "Keeps its own table of class colors. On this client RAID_CLASS_COLORS already has Shaman in blue and a hex code per class.",
       "better": "RAID_CLASS_COLORS[classFile] (r, g, b, hex), or C_ClassColor.GetClassColor(classFile).",
-      "source": "FrameXML Fonts.xml (RAID_CLASS_COLORS); ClassicAPI docs/API.md (C_ClassColor.GetClassColor)",
+      "source": "FrameXML Fonts.xml (RAID_CLASS_COLORS); ClassicAPI docs/api/ClassColor.md (C_ClassColor.GetClassColor)",
       "unless": "RAID_CLASS_COLORS"
     },
     {
@@ -514,7 +514,7 @@
       "pattern": "\\bGetWeaponEnchantInfo\\s*\\(",
       "finding": "Reads the weapon enchant without WEAPON_ENCHANT_CHANGED: on a timer, or on UNIT_INVENTORY_CHANGED, which a renewal of the same enchant does not fire.",
       "better": "WEAPON_ENCHANT_CHANGED (applied, renewed, removed, lost a charge) and WEAPON_SLOT_CHANGED (another weapon in the slot): read GetWeaponEnchantInfo() on both, and set one timer for the next expiry.",
-      "source": "ClassicAPI docs/API.md#weapon_enchant_changed-event",
+      "source": "ClassicAPI docs/api/Events.md#weapon_enchant_changed-event",
       "unless": "WEAPON_ENCHANT_CHANGED"
     },
     {
@@ -532,7 +532,7 @@
       "unless_scope": "addon",
       "finding": "Guesses when a reactive spell is ready: a dodge or parry in the combat log, or the target's health under 20%. It cannot see the window close, nor that the dodge was on another unit. Not one: a spell's name in a tip or a test line of an addon that asks IsSpellReactiveReady elsewhere (BattleText, 2026-12-02).",
       "better": "C_Spell.IsSpellReactiveReady(spell) gives isReady and comboTargetGUID from the spell record (combo point, aura state on you, target under 20%), in any stance; SPELL_UPDATE_USABLE fires when an input changes. Compare comboTargetGUID with UnitGUID(\"target\") for Overpower.",
-      "source": "ClassicAPI docs/API.md#c_spellisspellreactivereadyspell (1.23.1)"
+      "source": "ClassicAPI docs/api/Spell.md#c_spellisspellreactivereadyspell (1.23.1)"
     },
     {
       "id": "visibility-polled",
@@ -540,7 +540,7 @@
       "unless": "\"UNIT_VISIBILITY_CHANGED\"|\\bUNIT_VISIBILITY_CHANGED\\s*=",
       "finding": "Asks whether a unit is still in view, usually from a ticker over the units it tracks by GUID.",
       "better": "UNIT_VISIBILITY_CHANGED (unitTarget, isVisible) at the end of the frame, once per unit; frame:RegisterGUIDEvent(event, ...guids) gets it (and UNIT_HEALTH and the other unit events) for units with no token. Read UnitIsVisible once at PLAYER_ENTERING_WORLD: a loading screen fires nothing.",
-      "source": "ClassicAPI docs/API.md#unit_visibility_changed-event, #frameregisterguideventevent-guids (1.23.1)"
+      "source": "ClassicAPI docs/api/Events.md#unit_visibility_changed-event, Frame.md#frameregisterguideventevent-guids (1.23.1)"
     },
     {
       "id": "nampower-deprecated-toggle",
@@ -562,7 +562,7 @@
       "unless": "\"GROUP_ROSTER_UPDATE\"",
       "finding": "Listens to PARTY_MEMBERS_CHANGED and RAID_ROSTER_UPDATE (many per frame while a raid fills), or to only one of them and misses the other kind of group.",
       "better": "GROUP_ROSTER_UPDATE: no payload, once per frame in which the members changed, for party and raid, also on join and leave. GROUP_JOINED / GROUP_LEFT for the moment itself; neither fires on a reload (read IsInGroup).",
-      "source": "ClassicAPI docs/API.md#group_roster_update-event, #group_joined--group_formed--group_left-events (1.23.1)"
+      "source": "ClassicAPI docs/api/Events.md#group_roster_update-event, #group_joined--group_formed--group_left-events (1.23.1)"
     },
     {
       "id": "combat-state-event-pair",
@@ -570,7 +570,7 @@
       "unless": "\"PLAYER_IN_COMBAT_CHANGED\"",
       "finding": "Listens to PLAYER_REGEN_DISABLED and PLAYER_REGEN_ENABLED to follow the player's combat state.",
       "better": "PLAYER_IN_COMBAT_CHANGED (inCombat) fires just before either, one event with the state. Keep PLAYER_REGEN_ENABLED alone where it only waits for combat to end.",
-      "source": "ClassicAPI docs/API.md#player_in_combat_changed-event (1.23.1)"
+      "source": "ClassicAPI docs/api/Events.md#player_in_combat_changed-event (1.23.1)"
     },
     {
       "id": "chat-class-colour-by-hand",
@@ -578,7 +578,7 @@
       "unless": "SetChatColorNameByClass",
       "finding": "Rewrites each chat line to colour the sender's name by class.",
       "better": "SetChatColorNameByClass(chatType, true) for each chat type (CHANNEL1 to CHANNEL10 too): the chat frame colours the [Name] link itself, saved with the character's chat colours. It colours only a sender whose class the client knows: compare coverage before dropping our lookup.",
-      "source": "ClassicAPI docs/API.md#setchatcolornamebyclasschattype-colornamebyclass (1.23.1)"
+      "source": "ClassicAPI docs/api/Chat.md#setchatcolornamebyclasschattype-colornamebyclass (1.23.1)"
     }
   ]
 }

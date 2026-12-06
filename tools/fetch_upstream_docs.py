@@ -26,7 +26,7 @@ GITHUB = "https://github.com/%s.git"
 
 EMBEDDED = "/src/embed/AddOns/**/*."
 DOCS = {
-    "classicapi": ["/README.md", "/TODO.md", "/docs/*.md", "/docs/raw_globals.txt", "/docs/raw_methods.txt",
+    "classicapi": ["/README.md", "/TODO.md", "/docs/**/*.md", "/docs/raw_globals.txt", "/docs/raw_methods.txt",
                    EMBEDDED + "lua", EMBEDDED + "xml", EMBEDDED + "toc"],
     "superwow": ["/README.md"],
     "nampower": ["/*.md"],

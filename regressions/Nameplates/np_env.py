@@ -1,6 +1,6 @@
 """Nameplates 1.0 (written new, 2026-11-22) on the shared game model (wowkit).
 
-The game is modelled as ClassicAPI documents it (docs/API.md): a default plate
+The game is modelled as ClassicAPI documents it (docs/api): a default plate
 is a frame whose first child is the health bar and whose regions are, in the
 order the old addon found in play, border, glow, name, level, skull and raid
 icon (### Reading region content from a default nameplate); the units behind

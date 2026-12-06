@@ -1,5 +1,5 @@
 """Stage 3 of the deep addon (2026-12-06): dispels, extra attacks, resurrections,
-durability lost and stacks lost, from the combat log (ClassicAPI docs/API.md,
+durability lost and stacks lost, from the combat log (ClassicAPI docs/api,
 ### COMBAT_LOG_EVENT_UNFILTERED: the suffix values of each). Every test logs in fresh.
 """
 import unittest

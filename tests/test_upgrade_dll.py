@@ -63,7 +63,15 @@ class ChangedNames(unittest.TestCase):
                          {"NP_EnableSpellGoEvents", "SetRaidTarget"})
 
     def test_a_code_blocks_comment_is_no_heading(self):
-        self.assertEqual(list(upgrade.sections("## Toc\n```\n## Interface: 11200\n```\n")), ["## Toc"])
+        self.assertEqual(list(upgrade.sections("## Toc\n```\n## Interface: 11200\n```\n")), ["Toc"])
+
+    def test_a_section_that_only_moved_is_no_change(self):
+        # ClassicAPI 1.24.4: API.md's "### `X`" became "## `X`" in docs/api/Quest.md,
+        # and its links point at the new pages.
+        before = "# API\n## Quest\n### `IsOnQuest(id)`\nSee [Gossip](API.md#gossip).\n"
+        after = "# Quest\n## `IsOnQuest(id)`\nSee [Gossip](Gossip.md).\n"
+        self.assertEqual(upgrade.changed_names(before, after), set())
+        self.assertEqual(upgrade.changed_names(before, after.replace("See", "Read")), {"IsOnQuest"})
 
     def test_where_the_addons_use_them(self):
         with tempfile.TemporaryDirectory() as tmp:
