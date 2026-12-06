@@ -16,7 +16,7 @@ DEFAULTS = {"enabled": True, "minimap": True, "size": 20, "speed": 75, "font": "
             "tailAbsorb": True, "tailBlock": True, "tailResist": True, "tailCrushing": True, "tailGlancing": True,
             "tailOverheal": True, "hideOverheals": True, "merge": True, "auras": True, "combat": True,
             "power": True,
-            "combo": True, "progress": True, "honor": True, "kills": True,
+            "combo": True, "progress": True, "honor": True, "kills": True, "extras": True,
             "manaGains": True, "alertWindfury": True, "alertLowHealth": False, "alertLowMana": True,
             "alertClearcasting": True, "alertReady": True, "alertCooldowns": False}
 MAIN_TOP = "Show battle text|Text|Text size|Scroll speed|Font|Spell icons|Move text areas|Test|Alerts|"
@@ -43,7 +43,7 @@ class Page(unittest.TestCase):
                          "Numbers|Hide damage below|Hide heals below|Hide power below|Number style|Overkill|"
                          "Hide full overheals|Collect ticks|Damage over time|Heals over time|Power gains|Merge like lines|Partial effects|Absorbed|Blocked|Resisted|Crushing|"
                          "Glancing|Overheal|Notices|Buffs and debuffs|"
-                         "Combat|Power|Combo points|XP and skill-ups|Honor and reputation|Killing blows")
+                         "Combat|Power|Combo points|XP and skill-ups|Honor and reputation|Killing blows|Extra attacks and more")
         for key, value in DEFAULTS.items():
             self.assertEqual(lua.eval(f"BattleTextDB.{key}"), value, key)
             self.assertEqual(lua.eval(f"Settings.GetSetting('BattleText_{key}'):GetDefaultValue()"), value, key)

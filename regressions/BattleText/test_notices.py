@@ -32,7 +32,8 @@ class Notices(unittest.TestCase):
         self.assertEqual(list(lua.eval("last().color").values()), [0, 0.502, 0.502])
         self.assertEqual(notices(lua, "cleu('SPELL_AURA_APPLIED_DOSE', mob, you, 11597, 'Sunder Armor', 1, 'DEBUFF', 3)"),
                          "[Sunder Armor 3]")
-        self.assertEqual(notices(lua, "cleu('SPELL_AURA_REMOVED_DOSE', mob, you, 11597, 'Sunder Armor', 1, 'DEBUFF', 2)"), "")
+        self.assertEqual(notices(lua, "cleu('SPELL_AURA_REMOVED_DOSE', mob, you, 11597, 'Sunder Armor', 1, 'DEBUFF', 2)"),
+                         "[Sunder Armor 2]")
         self.assertEqual(notices(lua, "cleu('SPELL_AURA_REMOVED', mob, you, 11597, 'Sunder Armor', 1, 'DEBUFF')"),
                          "-[Sunder Armor]")
         self.assertEqual(notices(lua, "cleu('SPELL_AURA_APPLIED', you, mob, 11597, 'Sunder Armor', 1, 'DEBUFF')"), "")

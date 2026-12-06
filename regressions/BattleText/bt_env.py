@@ -225,6 +225,9 @@ C_Spell = {
     end,
 }
 spellNames = { [2457] = "Battle Stance" }
+-- ### GetItemIcon(itemID): the icon path, nil for an item not cached.
+itemIcons = { [19019] = "Interface\\Icons\\INV_Sword_39" }
+function GetItemIcon(id) return itemIcons[id] end
 -- Spells with a cooldown of their own (### GetSpellBaseCooldown: ms, 0 for the
 -- global cooldown only, nil for no spell); castSpell is the player's cast going off.
 baseCooldowns = {}
