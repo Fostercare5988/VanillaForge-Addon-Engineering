@@ -535,6 +535,62 @@ class Carriers(unittest.TestCase):
         lua.execute(f"enemy('{MAGE}', {{ name = 'Ashka', class = 'MAGE' }}); AutoPVP_AllianceCarrier:Click('RightButton')")
         self.assertTrue(lua.eval("said('^focus:Ashka$')"))
 
+    def test_an_enemy_carrier_out_of_view_has_the_maps_yards_once_play_proves_them(self):
+        """The server sends both carriers' places for the map. Whether the client names
+        each flag by its carrier's side, and the yards come out right, play proves first
+        (the player, 2026-11-30: "I dont want ANY guessing to happen"): while he is in
+        view, his own yards check the map's, one look each 2 s."""
+        lua = load()
+        match(lua)
+        seen(lua, ROGUE, ", yards = 50")
+        y = "AutoPVP_AllianceCarrier.yards.text"
+        # You in the middle of a map 1000 by 2000 yards; his flag 30 east, 40 north: 50 yards.
+        lua.execute("mapPos = { 0.5, 0.5 }; flags = { { 0.4, 0.9, 'AllianceFlag' }, { 0.53, 0.48, 'HordeFlag' } }")
+        lua.execute("line('The Horde flag was picked up by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE'); step(0.2)")
+        self.assertEqual(lua.eval(y), "|cffffffff50 yd|r")
+        out = f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step(0.2)"
+        back = f"units['{ROGUE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', true); step(0.2)"
+        lua.execute(out)
+        self.assertEqual(lua.eval(y), "")  # one look agrees: not proven yet
+        lua.execute(back + "; step(8.5)")
+        self.assertEqual(lua.eval("AutoPVPDB.carrierMap[1]"), 5)
+        lua.execute(out)
+        self.assertEqual(lua.eval(y), "|cff80808050 yd|r")  # grey: out of view
+        lua.execute("flags[2] = { 0.5, 0.45, 'HordeFlag' }; step(0.2)")
+        self.assertEqual(lua.eval(y), "|cff808080100 yd|r")
+        lua.execute("flags = {}; step(0.2)")
+        self.assertEqual(lua.eval(y), "")  # the map has his flag no more
+        again = load("AutoPVPDB = { carrierMap = { 5, 0 } }")
+        self.assertEqual(again.eval("AutoPVPDB.carrierMap[1]"), 5)  # kept across logins
+
+    def test_a_map_that_disagrees_shows_no_yards(self):
+        """A flag the client names otherwise (by his faction on a cross-faction team)
+        puts the map's place 50 yards or more from his own: it counts against."""
+        lua = load("AutoPVPDB = { carrierMap = { 5, 0 } }")
+        match(lua)
+        seen(lua, ROGUE, ", yards = 50")
+        lua.execute("mapPos = { 0.5, 0.5 }; flags = { { 0.5, 0.4, 'HordeFlag' } }")  # 200 yards
+        lua.execute("line('The Horde flag was picked up by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE'); step(0.2)")
+        self.assertEqual(lua.eval("AutoPVPDB.carrierMap[2]"), 1)
+        lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step(0.2)")
+        self.assertEqual(lua.eval("AutoPVP_AllianceCarrier.yards.text"), "")
+
+    def test_keys_target_either_carrier(self):
+        lua = load()
+        lua.execute("unit('0x0000000000000051', { name = 'Grom', player = true, inGroup = true, class = 'WARRIOR' })")
+        match(lua)
+        seen(lua, ROGUE)
+        lua.execute("log = {}; AutoPVP.Carrier(); AutoPVP.Carrier(true)")
+        self.assertTrue(lua.eval("heard('No enemy flag carrier is known') ~= nil"))
+        self.assertTrue(lua.eval("heard('No flag carrier of ours is known') ~= nil"))
+        lua.execute("line('The Horde flag was picked up by Thandril-NZ!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE');"
+                    " line('The Alliance flag was picked up by Grom!', 'CHAT_MSG_BG_SYSTEM_HORDE')")
+        lua.execute("log = {}; AutoPVP.Carrier()")
+        self.assertTrue(lua.eval("said('^target:Thandril%-NZ$')"))
+        lua.execute("log = {}; SlashCmdList.AUTOPVP('fc')")
+        self.assertTrue(lua.eval("said('^target:Grom$')"))
+        self.assertEqual(lua.eval("BINDING_NAME_AUTOPVP_EFC"), "Target the enemy flag carrier")
+
     def test_a_teammate_carrying_out_of_view_shows_his_last_sent_yards_never_0(self):
         """ClassicAPI 1.24.1 (### UnitDistanceSquared(unit)): a group member out of
         view is measured at the last place the server sent, and gives (0, true)

@@ -484,6 +484,13 @@ function enter(name, arena)
     step()
 end
 function line(text, event) fire(event or "CHAT_MSG_BG_SYSTEM_NEUTRAL", text) end
+-- The map you are on (### The closed world map follows the player's zone): your place
+-- and the carriers' flags as shares of it (FrameXML WorldMapFrame.lua:608), its yards.
+mapPos, flags, mapSize = nil, {}, { 1000, 2000 }
+function GetPlayerMapPosition(u) if u == "player" and mapPos then return mapPos[1], mapPos[2] end return 0, 0 end
+function GetNumBattlefieldFlagPositions() return #flags end
+function GetBattlefieldFlagPosition(i) local f = flags[i]; if f then return f[1], f[2], f[3] end return 0, 0 end
+C_Map = { GetMapWorldSize = function() return mapSize[1], mapSize[2] end }
 
 -- An enemy player in view, with a GUID; seen on a plate.
 local plateN = 0
