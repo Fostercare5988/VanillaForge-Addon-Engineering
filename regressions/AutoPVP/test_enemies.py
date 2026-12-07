@@ -89,6 +89,20 @@ class Roster(unittest.TestCase):
         self.assertEqual(lua.eval(f"__addon_ns.Track.byGUID['{ROGUE}'].name"), "Thandril-NZ")
         self.assertEqual(lua.eval("row(2).count.text"), "1")
 
+    def test_with_target_count_off_a_target_change_counts_nothing_and_draws_no_row(self):
+        """/lag 2026-12-06: the count's timer (Track.lua:408 then) was in a 75 ms frame
+        in Alterac Valley. Unticked, it neither counts nor redraws; ticked, it catches up."""
+        lua = load()
+        match(lua)
+        seen(lua, ROGUE)
+        lua.execute("settingsWindow.tick('AutoPVP_wsg_parts', 'Target count', false)")
+        lua.execute("writes = 0; local set = row(2).name.SetText; row(2).name.SetText = function(s, t) writes = writes + 1; set(s, t) end")
+        lua.execute(f"tokens.party1target = '{ROGUE}'; fire('UNIT_TARGET', 'party1'); step()")
+        self.assertEqual(lua.eval("writes"), 0)
+        self.assertIsNone(lua.eval(f"__addon_ns.Track.byGUID['{ROGUE}'].count"))
+        lua.execute("settingsWindow.tick('AutoPVP_wsg_parts', 'Target count', true); step()")
+        self.assertEqual(lua.eval("row(2).count.text"), "1")
+
     def test_an_uncached_name_is_not_listed(self):
         lua = load()
         match(lua)
