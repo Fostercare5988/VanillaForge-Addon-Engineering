@@ -302,11 +302,13 @@ function ClearTarget() note("ClearTarget"); targetGUID, tokens.target = nil, nil
 -- Auras: instance IDs; the spell IDs and names a test gives.
 local nextID = 0
 -- duration: a cast the client saw (### C_UnitAuras, Caster & timing): the full
--- time, no diminishing returns.
+-- time, no diminishing returns, and its caster (here the unit itself).
 function aura(guid, spellId, name, filter, duration)
     nextID = nextID + 1
+    local harmful = filter == "HARMFUL"
     local a = { spellId = spellId, name = name or ("Spell" .. spellId), auraInstanceID = nextID, applications = 1,
-        harmful = filter == "HARMFUL", expirationTime = duration and now + duration or 0, duration = duration or 0 }
+        harmful = harmful, isHarmful = harmful, isHelpful = not harmful, sourceGUID = duration and guid or nil,
+        expirationTime = duration and now + duration or 0, duration = duration or 0 }
     table.insert(units[guid].auras, a)
     return nextID
 end
@@ -375,11 +377,17 @@ function GetSpellInfo(id) return "Spell" .. id, nil, "Icon" .. id end
 -- NamPower GetSpellRecField). A spell not given has none of them.
 spells = {}
 C_Spell.GetSpellMechanicByID = function(id) local x = spells[id]; return x and x.mechanic or 0 end
--- auras = { n, n, n }: each effect's aura code (### C_Spell.GetSpellEffectInfo);
--- passive (### C_Spell.IsSpellPassive); ms: the base duration (NamPower GetSpellDuration).
+-- auras = { n, n, n }: each effect's aura code, points = { n, n, n } its amount and
+-- misc = { n, n, n } its parameter (a school mask) (### C_Spell.GetSpellEffectInfo: the
+-- stored basePoints is one under the amount, baseDice 1); passive
+-- (### C_Spell.IsSpellPassive); ms: the base duration (NamPower GetSpellDuration).
 C_Spell.GetSpellEffectInfo = function(id)
     local x, out = spells[id] or {}, {}
-    for i = 1, 3 do out[i] = { effect = 0, auraName = x.auras and x.auras[i] or 0 } end
+    for i = 1, 3 do
+        local v = x.points and x.points[i]
+        out[i] = { effect = 0, auraName = x.auras and x.auras[i] or 0, basePoints = v and v - 1 or 0,
+            baseDice = v and 1 or 0, miscValue = x.misc and x.misc[i] or 0 }
+    end
     return out
 end
 C_Spell.IsSpellPassive = function(id) local x = spells[id]; return x and x.passive or false end

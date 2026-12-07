@@ -134,7 +134,7 @@ class Pages(unittest.TestCase):
         ab = f"settingsWindow.row({page('Arathi Basin')}, 'Enemy frame')"
         self.assertEqual(choices(lua, ab), BATTLEGROUND_PARTS)
         self.assertEqual(choices(lua, f"settingsWindow.row({page('Arenas')}, 'Enemy frame')"),
-                         "Realm names|Distance|Cast bars|PvP trinket|Target count|Healers|Power bar|Cooldowns")
+                         "Realm names|Distance|Cast bars|PvP trinket|Target count|Healers|Power bar|Cooldowns|Defensives")
         text = f"{ab}.getSelectionTextFunc()"
         self.assertEqual(lua.eval(text), "All but Realm names")
         lua.execute("settingsWindow.tick('AutoPVP_ab_parts', 'Realm names', true)")

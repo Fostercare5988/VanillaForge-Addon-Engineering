@@ -193,6 +193,100 @@ class Cooldowns(unittest.TestCase):
         self.assertFalse(shown(lua, "row(1).lane[1]"))
 
 
+# The client's data as octowow.st/db gives it (2026-12-07): aura codes 39 school
+# immunity (mask 1 physical, 126 all magic), 87 damage taken, 49 dodge, 47 parry, 12 stun.
+ICE_BLOCK = "{ mechanic = 13, auras = { 12, 39, 39 }, misc = { 0, 1, 126 }, ms = 10000 }"
+BOP = "{ mechanic = 25, auras = { 39, 25 }, misc = { 1, 0 }, ms = 10000 }"
+EVASION = "{ auras = { 49 }, points = { 50 }, ms = 15000 }"
+SHIELD_WALL = "{ auras = { 87 }, points = { -75 }, misc = { 127 }, ms = 10000 }"
+
+
+def buff(lua, spell, seconds, guid=FOE):
+    """A buff he cast that the client saw: its id."""
+    return lua.eval(f"(function() local id = aura('{guid}', {spell}, nil, nil, {seconds});"
+                    f" auraEvent('{guid}', {{ id }}); step(); return id end)()")
+
+
+class Defensives(unittest.TestCase):
+    def test_a_defensive_shows_after_his_health_beside_his_crowd_control(self):
+        """The player's pick, 2026-12-07: "[Polymorph 4]  Skeng  82%  [Ice Block 7]".
+        Ice Block is "frozen" in the data, a root here: it held him as one before."""
+        lua = ready()
+        lua.execute(f"spells[11958] = {ICE_BLOCK}")
+        block = buff(lua, 11958, 10)
+        self.assertFalse(shown(lua, "row(1).hold"))
+        self.assertTrue(shown(lua, "row(1).guard"))
+        self.assertEqual(lua.eval("row(1).guard.tex.texture"), "Icon11958")
+        self.assertEqual(lua.eval("row(1).guard.cd.cdDuration"), 10)
+        self.assertEqual(lua.eval("select(2, row(1).guard:GetPoint()) == row(1).status"), True)
+        put(lua, POLY, 8)
+        self.assertEqual(lua.eval("row(1).hold.tex.texture"), f"Icon{POLY}")
+        self.assertTrue(shown(lua, "row(1).guard"))
+        take(lua, block, 3)
+        self.assertFalse(shown(lua, "row(1).guard"))
+        self.assertTrue(shown(lua, "row(1).hold"))
+
+    def test_only_a_big_timed_buff_counts_and_a_debuff_never(self):
+        lua = ready()
+        lua.execute(f"spells[5277] = {EVASION}; spells[2651] = {{ auras = {{ 113, 49 }}, points = {{ -21, 10 }}, ms = 15000 }};"
+                    " spells[71] = { auras = { 87 }, points = { -10 }, misc = { 127 } };"  # a stance: no time
+                    " spells[6346] = { auras = { 77 }, misc = { 5 }, ms = 600000 };"  # Fear Ward
+                    " spells[710] = { mechanic = 18, auras = { 39 }, misc = { 127 }, ms = 20000 }")  # Banish: a debuff
+        for spell in (2651, 71, 6346):
+            buff(lua, spell, 15)
+            self.assertFalse(shown(lua, "row(1).guard"), spell)
+        put(lua, 710, 20)
+        self.assertFalse(shown(lua, "row(1).guard"))
+        self.assertEqual(lua.eval("row(1).hold.tex.texture"), "Icon710")
+        buff(lua, 5277, 15)
+        self.assertEqual(lua.eval("row(1).guard.tex.texture"), "Icon5277")
+
+    def test_an_immunity_shows_over_a_cut_and_a_cut_over_dodging(self):
+        lua = ready()
+        lua.execute(f"spells[5277] = {EVASION}; spells[871] = {SHIELD_WALL}; spells[10278] = {BOP}")
+        evasion = buff(lua, 5277, 15)
+        self.assertEqual(lua.eval("row(1).guard.tex.texture"), "Icon5277")
+        wall = buff(lua, 871, 10)
+        self.assertEqual(lua.eval("row(1).guard.tex.texture"), "Icon871")
+        bop = buff(lua, 10278, 10)
+        self.assertEqual(lua.eval("row(1).guard.tex.texture"), "Icon10278")
+        take(lua, bop, 1)
+        self.assertEqual(lua.eval("row(1).guard.tex.texture"), "Icon871")
+        take(lua, wall, 1)
+        take(lua, evasion, 1)
+        self.assertFalse(shown(lua, "row(1).guard"))
+
+    def test_one_up_before_he_came_into_view_shows_no_time(self):
+        """Its cast unseen (no caster), when it started is not known: no guessing."""
+        lua = ready()
+        lua.execute(f"spells[5277] = {EVASION}; units['{FOE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{FOE}', false);"
+                    f" local id = aura('{FOE}', 5277); local a = units['{FOE}'].auras[#units['{FOE}'].auras];"
+                    " a.expirationTime, a.duration = now + 15, 15;"  # the client's own guess: now + its base time
+                    f" units['{FOE}'].visible = true; fireGUID('UNIT_VISIBILITY_CHANGED', '{FOE}', true); step()")
+        self.assertTrue(shown(lua, "row(1).guard"))
+        self.assertIsNone(lua.eval("row(1).guard.cd.cdDuration"))
+
+    def test_one_whose_time_runs_out_out_of_view_goes_at_its_end(self):
+        lua = ready()
+        lua.execute(f"spells[5277] = {EVASION}")
+        buff(lua, 5277, 15)
+        lua.execute(f"units['{FOE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{FOE}', false); step(10)")
+        self.assertTrue(shown(lua, "row(1).guard"))
+        lua.execute("step(5.1)")
+        self.assertFalse(shown(lua, "row(1).guard"))
+        self.assertIsNone(lua.eval(f"__addon_ns.Track.byGUID['{FOE}'].guardWake"))
+
+    def test_switched_off_no_defensive_is_followed(self):
+        lua = ready()
+        lua.execute(f"spells[5277] = {EVASION}; settingsWindow.tick('AutoPVP_arena_parts', 'Defensives', false)")
+        buff(lua, 5277, 15)
+        self.assertFalse(shown(lua, "row(1).guard"))
+        self.assertIsNone(lua.eval(f"__addon_ns.Track.byGUID['{FOE}'].guards"))
+        lua.execute("settingsWindow.tick('AutoPVP_arena_parts', 'Defensives', true)")
+        buff(lua, 5277, 15)
+        self.assertTrue(shown(lua, "row(1).guard"))
+
+
 class Switches(unittest.TestCase):
     def test_the_power_bar_and_the_cooldown_lane_switched_off_follow_nothing(self):
         """Each switch stops its work too, not only its frame (CLAUDE.md)."""
@@ -223,6 +317,8 @@ class Aim(unittest.TestCase):
         lua = load(SAVED, setup="partySize = 2")
         lua.execute("__addon_ns.Preview('arena'); step()")
         self.assertTrue(shown(lua, "row(1).hold"))
+        self.assertEqual(lua.eval("row(1).guard.tex.texture"), "Icon871")  # Shield Wall's own icon
+        self.assertTrue(shown(lua, "row(1).guard"))
         self.assertTrue(shown(lua, "row(1).lane[1]"))
         self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½|r")
         self.assertEqual(lua.eval("row(2).aim.text"), "|cffff3030> YOU|r")
