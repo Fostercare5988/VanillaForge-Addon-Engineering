@@ -389,6 +389,9 @@ function GetSpellRecField(id, field)
     if field == "effectMechanic" then return x.effects or { 0, 0, 0 } end
     if field == "recoveryTime" then return x.cd or 0 end
     if field == "categoryRecoveryTime" then return x.category or 0 end
+    if field == "powerType" then return x.power or 0 end
+    if field == "manaCost" then return x.mana or 0 end
+    if field == "manaCostPercentage" then return x.manaPct or 0 end
     error("field " .. field)
 end
 

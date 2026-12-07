@@ -23,7 +23,7 @@ ROWS = {
     "world": "On screen|Spy list|Rows shown|" + END.replace("Preview frames", "Timer bars|Width|Height|Preview frames"),
 }
 SIZES = "Enemy frame|Width|Height|Text size|Timer bars|Width|Height|Preview frames"
-BATTLEGROUND_PARTS = "Realm names|Distance|Cast bars|PvP trinket|Target count|In range"
+BATTLEGROUND_PARTS = "Realm names|Distance|Cast bars|PvP trinket|Target count|Healers|In range"
 
 
 def page(name):
@@ -134,14 +134,14 @@ class Pages(unittest.TestCase):
         ab = f"settingsWindow.row({page('Arathi Basin')}, 'Enemy frame')"
         self.assertEqual(choices(lua, ab), BATTLEGROUND_PARTS)
         self.assertEqual(choices(lua, f"settingsWindow.row({page('Arenas')}, 'Enemy frame')"),
-                         "Realm names|Distance|Cast bars|PvP trinket|Target count|Power bar|Cooldowns")
+                         "Realm names|Distance|Cast bars|PvP trinket|Target count|Healers|Power bar|Cooldowns")
         text = f"{ab}.getSelectionTextFunc()"
         self.assertEqual(lua.eval(text), "All but Realm names")
         lua.execute("settingsWindow.tick('AutoPVP_ab_parts', 'Realm names', true)")
         self.assertTrue(lua.eval("AutoPVPDB.places.ab.realm"))
         self.assertFalse(lua.eval("AutoPVPDB.places.wsg.realm"))
         self.assertEqual(lua.eval(text), "All")
-        for label in ("Realm names", "Distance", "Cast bars", "PvP trinket"):
+        for label in ("Realm names", "Distance", "Cast bars", "PvP trinket", "Healers"):
             lua.execute(f"settingsWindow.tick('AutoPVP_ab_parts', '{label}', false)")
         self.assertEqual(lua.eval(text), "Target count, In range")
         self.assertEqual(lua.eval("settingsWindow.ticked('AutoPVP_ab_parts')"), "Target count|In range")

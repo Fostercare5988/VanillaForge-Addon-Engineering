@@ -710,6 +710,42 @@ class Preview(unittest.TestCase):
         self.assertEqual(lua.eval("AutoPVP_HordeCarrier.strata"), "MEDIUM")
 
 
+class Healers(unittest.TestCase):
+    def test_one_seen_healing_two_of_his_team_with_mana_is_marked(self):
+        """BattleGroundEnemies shows each enemy's role; here the role comes from what
+        he does: two heals on players of his team with a spell that costs mana."""
+        lua = load()
+        lua.execute("spells[2061] = { mana = 100 }; spells[746] = {}; spells[755] = { power = -2, mana = 50 }")
+        match(lua)
+        seen(lua, ROGUE)
+        seen(lua, MAGE)
+        heal = "fire('SPELL_HEAL_BY_OTHER', '{t}', '{c}', {s}, 500, 0, 0); step()"
+        lua.execute(heal.format(t=ROGUE, c=MAGE, s=2061))
+        self.assertEqual(lua.eval("row(1).name.text"), "Ashka")  # once is no healer yet
+        for spell, target in ((2061, MAGE), (746, ROGUE), (755, ROGUE), (2061, "0x0000000000000BAD")):
+            lua.execute(heal.format(t=target, c=MAGE, s=spell))  # himself, a bandage, Health Funnel, no player
+        self.assertEqual(lua.eval("row(1).name.text"), "Ashka")
+        lua.execute(heal.format(t=ROGUE, c=MAGE, s=2061))
+        self.assertEqual(lua.eval("row(1).name.text"), "|cff59ff72+|rAshka")
+        lua.execute("AutoPVPDB.places.wsg.healers = false; __addon_ns.Apply(); step()")
+        self.assertEqual(lua.eval("row(1).name.text"), "Ashka")
+
+    def test_with_the_mark_off_heals_mark_nobody(self):
+        lua = load("AutoPVPDB = { places = { wsg = { healers = false } } }")
+        match(lua)
+        lua.execute("spells[2061] = { mana = 100 }")
+        seen(lua, ROGUE)
+        seen(lua, MAGE)
+        for _ in range(2):
+            lua.execute(f"fire('SPELL_HEAL_BY_OTHER', '{ROGUE}', '{MAGE}', 2061, 500, 0, 0); step()")
+        self.assertEqual(lua.eval("row(1).name.text"), "Ashka")
+
+    def test_the_preview_shows_a_healer(self):
+        lua = load()
+        lua.execute("__addon_ns.Preview('wsg'); step()")
+        self.assertIn("|cff59ff72+|rMorwenna", names(lua))
+
+
 class FrameOff(unittest.TestCase):
     def test_with_its_switch_off_the_frame_draws_no_row_and_measures_nobody(self):
         """/lag, 2026-12-06: with Alterac Valley's enemy frame switched off, its rows
