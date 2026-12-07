@@ -193,6 +193,20 @@ class Cooldowns(unittest.TestCase):
         self.assertFalse(shown(lua, "row(1).lane[1]"))
 
 
+class Switches(unittest.TestCase):
+    def test_the_power_bar_and_the_cooldown_lane_switched_off_follow_nothing(self):
+        """Each switch stops its work too, not only its frame (CLAUDE.md)."""
+        lua = ready()
+        power = "(function() for _, w in ipairs(widgets) do if w:IsGUIDEventRegistered('UNIT_POWER_UPDATE') then return true end end return false end)()"
+        self.assertTrue(lua.eval(power))
+        lua.execute("AutoPVPDB.places.arena.power = false; AutoPVPDB.places.arena.cooldowns = false; __addon_ns.Apply(); step()")
+        self.assertFalse(lua.eval(power))
+        timers = lua.eval("liveTimers()")
+        lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', nil, {KICK}); step()")
+        self.assertFalse(shown(lua, "row(1).lane[1]"))
+        self.assertEqual(lua.eval("liveTimers()"), timers)  # no cooldown to wake for
+
+
 class Aim(unittest.TestCase):
     def test_whom_he_targets_shows_on_his_row_and_the_title_counts_those_on_you(self):
         lua = ready()

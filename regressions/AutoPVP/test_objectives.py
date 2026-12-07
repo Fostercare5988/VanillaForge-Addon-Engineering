@@ -84,6 +84,15 @@ class Bars(unittest.TestCase):
         lua.execute("step(3); line('The Alliance Flag was picked up by Grom!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
         self.assertEqual(labels(lua, "AutoPVP_Flags"), "")
 
+    def test_timers_switched_off_draw_no_row_and_keep_their_times(self):
+        lua = load("AutoPVPDB = { places = { wsg = { objectives = false } } }")
+        lua.execute("eventLag = 0; enter('Warsong Gulch'); line('Grom captured the Alliance flag!', 'CHAT_MSG_BG_SYSTEM_HORDE'); step(3)")
+        self.assertFalse(lua.eval("AutoPVP_Flags:IsShown()"))
+        self.assertFalse(lua.eval("AutoPVP_Flags.rows[1] and AutoPVP_Flags.rows[1]:IsShown() or false"))
+        lua.execute("AutoPVPDB.places.wsg.objectives = true; __addon_ns.Apply()")
+        self.assertEqual(labels(lua, "AutoPVP_Flags"), "Alliance flag")
+        self.assertEqual(lua.eval("clock(AutoPVP_Flags.rows[1].clock)"), "20")
+
     def test_a_group_wakes_once_at_its_soonest_end_and_nothing_runs_between(self):
         lua = load()
         lua.execute("enter('Arathi Basin'); healerTime = 0")

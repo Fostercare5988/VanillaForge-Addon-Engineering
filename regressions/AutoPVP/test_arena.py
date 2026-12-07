@@ -339,6 +339,19 @@ class Finding(unittest.TestCase):
         lua.execute("units['0xF140000000000D01'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '0xF140000000000D01', false)")
         self.assertTrue(lua.eval("(function() for _, w in ipairs(widgets) do if w.parent == AutoPVP_Pets and w:IsShown() then return w:GetAlpha() < 1 end end end)()"))
 
+    def test_the_pets_list_switched_off_follows_no_pet_and_still_finds_his_owner(self):
+        lua = self.lua
+        lua.execute("AutoPVPDB.places.arena.pets = false; __addon_ns.Apply()")
+        lua.execute(f"enemy('{FOE}', {{ name = 'Hunt', class = 'HUNTER' }}); unit('0xF140000000000D01', {{ name = 'Wolf', enemy = false, owner = '{FOE}' }});"
+                    " plate('0xF140000000000D01')")
+        self.assertFalse(lua.eval("AutoPVP_Pets:IsShown()"))
+        self.assertEqual(lua.eval("#__addon_ns.Track.list"), 1)
+        followed = "(function() for _, w in ipairs(widgets) do if w:IsGUIDEventRegistered('UNIT_NAME_UPDATE') then return true end end return false end)()"
+        self.assertFalse(lua.eval(followed))
+        lua.execute("AutoPVPDB.places.arena.pets = true; __addon_ns.Apply()")
+        self.assertTrue(lua.eval("AutoPVP_Pets:IsShown()"))
+        self.assertTrue(lua.eval(followed))
+
     def test_the_loading_screen_out_asks_no_scores_and_names_nobody(self):
         """The match log, read 2026-11-29: the loading screen out still reads the
         arena's name, alone, the match over. Its score request opened the game's
