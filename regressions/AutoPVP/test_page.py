@@ -342,12 +342,14 @@ class Saved(unittest.TestCase):
     def test_junk_is_swept_and_the_learned_numbers_and_places_kept(self):
         lua = load("AutoPVPDB = { AutoAccept = true, popAlert = 'x', ticks = { [3] = { gain = 10, every = 5, n = 1 } },"
                    " spots = { [529] = { Farm = { x = 1, y = 2, n = 3 } } }, dr = { stun = { 2, 0 } }, lastFoes = {},"
+                   " shares = { ['Kidney Shot|Kidney Shot'] = { 2, 0 } },"
                    " places = { wsg = { width = 180, spy = true, frames = { AutoPVP_Queue = { 5, -6 } } } } }")
         self.assertIsNone(lua.eval("AutoPVPDB.AutoAccept"))
         self.assertTrue(lua.eval("AutoPVPDB.popAlert"))
         self.assertEqual(lua.eval("AutoPVPDB.ticks[3].every"), 5)
         self.assertEqual(lua.eval("AutoPVPDB.spots[529].Farm.n"), 3)
-        self.assertEqual(lua.eval("AutoPVPDB.dr.stun[1]"), 2)
+        self.assertEqual(lua.eval("AutoPVPDB.shares['Kidney Shot|Kidney Shot'][1]"), 2)
+        self.assertIsNone(lua.eval("AutoPVPDB.dr"))  # one rule per kind, retired 2026-12-07
         self.assertEqual(lua.eval("AutoPVPDB.places.wsg.width"), 180)
         self.assertEqual(lua.eval("AutoPVPDB.places.wsg.frames.AutoPVP_Queue[2]"), -6)
         self.assertEqual(lua.eval("AutoPVPDB.places.wsg.height"), 25)

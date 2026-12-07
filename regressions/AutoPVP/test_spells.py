@@ -67,10 +67,11 @@ class Returns(unittest.TestCase):
         self.assertFalse(shown(lua, "row(1).drs[1]"))
         self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 4)  # the game's own time
         take(lua, two, 2)
-        self.assertIn("dr Foe stun 2: 2.0 of 4.0 s", lua.eval("table.concat(AutoPVPDB.arenaLog[1].log, '|')"))
+        self.assertIn("dr Foe Spell1833 (1833) after Spell1833 (1833) 2: 2.0 of 4.0 s",
+                      lua.eval("table.concat(AutoPVPDB.arenaLog[1].log, '|')"))
 
     def test_a_proven_rule_shortens_each_hold_and_its_window_closes_15_s_after_the_last(self):
-        lua = load("AutoPVPDB = { dr = { stun = { 2, 0 } } }", setup="partySize = 1")
+        lua = load(f"AutoPVPDB = {{ shares = {{ ['Spell{STUN}|Spell{STUN}'] = {{ 2, 0 }} }} }}", setup="partySize = 1")
         lua.execute("eventLag = 0")  # exact times: GetTime() reads no later during events (wowkit)
         lua.execute(f"unit('{MATE}', {{ name = 'Mate', player = true, inGroup = true }}); enter('Blood Ring', true);"
                     f" spells[{STUN}] = {{ mechanic = 12 }}; setTarget('{MATE}'); enemy('{FOE}', {{ name = 'Foe' }}); plate('{FOE}')")
@@ -96,7 +97,7 @@ class Returns(unittest.TestCase):
             b = put(lua, STUN, 4)
             take(lua, b, 2)
             lua.execute("step(16)")
-        self.assertEqual(lua.eval("AutoPVPDB.dr.stun[1]"), 2)
+        self.assertEqual(lua.eval(f"AutoPVPDB.shares['Spell{STUN}|Spell{STUN}'][1]"), 2)
         a = put(lua, STUN, 4)
         self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½|r")  # no "~" now
         take(lua, a, 4)
@@ -107,13 +108,53 @@ class Returns(unittest.TestCase):
             b = put(lua, SCREAM, 8)
             take(lua, b, 8)
             lua.execute("step(16)")
-        self.assertEqual(lua.eval("AutoPVPDB.dr.fear[2]"), 2)
+        self.assertEqual(lua.eval(f"AutoPVPDB.shares['Spell{SCREAM}|Spell{SCREAM}'][2]"), 2)
         put(lua, SCREAM, 8)
         put(lua, SCREAM, 8)
         self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 8)  # no returns for fear here
         self.assertFalse(shown(lua, "row(1).drs[1]"))
-        again = load("AutoPVPDB = { dr = { stun = { 2, 0 } } }")
-        self.assertEqual(again.eval("AutoPVPDB.dr.stun[1]"), 2)  # kept across logins
+        again = load(f"AutoPVPDB = {{ shares = {{ ['Spell{STUN}|Spell{STUN}'] = {{ 2, 0 }} }} }}")
+        self.assertEqual(again.eval(f"AutoPVPDB.shares['Spell{STUN}|Spell{STUN}'][1]"), 2)  # kept across logins
+
+    def test_a_stun_run_whole_after_another_is_learned_apart_and_its_own_chain_shows(self):
+        """The 2026-12 match logs: a stun after a stun ran its full 5 s, other stuns
+        half, so one rule for every stun could never be proven. Each pair of spells
+        is learned: Kidney Shot after Cheap Shot runs whole, after Kidney Shot half.
+        Fails on 5fa4ea2, which learned one rule per kind."""
+        lua = ready()
+        cheap, kidney = STUN, 408
+        lua.execute(f"spells[{kidney}] = {{ mechanic = 12 }}")
+        for _ in range(2):
+            a = put(lua, cheap, 4)
+            take(lua, a, 4)
+            b = put(lua, kidney, 6)
+            take(lua, b, 6)  # whole: Cheap Shot shortens it not
+            lua.execute("step(16)")
+        self.assertEqual(lua.eval(f"AutoPVPDB.shares['Spell{cheap}|Spell{kidney}'][2]"), 2)
+        for _ in range(2):
+            a = put(lua, cheap, 4)
+            take(lua, a, 4)
+            b = put(lua, kidney, 6)
+            take(lua, b, 6)
+            c = put(lua, kidney, 6)
+            take(lua, c, 3)  # half after Kidney Shot
+            lua.execute("step(16)")
+        self.assertEqual(lua.eval(f"AutoPVPDB.shares['Spell{kidney}|Spell{kidney}'][1]"), 2)
+        put(lua, cheap, 4)
+        put(lua, kidney, 6)
+        self.assertEqual(lua.eval("row(1).hold.cd.cdDuration"), 6)  # the first of its own chain: whole
+        self.assertEqual(lua.eval("row(1).drs[1].tex.texture"), f"Icon{kidney}")
+        self.assertEqual(lua.eval("row(1).drs[1].text.text"), "|cff59ff72½|r")  # the next Kidney Shot
+        self.assertFalse(shown(lua, "row(1).drs[2]"))  # Cheap Shot's own pair: unproven
+
+    def test_a_hold_his_trinket_ended_votes_nothing(self):
+        lua = ready()
+        a = put(lua, STUN, 4)
+        take(lua, a, 4)
+        b = put(lua, STUN, 4)
+        lua.execute(f"step(1); fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{FOE}', nil, 52317)")
+        take(lua, b, 0.5)  # 1.5 of 4 s: the trinket's time, not the server's rule
+        self.assertIsNone(lua.eval(f"AutoPVPDB.shares['Spell{STUN}|Spell{STUN}']"))
 
 
 class Cooldowns(unittest.TestCase):
