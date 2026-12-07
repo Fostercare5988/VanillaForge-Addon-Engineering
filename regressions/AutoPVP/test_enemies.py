@@ -654,5 +654,44 @@ class Preview(unittest.TestCase):
         self.assertEqual(lua.eval("AutoPVP_HordeCarrier.strata"), "MEDIUM")
 
 
+class FrameOff(unittest.TestCase):
+    def test_with_its_switch_off_the_frame_draws_no_row_and_measures_nobody(self):
+        """/lag, 2026-12-06: with Alterac Valley's enemy frame switched off, its rows
+        were drawn anyway (8 to 12 ms a redraw) and their yards measured ten times a
+        second. Turned on, the frame draws the team and measures again."""
+        lua = load("AutoPVPDB = { places = { wsg = { show = false } } }")
+        lua.execute("looks = 0; local d = UnitDistanceSquared;"
+                    " UnitDistanceSquared = function(u) looks = looks + 1; return d(u) end")
+        match(lua)
+        seen(lua, ROGUE, ", yards = 20")
+        lua.execute("step(1)")
+        self.assertEqual(lua.eval("#AutoPVP_Enemies.rows"), 0)
+        self.assertFalse(lua.eval("AutoPVP_Enemies:IsShown()"))
+        self.assertEqual(lua.eval("looks"), 0)
+        lua.execute("settingsWindow.use('AutoPVP_wsg_show', true); step(0.2)")
+        self.assertEqual(names(lua), "Ashka|Thandril")
+        self.assertGreater(lua.eval("looks"), 0)
+        self.assertIn("20 yd", lua.eval("row(2).yards.text"))
+        lua.execute("settingsWindow.use('AutoPVP_wsg_show', false); step(0.2); looks = 0; step(1)")
+        self.assertEqual(lua.eval("looks"), 0)
+        self.assertFalse(lua.eval("AutoPVP_Enemies:IsShown()"))
+        self.assertIsNone(lua.eval("row(2).entry"))
+
+    def test_the_stealth_card_measures_its_hider_with_the_frame_off(self):
+        """The card follows his yards by itself, so it needs no enemy frame."""
+        lua = load("AutoPVPDB = { places = { wsg = { show = false } } }")
+        match(lua)
+        seen(lua, ROGUE, ", yards = 30")
+        lua.execute(f"fireGUID('UNIT_SPELLCAST_SUCCEEDED', '{ROGUE}', 'c', 1787); step(0.6)")
+        self.assertIn("is stealthed 30 yd away", lua.eval("AutoPVP_StealthCard.line.text"))
+        lua.execute(f"units['{ROGUE}'].yards = 12; step(0.2)")
+        self.assertIn("is stealthed 12 yd away", lua.eval("AutoPVP_StealthCard.line.text"))
+        lua.execute(f"units['{ROGUE}'].visible = false; fireGUID('UNIT_VISIBILITY_CHANGED', '{ROGUE}', false); step();"
+                    " looks = 0; local d = UnitDistanceSquared;"
+                    " UnitDistanceSquared = function(u) looks = looks + 1; return d(u) end; step(1)")
+        self.assertFalse(lua.eval("AutoPVP_StealthCard:IsShown()"))
+        self.assertEqual(lua.eval("looks"), 0)  # no look left running
+
+
 if __name__ == "__main__":
     unittest.main()
