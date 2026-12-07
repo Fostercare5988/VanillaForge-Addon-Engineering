@@ -103,6 +103,21 @@ class Roster(unittest.TestCase):
         lua.execute("settingsWindow.tick('AutoPVP_wsg_parts', 'Target count', true); step()")
         self.assertEqual(lua.eval("row(2).count.text"), "1")
 
+    def test_with_cast_bars_off_no_cast_is_followed(self):
+        """Off, a cast built a timer and drew his row twice for a bar never shown (the
+        frame is off in Alterac Valley on all three accounts, 2026-12-07)."""
+        lua = load()
+        match(lua)
+        seen(lua, ROGUE)
+        casts = "(function() for _, w in ipairs(widgets) do if w:IsGUIDEventRegistered('UNIT_SPELLCAST_START') then return true end end return false end)()"
+        self.assertTrue(lua.eval(casts))
+        lua.execute("settingsWindow.tick('AutoPVP_wsg_parts', 'Cast bars', false); step()")
+        self.assertFalse(lua.eval(casts))
+        self.assertTrue(lua.eval("(function() for _, w in ipairs(widgets) do if w:IsGUIDEventRegistered('UNIT_SPELLCAST_SUCCEEDED') then return true end end return false end)()"))
+        lua.execute("settingsWindow.tick('AutoPVP_wsg_parts', 'Cast bars', true); step()")
+        lua.execute(f"units['{ROGUE}'].cast = {{ name = 'Frostbolt', icon = 'i', from = now, to = now + 2.5 }}; fireGUID('UNIT_SPELLCAST_START', '{ROGUE}')")
+        self.assertTrue(lua.eval("row(2).cast:IsShown()"))
+
     def test_an_uncached_name_is_not_listed(self):
         lua = load()
         match(lua)

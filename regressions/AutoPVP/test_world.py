@@ -26,6 +26,16 @@ class FlagWatch(unittest.TestCase):
         lua.execute(f"fireGUID('UNIT_SPELLCAST_STOP', '{FOE}')")
         self.assertEqual(lua.eval("row(1).status.text"), "100%")
 
+    def test_with_cast_bars_off_an_opening_still_warns_and_no_cast_is_timed(self):
+        lua = load(SPOTS.replace("AutoPVPDB = {", "AutoPVPDB = { places = { ab = { casts = false } },"))
+        arathi(lua, (1170, 1199))
+        lua.execute(f"units['{FOE}'].cast = {{ name = 'Opening', from = now, to = now + 5 }}; fireGUID('UNIT_SPELLCAST_START', '{FOE}')")
+        self.assertEqual(lua.eval("AutoPVP_FlagCard.line.text"), "Foe is opening the Stables")
+        self.assertEqual(lua.eval("row(1).status.text"), "|cffff4040OPENING|r")
+        self.assertIsNone(lua.eval(f"__addon_ns.Track.byGUID['{FOE}'].castTimer"))  # the card's own timer only
+        lua.execute(f"fireGUID('UNIT_SPELLCAST_STOP', '{FOE}')")
+        self.assertEqual(lua.eval("row(1).status.text"), "100%")
+
     def test_the_gold_mine_is_not_the_lumber_mill(self):
         """2026-11-23, seen in play: Bibs opening the Gold Mine, 441 yards away, was
         called the Lumber Mill: the Gold Mine's spot read the wrong way round lands on
