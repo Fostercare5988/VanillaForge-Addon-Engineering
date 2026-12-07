@@ -64,6 +64,26 @@ class Bars(unittest.TestCase):
         self.assertEqual(labels(lua, "AutoPVP_Flags"), "Alliance flag")
         self.assertEqual(lua.eval("clock(AutoPVP_Flags.rows[1].clock)"), "23")
 
+    def test_a_dropped_flag_counts_down_once_two_returns_by_themselves_agree(self):
+        """A dropped flag goes back by itself after the server's while (MaNGOS cores:
+        10 s; UNVERIFIED on OctoWoW). Measured from each drop to a return no player
+        made; counted down after a drop once the last two agree."""
+        lua = load()
+        lua.execute("eventLag = 0; enter('Warsong Gulch')")
+        drop = "line('The Alliance Flag was dropped by Grom!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')"
+        lua.execute(drop + "; step(4); line('The Alliance Flag was returned to its base by Mate!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
+        lua.execute(drop + "; step(2); line('The Alliance Flag was picked up by Grom!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
+        self.assertEqual(lua.eval("#AutoPVPDB.flagReturn"), 0)  # a player's return, a pickup: no measure
+        lua.execute(drop + "; step(10); line('The Alliance Flag is now placed at its base.')")
+        self.assertEqual(labels(lua, "AutoPVP_Flags"), "")  # one measure: not proven
+        lua.execute(drop + "; step(10.4); line('The Alliance Flag is now placed at its base.')")
+        self.assertEqual(lua.eval("AutoPVPDB.flagReturn[2]"), 10.4)
+        lua.execute(drop)
+        self.assertEqual(labels(lua, "AutoPVP_Flags"), "Alliance flag")
+        self.assertEqual(lua.eval("clock(AutoPVP_Flags.rows[1].clock)"), "11")  # 10.2 s
+        lua.execute("step(3); line('The Alliance Flag was picked up by Grom!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
+        self.assertEqual(labels(lua, "AutoPVP_Flags"), "")
+
     def test_a_group_wakes_once_at_its_soonest_end_and_nothing_runs_between(self):
         lua = load()
         lua.execute("enter('Arathi Basin'); healerTime = 0")
