@@ -81,8 +81,8 @@ class Bars(unittest.TestCase):
         lua.execute(drop)
         self.assertEqual(labels(lua, "AutoPVP_Flags"), "Alliance flag")
         self.assertEqual(lua.eval("clock(AutoPVP_Flags.rows[1].clock)"), "11")  # 10.2 s
-        lua.execute("step(3); line('The Alliance Flag was picked up by Grom!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
-        self.assertEqual(labels(lua, "AutoPVP_Flags"), "")
+        lua.execute("step(3); line('The Alliance Flag was picked up by Droppedbear!', 'CHAT_MSG_BG_SYSTEM_ALLIANCE')")
+        self.assertEqual(labels(lua, "AutoPVP_Flags"), "")  # a name holding "dropped" is no drop
 
     def test_timers_switched_off_draw_no_row_and_keep_their_times(self):
         lua = load("AutoPVPDB = { places = { wsg = { objectives = false } } }")
