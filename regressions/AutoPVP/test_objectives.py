@@ -123,6 +123,32 @@ class Wave(unittest.TestCase):
                     " units['0x0000000000000077'].ghost = nil; fire('UNIT_HEALTH', 'raid3'); fire('PLAYER_UNGHOST')")
         self.assertEqual(lua.eval(f"clock({self.R}.clock)"), "25")
 
+    def test_waves_on_one_period_of_run_time_in_two_matches_show_from_the_start_of_the_next(self):
+        """MaNGOS cores keep one wave per battleground from when it was made
+        (UNVERIFIED on OctoWoW): exact waves of two matches or more on one period of
+        the run time prove it, and a match shows its waves at once after that."""
+        lua = load()
+        lua.execute("eventLag = 0; bgStart = now - 100; enter('Arathi Basin')")
+        self.healer(lua, 20)  # run time 120: 4 x 30
+        lua.execute("step(95)")
+        self.healer(lua, 15)  # 210: 7 x 30
+        lua.execute("enter(); step(60); bgStart = now - 50; enter('Warsong Gulch')")
+        self.assertFalse(lua.eval("AutoPVP_Wave:IsShown()"))  # one match so far: unproven
+        self.healer(lua, 10)  # 60: 2 x 30
+        self.assertEqual(lua.eval("#AutoPVPDB.waves"), 3)
+        lua.execute("enter(); step(60); bgStart = now - 75; enter('Alterac Valley')")
+        self.assertTrue(lua.eval("AutoPVP_Wave:IsShown()"))
+        self.assertEqual(lua.eval(f"clock({self.R}.clock)"), "15")  # 90 - 75
+        lua.execute("step(15.5)")
+        self.assertEqual(lua.eval(f"clock({self.R}.clock)"), "30")
+
+    def test_waves_off_one_period_show_nothing_before_one_is_seen(self):
+        lua = load("AutoPVPDB = { waves = { { 120, 1 }, { 240, 1 } } }")
+        lua.execute("eventLag = 0; bgStart = now - 50; enter('Arathi Basin')")
+        self.healer(lua, 17)  # 67: not on 30 s from the start
+        lua.execute("enter(); step(60); bgStart = now - 75; enter('Arathi Basin')")
+        self.assertFalse(lua.eval("AutoPVP_Wave:IsShown()"))
+
     def test_exact_readings_measure_a_period_a_little_over_30(self):
         lua = load()
         lua.execute("enter('Arathi Basin')")

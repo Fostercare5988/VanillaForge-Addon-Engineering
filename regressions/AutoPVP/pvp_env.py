@@ -465,6 +465,11 @@ function GetNumWorldStateUI() return #worldStates end
 function GetWorldStateUIInfo(i) if worldStates[i] then return 0, worldStates[i], "Interface\WorldStateFrame\HordeFlag" end end
 healerTime = 0
 function GetAreaSpiritHealerTime() return healerTime end
+-- The battleground's run time (### GetBattlefieldInstanceRunTime), from when a test
+-- says it was made; the clock (time()) in whole seconds.
+bgStart = nil
+function GetBattlefieldInstanceRunTime() return bgStart and math.floor((now - bgStart) * 1000) or 0 end
+function time() return 1800000000 + math.floor(now) end
 
 -- The zone.
 zone = { name = "Orgrimmar", kind = "none", map = 1, inside = false }
