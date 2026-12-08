@@ -12,6 +12,7 @@ AT_REST = sorted([
     "EQUIPMENT_SWAP_PENDING",  # Core: a set another hand started
     "WEAR_EQUIPMENT_SET", "UPDATE_BINDINGS",
     "MODIFIER_STATE_CHANGED",  # the bars' handles
+    "UPDATE_SPELL_TARGET_ITEM_CONTEXT",  # Bars: items lit for a waiting enchant (1.3.0)
     "PLAYER_ENTERING_WORLD", "PLAYER_ENTERING_WORLD", "PLAYER_ENTERING_WORLD",  # Bars, Auto, Ready
 ])
 

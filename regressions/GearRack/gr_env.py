@@ -170,6 +170,24 @@ function C_Item.GetEnchantInfo(id) return { enchantID = id, name = "Instant Pois
 targeting, repairing = false, false
 function SpellIsTargeting() return targeting end
 function InRepairMode() return repairing end
+-- A waiting enchant (### C_Spell.TargetSpellIsEnchanting, ### C_Item.DoesItemMatchTargetEnchantingSpell:
+-- false with no enchant waiting or no item at the location; a GUID or a location table).
+-- startEnchant fires the two events in the order the docs give; endEnchant the one
+-- that says it stopped waiting. A bag item picked up is recorded in `picked`.
+enchanting, fitting, picked = false, {}, {}
+C_Spell.TargetSpellIsEnchanting = function() return enchanting end
+function C_Item.DoesItemMatchTargetEnchantingSpell(loc)
+    calls.match = (calls.match or 0) + 1
+    assert(type(loc) == "string" or type(loc) == "table", "Usage: C_Item.DoesItemMatchTargetEnchantingSpell(itemLocation)")
+    local guid = at(loc)
+    return enchanting and guid ~= nil and fitting[guid] == true
+end
+function startEnchant(list)
+    enchanting, targeting, fitting = true, true, {}
+    for _, guid in ipairs(list or {}) do fitting[guid] = true end
+    fire("UPDATE_SPELL_TARGET_ITEM_CONTEXT"); fire("ENCHANT_SPELL_SELECTED")
+end
+function endEnchant() enchanting, targeting = false, false; fire("UPDATE_SPELL_TARGET_ITEM_CONTEXT") end
 Minimap = newWidget("Minimap", "Minimap", UIParent)
 Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
 Minimap.left, Minimap.top = 800, 700
@@ -452,6 +470,8 @@ function GameTooltip:SetInventoryItem(_, slot)
     local _, duration = GetInventoryItemCooldown("player", slot)
     return worn[slot] ~= nil, duration > 0
 end
+-- ### C_Container.PickupContainerItem: with an enchant waiting, it targets the item.
+function C_Container.PickupContainerItem(bag, slot) picked[#picked + 1] = bag .. ":" .. slot end
 function GameTooltip:SetItemByGUID(guid) self.shows = "guid " .. guid end
 function GameTooltip:SetEquipmentSet(name) self.shows = "set " .. name end
 
