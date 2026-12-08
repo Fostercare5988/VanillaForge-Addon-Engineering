@@ -18,6 +18,7 @@ class Off(unittest.TestCase):
         self.assertEqual(lua.eval("(function() local n = 0 for _, w in ipairs(widgets) do "
                                   "if w.scripts.OnUpdate then n = n + 1 end n = n + hooks(w) end return n end)()"), 0)
         self.assertTrue(lua.eval("hooksecurefunc == realHook and C_Timer.After == realAfter"))
+        self.assertIsNone(lua.eval("EventRegistry.callbacks['Settings.CategoryChanged']"))
         self.assertEqual(lua.eval("#timers"), 0)
         self.assertEqual(lua.eval("chat[1]"), None)
 
@@ -128,6 +129,59 @@ class Timing(unittest.TestCase):
             calls = 0 step(0.016)''')
         self.assertEqual(lua.eval("first"), 100, "the first pass is fast")
         self.assertLessEqual(lua.eval("calls"), 11, "then slow")
+
+    def test_a_click_and_a_size_change_are_timed(self):
+        """/lag 2026-12-08: the Settings window opened from the Game Menu stuttered 129
+        and 137 ms with 113 and 122 ms in no timed script, after the Game Menu closed:
+        the button's OnClick and the layout a frame does on its first size (OnSizeChanged)
+        were not timed. Fails on 1.0.1 (neither is hooked), and on hooking them without
+        HasScript (a Frame's GetScript("OnClick") raises, so its OnSizeChanged is never hooked)."""
+        lua = self.lua
+        lua.execute('''
+            box = CreateFrame("Frame")
+            box.source = "Interface\\\\AddOns\\\\!!!ClassicAPI\\\\FrameXML\\\\Scroll\\\\ScrollBox.xml:20"
+            box:SetScript("OnSizeChanged", tag(function() spend(90) end, "!!!ClassicAPI"))
+            button = CreateFrame("Button")
+            button.source = "Interface\\\\AddOns\\\\!!!ClassicAPI\\\\Settings\\\\Blizzard_Registration.lua:44"
+            button:SetScript("OnClick", tag(function() spend(30) run(box, "OnSizeChanged", 920, 724) end, "!!!ClassicAPI"))
+            for _ = 1, 30 do step(0.016) end
+            button:Click() step(0.016)''')
+        self.assertEqual(lua.eval("hooks(box)"), 2)
+        h = "ErrorLog_DB.hitches[1]"
+        self.assertAlmostEqual(lua.eval(f"{h}.lua"), 121, places=3, msg="and PlayerFrame's OnUpdate")
+        self.assertTrue(lua.eval(f"{h}.top").startswith(
+            "!!!ClassicAPI 120.0 ms over 2 calls (worst ScrollBox.xml:20 OnSizeChanged)"))
+        self.assertEqual(lua.eval("ErrorLog_DB.slow['!!!ClassicAPI Blizzard_Registration.lua:44 OnClick'].worst"), 30)
+
+    def test_a_settings_page_shown_in_a_slow_call_is_named(self):
+        """/lag 2026-12-08: a page opened by a slash command cost 109 and 137 ms in the
+        window's SETTINGS_PANEL_OPEN, and the report did not say which page. The window's
+        OnShow shows its first page, then the event the asked one: the call and the
+        stutter name the last, with ", first time" at its first showing. Fails on 1.0.1."""
+        lua = self.lua
+        lua.execute('''
+            arathi, interact = settingsPage("Arathi Basin (AutoPVP)"), settingsPage("Interact Key")
+            panel = CreateFrame("Frame") panel:Hide()
+            panel.source = "Interface\\\\AddOns\\\\!!!ClassicAPI\\\\Settings\\\\Blizzard_SettingsPanel.xml:19"
+            panel:SetScript("OnShow", tag(function() spend(4)
+                EventRegistry:TriggerEvent("Settings.CategoryChanged", interact) end, "!!!ClassicAPI"))
+            panel:SetScript("OnEvent", tag(function() panel:Show() spend(110)
+                EventRegistry:TriggerEvent("Settings.CategoryChanged", arathi) end, "!!!ClassicAPI"))
+            panel:RegisterEvent("SETTINGS_PANEL_OPEN")
+            for _ = 1, 30 do step(0.016) end
+            fire("SETTINGS_PANEL_OPEN") step(0.016)
+            panel:Hide() step(0.016)
+            fire("SETTINGS_PANEL_OPEN") step(0.016)''')
+        key = "!!!ClassicAPI Blizzard_SettingsPanel.xml:19 OnEvent, page Arathi Basin (AutoPVP)"
+        self.assertEqual(lua.eval(f"ErrorLog_DB.slow['{key}, first time'].worst"), 110)
+        self.assertEqual(lua.eval(f"ErrorLog_DB.slow['{key}'].count"), 1, "the second opening")
+        self.assertEqual(lua.eval("ErrorLog_DB.hitches[2].page"), "Arathi Basin (AutoPVP), first time")
+        self.assertEqual(lua.eval("ErrorLog_DB.hitches[1].page"), "Arathi Basin (AutoPVP)")
+        self.assertIn("worst Blizzard_SettingsPanel.xml:19 OnEvent, page Arathi Basin (AutoPVP))",
+                      lua.eval("ErrorLog_DB.hitches[1].top"))
+        body = lua.eval("report()")
+        self.assertIn("    Settings page shown: Arathi Basin (AutoPVP), first time", body)
+        self.assertIn("OnEvent, page Arathi Basin (AutoPVP), first time (SETTINGS_PANEL_OPEN)", body)
 
     def test_a_slow_frame_without_events_has_no_event_pause(self):
         lua = self.lua

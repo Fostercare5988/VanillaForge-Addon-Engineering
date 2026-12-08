@@ -21,6 +21,10 @@ The game is modelled as ClassicAPI documents it (docs/api):
   threshold`; `alloc(kb)` grows it, `collect(kb)` frees and sets a new
   threshold (Lua 5.0 does after each collection).
 * `GetEventCPUUsage()`: its count is every `fire`.
+* `HasScript`: OnClick only on buttons; `GetScript` of a script the frame type
+  lacks raises, as `HookScript` does (### frame:HookScript).
+* `EventRegistry` (ClassicAPI Util/CallbackRegistry.lua): callbacks get their
+  owner first; `settingsPage(name)` is a Settings category with that qualified name.
 
 Not proven: what the real client puts in a stack line, an owner or a source
 location; whether an OnUpdate with only intrinsic parts keeps running.
@@ -73,7 +77,26 @@ function Widget:SetScript(script, f)
     self.handlers[script] = f
     compose(self, script)
 end
-function Widget:GetScript(script) return self.handlers and self.handlers[script] end
+-- A script the frame type lacks raises an error (### frame:HookScript, "Doesn't
+-- have a ... script"): OnClick is a button's.
+local CLICKABLE = { Button = true, CheckButton = true }
+function Widget:HasScript(script) return script ~= "OnClick" or CLICKABLE[self.kind] == true end
+function Widget:GetScript(script)
+    if not self:HasScript(script) then error('Doesn\'t have a "' .. script .. '" script') end
+    return self.handlers and self.handlers[script]
+end
+
+-- EventRegistry (ClassicAPI Util/CallbackRegistry.lua): a function callback gets its
+-- owner first. The Settings window fires Settings.CategoryChanged with the page shown.
+EventRegistry = { callbacks = {} }
+function EventRegistry:RegisterCallback(event, fn, owner)
+    self.callbacks[event] = self.callbacks[event] or {}
+    self.callbacks[event][owner] = fn
+end
+function EventRegistry:TriggerEvent(event, ...)
+    for owner, fn in pairs(self.callbacks[event] or {}) do fn(owner, ...) end
+end
+function settingsPage(name) return { GetQualifiedName = function() return name end } end
 function Widget:HookScript(script, f, binding)
     if binding == 0 or binding == 2 then
         local part = binding == 0 and "pre" or "post"

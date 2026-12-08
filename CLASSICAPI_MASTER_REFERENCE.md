@@ -165,6 +165,19 @@ SlashCmdList.MYADDON = function() Settings.OpenToCategory(category:GetID()) end
   (`Blizzard_SettingsList.lua:54`, `Blizzard_SettingControls.xml:18`).
 - **Defaults** needs no addon code: the button asks All Settings or These
   Settings, writes each setting's default and fires its callback.
+- **Opening the window is slow, whichever page.** Seen in `/lag`, 2026-12-08:
+  from the Game Menu 129 and 137 ms frames (113 and 122 ms between the Game Menu
+  closing and the window's `OnShow`, in no script the profiler then timed; its
+  `OnShow`, which shows the first page, 4 ms); by `Settings.OpenToCategory` 109 and
+  137 ms inside the window's `SETTINGS_PANEL_OPEN`. So an addon's page adds a few ms
+  at most, and the time is the window's own: `ShowUIPanel` (a "center" panel:
+  `CloseWindows`, `CloseAllBags`, `UIParent.lua:914`) and the show. UNVERIFIED where
+  inside: the ScrollBoxes lay out again on `OnSizeChanged`
+  (`FrameXML/Scroll/ScrollBox.lua:127`), and `OpenToCategory` marks the page expanded,
+  so `SetCurrentCategory` builds the category list twice
+  (`Settings/Blizzard_CategoryList.lua`, `SetCurrentCategory`). `/lag` from
+  !ErrorLog 1.1.0 times OnClick and OnSizeChanged and names the page, so the next
+  report places it.
 - From upstream's port notes: the slider rounds to its step in single
   precision, and a value set from a setting does not report back as a change;
   the window cannot be moved or resized; it has no Keybindings category yet.

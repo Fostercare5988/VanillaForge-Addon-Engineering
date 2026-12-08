@@ -162,7 +162,11 @@ measuring tool:
   The CPU is the game's own count (ClassicAPI's `C_AddOnProfiler`), always on:
   even with the profiler off, `/lag` shows each addon's longest frame and its
   frames of 100 ms or more since the game started (saved as `addons` and `game`).
-  The profiler times the game's own UI scripts too, as "FrameXML".
+  The profiler times the game's own UI scripts too, as "FrameXML". It times
+  OnEvent, OnUpdate, OnShow, OnHide, OnClick and OnSizeChanged; time in any other
+  script, or in the engine, shows as "longest pause, no script running". A stutter
+  that showed a Settings page names it ("Settings page shown", and ", page ..." on
+  the slow call), with ", first time" at its first showing since the UI loaded.
 - The data is saved in `WTF\Account\<account>\SavedVariables\!ErrorLog.lua` on
   `/reload` or logout, so it can be read directly.
 
