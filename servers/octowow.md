@@ -109,3 +109,8 @@ Do not trust for this server:
   out comes 1.5 to 4 s after the end, and there the zone still reads the arena's
   name and `GetBattlefieldWinner()` still names the winner. A score request then
   opens the stock score window, empty, in the open world (WorldStateFrame.lua:354).
+- 2026-12-08, the player's `/run` while an Instant Poison waited for a weapon:
+  `C_Spell.TargetSpellIsEnchanting()` is true and `C_Spell.GetTargetSpellID()`
+  is 11340. A rogue poison counts as an enchant, so ClassicAPI's enchant
+  targeting (`C_Item.DoesItemMatchTargetEnchantingSpell`, the two events) covers
+  poisons too (Bags and GearRack 1.3.0 light the weapons it fits).
