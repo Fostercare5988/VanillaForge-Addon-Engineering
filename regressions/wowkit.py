@@ -39,7 +39,10 @@ What the kit models, and the evidence:
 * Time (`now`, `GetTime`, `step(dt)`, `eventLag`): `step` moves the clock, runs
   the C_Timer callbacks that are due (After, NewTimer, NewTicker; Cancel and
   IsCancelled; a timer or ticker callback gets its handle, After's gets
-  nothing), each with the clock at its own due time, then OnUpdate on every
+  nothing; a callback may be a `C_FunctionContainers.CreateCallback`
+  container, reused with no garbage; `C_FunctionContainers.fromFunctions`
+  counts the calls given a Lua function, which make a container each, and
+  `.made` the containers made), each with the clock at its own due time, then OnUpdate on every
   visible frame with the elapsed time as `arg1` and the second argument, the
   way the client does once per frame. A callback's error goes to
   `geterrorhandler()` and the other timers still run (ClassicAPI's C_Timer);
@@ -366,10 +369,37 @@ end
 now, timers, eventLag = 100, {}, 0.02
 function GetTime() return depth > 0 and now + eventLag or now end
 local seq, run, running = 0, 0, false
+-- ClassicAPI docs/api Events.md "C_FunctionContainers.CreateCallback(func)": a
+-- container made once and given to C_Timer again and again; Cancel releases its
+-- function for good. Time.md "The returned container": a Lua function makes a new
+-- container per call (garbage), so the kit counts those calls
+-- (`fromFunctions`) and the containers made (`made`) in C_FunctionContainers.
+local Container = {}
+Container.__index = Container
+function Container:Invoke(...) if not self.cancelled then self.func(...) end end
+function Container:Cancel() self.cancelled = true end
+function Container:IsCancelled() return self.cancelled and true or false end
+C_FunctionContainers = {
+    made = 0, fromFunctions = 0, -- the kit's counts
+    CreateCallback = function(func)
+        if type(func) ~= "function" then error("Usage: C_FunctionContainers.CreateCallback(func)", 2) end
+        C_FunctionContainers.made = C_FunctionContainers.made + 1
+        return setmetatable({ func = func }, Container)
+    end,
+}
 local function schedule(seconds, fn, iterations)
+    local box = type(fn) == "table" and getmetatable(fn) == Container and fn
+    if not box and type(fn) ~= "function" then error("bad argument #2 to C_Timer: a function or a container", 3) end
+    if not box then C_FunctionContainers.fromFunctions = C_FunctionContainers.fromFunctions + 1 end
     seq = seq + 1
     local t = { at = now + seconds, seq = seq, seconds = seconds, fn = fn, left = iterations,
         made = now, run = running and run or nil }
+    if box then
+        t.arg = box
+        t.fn = function(a) if box.cancelled then t.cancelled = true else box.func(a) end end
+        timers[#timers + 1] = t
+        return box
+    end
     t.arg = t
     function t:Cancel() self.cancelled = true end
     function t:IsCancelled() return self.cancelled and true or false end
@@ -377,7 +407,7 @@ local function schedule(seconds, fn, iterations)
     return t
 end
 C_Timer = {
-    After = function(seconds, fn) schedule(seconds, fn, 1).arg = nil end,
+    After = function(seconds, fn) schedule(seconds, fn, 1); timers[#timers].arg = nil end,
     NewTimer = function(seconds, fn) return schedule(seconds, fn, 1) end,
     NewTicker = function(seconds, fn, iterations) return schedule(seconds, fn, iterations) end,
 }

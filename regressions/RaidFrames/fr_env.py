@@ -397,15 +397,20 @@ end
 -- The bytes of garbage `fn` makes a run, over `times` runs after one to warm up.
 -- The collection comes before the warm run: after one, lupa's Lua 5.1 has a table
 -- whose key went nil build its slots anew at the next insert (a dead key; the game's
--- 5.0 keeps the key), a cost of the collection, not of each run.
+-- 5.0 keeps the key), a cost of the collection, not of each run. Two series of runs,
+-- the smaller counted: a one-off of the test VM in one of them (1.2 KB once, when
+-- the kit's timer code changed its layout, 2026-12-08) is not garbage per run, and
+-- garbage per run shows in both.
 function garbage(fn, times)
     times = times or 10
     collectgarbage('collect')
-    fn()
     collectgarbage('stop')
-    local before = collectgarbage('count')
+    fn()
+    local a = collectgarbage('count')
     for _ = 1, times do fn() end
-    local made = collectgarbage('count') - before
+    local b = collectgarbage('count')
+    for _ = 1, times do fn() end
+    local made = math.min(b - a, collectgarbage('count') - b)
     collectgarbage('restart')
     return math.floor(made * 1024 / times + 0.5)
 end
