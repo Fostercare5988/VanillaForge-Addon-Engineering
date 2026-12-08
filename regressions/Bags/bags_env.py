@@ -190,6 +190,24 @@ C_NewItems = {
     ClearAll = function() newItems = {}; tally("ClearAll") end,
 }
 
+-- A waiting enchant (### C_Spell.TargetSpellIsEnchanting, ### C_Item.DoesItemMatchTargetEnchantingSpell:
+-- false with no enchant waiting or no item there). startEnchant fires the two events in
+-- the order the docs give; endEnchant the one that says it stopped waiting.
+enchanting, fits = false, {}
+C_Spell.TargetSpellIsEnchanting = function() tally("TargetSpellIsEnchanting"); return enchanting end
+C_Item.DoesItemMatchTargetEnchantingSpell = function(loc)
+    tally("DoesItemMatchTargetEnchantingSpell")
+    assert(type(loc) == "table" and loc.bagID and loc.slotIndex, "Usage: C_Item.DoesItemMatchTargetEnchantingSpell(itemLocation)")
+    return enchanting and itemAt(loc.bagID, loc.slotIndex) ~= nil and fits[key(loc.bagID, loc.slotIndex)] == true
+end
+function startEnchant(list)
+    enchanting, fits = true, {}
+    for _, k in ipairs(list or {}) do fits[k] = true end
+    fire("UPDATE_SPELL_TARGET_ITEM_CONTEXT"); fire("ENCHANT_SPELL_SELECTED")
+end
+function endEnchant() enchanting = false; fire("UPDATE_SPELL_TARGET_ITEM_CONTEXT") end
+function lit(b) return b.lit ~= nil and b.lit:IsShown() and true or false end
+
 -- The stock bag functions (ContainerFrame.lua) and slot handlers.
 for _, name in ipairs({ "ToggleBag", "OpenBag", "CloseBag", "ToggleKeyRing" }) do
     _G[name] = function(id) calls[name] = id end
