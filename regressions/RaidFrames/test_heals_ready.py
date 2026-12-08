@@ -46,6 +46,13 @@ class Heals(unittest.TestCase):
         lua.execute(f"startHeal('party2', 'party1', {FLASH})")
         self.assertEqual(stretch(lua), (28, 28))
 
+    def test_only_a_heal_on_a_member_teaches(self):
+        # Review 2026-12-08: every heal in view was learned, an enemy healer's too.
+        lua = hurt()
+        lua.execute(f"member('target', 'Ogre', 'WARRIOR', {{ enemy = true }}); healed('party2', 'target', {FLASH}, 1500)")
+        lua.execute(f"startHeal('party2', 'party1', {FLASH})")
+        self.assertEqual(stretch(lua), (28, 21), "still the spell's own numbers")
+
     def test_two_heals_add_up_and_stop_at_full_health(self):
         lua = hurt()
         lua.execute(f"startHeal('party2', 'party1', {FLASH}); startHeal('player', 'party1', {FLASH})")
@@ -97,6 +104,17 @@ class Heals(unittest.TestCase):
         lua.execute("inRange.party1 = true; joinParty('Ann')")
         self.assertTrue(lua.eval(listening))
 
+    def test_the_grid_off_stops_listening(self):
+        # Review 2026-12-08: off, the grid let go of its own events only; the heals
+        # and the ready check went on hearing every cast in view.
+        lua = in_party()
+        lua.execute("settingsWindow.use('RaidFrames_enabled', false)")
+        listening = ("(function() for _, w in ipairs(widgets) do "
+                     "if w.events.SPELL_START_OTHER or w.events.READY_CHECK then return true end end end)()")
+        self.assertIsNone(lua.eval(listening))
+        lua.execute("settingsWindow.use('RaidFrames_enabled', true)")
+        self.assertTrue(lua.eval(listening))
+
 
 def raid_of_three():
     lua = load()
@@ -136,6 +154,18 @@ class ReadyCheck(unittest.TestCase):
         self.assertEqual(mark(lua, 3), "notready", "too late")
         lua.execute("step(5.1)")
         self.assertIsNone(mark(lua, 3))
+
+    def test_an_earlier_checks_timers_leave_the_next_alone(self):
+        lua = raid_of_three()
+        lua.execute("DoReadyCheck(); fire('CHAT_MSG_ADDON', 'TW_RF', 'Ann;Ready', 'RAID', 'Ann'); "
+                    "fire('CHAT_MSG_ADDON', 'TW_RF', 'Bob;Ready', 'RAID', 'Bob')")
+        lua.execute("step(1); DoReadyCheck()")
+        lua.execute("step(4.5)")
+        self.assertEqual(mark(lua, 2), "waiting", "the first check's 5 s did not clear the second")
+        lua.execute("step(24.7)")
+        self.assertEqual(mark(lua, 2), "waiting", "nor did its 30 s end it")
+        lua.execute("step(1)")
+        self.assertEqual(mark(lua, 2), "notready", "the second gives up at its own 30 s")
 
     def test_only_a_leader_or_assistant_starts_one(self):
         lua = raid_of_three()

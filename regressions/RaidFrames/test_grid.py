@@ -102,6 +102,85 @@ class Roster(unittest.TestCase):
         self.assertTrue(lua.eval("btn(1, 2).crown:IsShown()"))
 
 
+def forty(zone="Alterac Valley", kind="pvp"):
+    """Forty in a raid, a long buff of yours on each, then into `zone`; the kit's
+    own garbage made quiet (fr_env quietKit)."""
+    lua = load()
+    lua.execute("""
+        quietKit()
+        raid = {}
+        for i = 1, 40 do
+            member('raid' .. i, 'P' .. i, i % 2 == 0 and 'PRIEST' or 'WARRIOR', { power = i % 2 == 0 and 0 or 1 })
+            raid[i] = { group = math.floor((i - 1) / 5) + 1 }; inRange['raid' .. i] = true
+            if i % 4 > 0 then aura('raid' .. i, 'HELPFUL', { icon = 'fort', id = 1244, source = 'player', duration = 1800 }) end
+        end
+        spellFx[1244] = { { 29, 54, 2 } }
+        members.raid1 = members.player; members.player.name = 'Claude'
+        fire('GROUP_ROSTER_UPDATE'); runTimers()
+    """)
+    lua.execute(f"where({zone!r}, {kind!r})")
+    return lua
+
+
+class Garbage(unittest.TestCase):
+    """/lag, 2026-12-08: the roster pass made 0.74 KB/s, 85% of all our addons'
+    garbage. Lua 5.0 collects in one full pass, so every byte brings a stutter
+    nearer. Each of these makes none once warm (the first run may make a string
+    or a record that is then kept)."""
+
+    def test_a_roster_pass_with_nothing_changed(self):
+        lua = forty()
+        self.assertEqual(lua.eval("garbage(function() fire('GROUP_ROSTER_UPDATE') end)"), 0)
+        self.assertEqual(lua.eval("garbage(function() fire('PARTY_LEADER_CHANGED'); runTimers() end)"), 0,
+                         "the next-frame pass (Grid.lua Soon)")
+
+    def test_members_leaving_coming_back_and_moving(self):
+        lua = forty()
+        self.assertEqual(lua.eval("""garbage(function()
+            local row = raid[40]
+            raid[40] = nil; fire('GROUP_ROSTER_UPDATE')
+            raid[40] = row; fire('GROUP_ROSTER_UPDATE')
+        end)"""), 0, "the lookups keep their entries: no table built again")
+        self.assertEqual(lua.eval("""garbage(function()
+            raid[12].group = 8; raid[40].group = 3; fire('GROUP_ROSTER_UPDATE')
+            raid[12].group = 3; raid[40].group = 8; fire('GROUP_ROSTER_UPDATE')
+        end)"""), 0)
+
+    def test_a_new_place_and_a_page_row(self):
+        lua = forty()
+        self.assertEqual(lua.eval("""garbage(function()
+            place.name, place.kind, place.text = 'Kalimdor', 'none', 'Orgrimmar'
+            fire('ZONE_CHANGED_NEW_AREA'); runTimers()
+            place.name, place.kind, place.text = 'Alterac Valley', 'pvp', 'Alterac Valley'
+            fire('ZONE_CHANGED_NEW_AREA'); runTimers()
+        end)"""), 0, "every member drawn again, nothing hidden and rebuilt")
+        self.assertEqual(lua.eval("btn(8, 5):GetAttribute('unit')"), "raid40")
+        self.assertEqual(lua.eval("""garbage(function()
+            settingsWindow.use('RaidFrames_av_width', 51); settingsWindow.use('RaidFrames_av_width', 50)
+        end)"""), 0)
+
+    def test_combat_health_marks_and_attackers(self):
+        lua = forty("Kalimdor", "none")
+        self.assertTrue(lua.eval("btn(1, 4).missIcon:IsShown()"), "the raid page shows missing buffs")
+        self.assertEqual(lua.eval("garbage(function() combat(true); combat(false) end)"), 0)
+        self.assertTrue(lua.eval("btn(1, 4).missIcon:IsShown()"))
+        # A collection between runs, as in play: a text made anew each change would be
+        # about 16 KB over these 300; the test VM's own stack costs stay under 1 KB a run.
+        for mode in ("MISSING", "PERCENT"):
+            lua.execute(f"settingsWindow.use('RaidFrames_raid_healthText', '{mode}')")
+            self.assertLess(lua.eval("""strictGarbage(function()
+                for hp = 10, 3000, 10 do members.raid5.hp = hp; fire('UNIT_HEALTH', 'raid5') end
+            end, 3)"""), 1024, mode + ": each health text made once and kept")
+        self.assertEqual(lua.eval("btn(1, 5).hp.text"), "", "full health")
+        lua.execute("members.raid5.hp = 1500; fire('UNIT_HEALTH', 'raid5')")
+        self.assertEqual(lua.eval("btn(1, 5).hp.text"), "50%")
+        self.assertEqual(lua.eval("""garbage(function()
+            marks.raid3 = 4; fire('RAID_TARGET_UPDATE'); marks.raid3 = nil; fire('RAID_TARGET_UPDATE')
+        end)"""), 0)
+        lua.execute("plate(1, 'Ogre', 'raid2')")
+        self.assertEqual(lua.eval("garbage(function() retarget(1, 'raid3'); retarget(1, 'raid2') end)"), 0)
+
+
 class Events(unittest.TestCase):
     def test_unit_events_only_for_the_shown_members(self):
         lua = in_party()
@@ -263,9 +342,25 @@ class Aggro(unittest.TestCase):
         self.assertFalse(lua.eval("btn(1, 1).aggro:IsShown()"))
 
     def test_a_plate_already_up_when_the_group_forms_counts(self):
-        lua = in_party(setup="member('nameplate3', 'Ogre', 'WARRIOR', { enemy = true })")
-        lua.execute("members.nameplate3target = members.party1; joinParty('Ann', 'Bob', 'Cid')")
+        lua = load(setup="member('nameplate3', 'Ogre', 'WARRIOR', { enemy = true })")
+        lua.execute("members.nameplate3target = member('party1', 'Ann', 'PRIEST'); joinParty('Ann', 'Bob')")
         self.assertTrue(lua.eval("btn(1, 2).aggro:IsShown()"))
+
+    def test_a_member_who_joins_while_attacked_counts(self):
+        # Attackers are counted by GUID, member or not: one who joins brings his count.
+        lua = in_party()
+        lua.execute("member('party3', 'Cid', 'MAGE'); plate(5, 'Ogre', 'party3'); joinParty('Ann', 'Bob', 'Cid')")
+        self.assertTrue(lua.eval("btn(1, 4).aggro:IsShown()"))
+
+    def test_a_member_joining_asks_no_enemy_again(self):
+        # Review 2026-12-08: each change of the member count asked every enemy token
+        # (151 since plates go to 150) what it attacks; the count by GUID already knows.
+        lua = in_party()
+        lua.execute("local can = UnitCanAttack; function UnitCanAttack(a, b) calls.can = (calls.can or 0) + 1; return can(a, b) end")
+        lua.execute("joinParty('Ann', 'Bob', 'Cid')")
+        self.assertEqual(lua.eval("count('can')"), 0)
+        lua.execute("settingsWindow.use('RaidFrames_party_aggro', 'COUNT')")
+        self.assertEqual(lua.eval("count('can')"), 151, "a page row asks them all once")
 
     def test_a_friend_gives_no_strip(self):
         lua = in_party()
@@ -278,7 +373,8 @@ class Aggro(unittest.TestCase):
     def test_only_the_enemies_tokens_are_listened_to(self):
         lua = in_party()
         self.assertEqual(lua.eval("unitsOf('UNIT_TARGET')"),
-                         "target," + ",".join(f"nameplate{i}" for i in range(1, 41)))
+                         "target," + ",".join(f"nameplate{i}" for i in range(1, 151)),
+                         "every plate slot (### frame:RegisterUnitEvent: nameplate1 to 150)")
 
     def test_off_stops_listening_and_hides_the_strip(self):
         lua = in_party()

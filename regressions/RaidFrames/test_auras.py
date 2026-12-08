@@ -209,6 +209,17 @@ class Deltas(unittest.TestCase):
         lua.execute("btn(1, 2).debuffs[2].instance = nil; delta('party1', { updatedAuraInstanceIDs = { 101 } })")
         self.assertEqual(lua.eval("count('GetAuraSlots')"), 2)
 
+    def test_a_refresh_of_your_long_buff_reads_nothing_while_long_buffs_hide(self):
+        # Review 2026-12-08: any buff of yours read the member again; only a heal
+        # over time, or with Long buffs a long one, can show.
+        lua = with_auras()
+        lua.execute("calls.GetAuraSlots = 0; delta('party1', { updatedAuraInstanceIDs = { 4 } })")
+        self.assertEqual(lua.eval("count('GetAuraSlots')"), 0, "your Mark of the Wild, Long buffs off")
+        lua.execute("settingsWindow.tick('RaidFrames_party_also', 'Long buffs', true)")
+        lua.execute("btn(1, 2).buffs[2].instance = nil; calls.GetAuraSlots = 0")
+        lua.execute("delta('party1', { updatedAuraInstanceIDs = { 4 } })")
+        self.assertEqual(lua.eval("count('GetAuraSlots')"), 2, "shown now, so one with no record is read")
+
     def test_another_members_delta_is_not_ours(self):
         lua = with_auras()
         lua.execute("calls.GetAuraSlots = 0; delta('nameplate1', { isFullUpdate = true })")

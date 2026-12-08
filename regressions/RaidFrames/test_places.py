@@ -214,9 +214,12 @@ class MissingBuffs(unittest.TestCase):
     def test_only_out_of_combat(self):
         lua = self.lua
         lua.execute("combat(true)")
-        self.assertFalse(lua.eval("btn(1, 3).missIcon:IsShown()"))
+        self.assertFalse(lua.eval("btn(1, 3).missIcon:IsShown()"), "at the event, no frame later")
         lua.execute("combat(false)")
         self.assertTrue(lua.eval("btn(1, 3).missIcon:IsShown()"))
+        self.assertEqual(lua.eval("#timers"), 0, "no timer for combat")
+        self.assertIsNone(lua.eval("grid().events.PLAYER_REGEN_DISABLED"), "one event follows combat (Events.md)")
+        self.assertIsNone(lua.eval("grid().events.PLAYER_REGEN_ENABLED"))
 
     def test_not_on_the_dead_and_not_below_half_the_group(self):
         lua = self.lua
@@ -230,7 +233,7 @@ class MissingBuffs(unittest.TestCase):
         lua = self.lua
         lua.execute("settingsWindow.tick('RaidFrames_party_also', 'Missing buffs', false)")
         self.assertFalse(lua.eval("btn(1, 3).missIcon:IsShown()"))
-        self.assertIsNone(lua.eval("grid().events.PLAYER_REGEN_ENABLED"), "combat is not listened to")
+        self.assertIsNone(lua.eval("grid().events.PLAYER_IN_COMBAT_CHANGED"), "combat is not listened to")
         lua.execute("settingsWindow.tick('RaidFrames_party_also', 'Missing buffs', true)")
         self.assertTrue(lua.eval("btn(1, 3).missIcon:IsShown()"))
 
