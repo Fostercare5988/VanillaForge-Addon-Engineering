@@ -81,6 +81,23 @@ class OpenClose(unittest.TestCase):
                     " GearRackMinimapButton:SetPoint('CENTER', Minimap, 'CENTER', 50, 50)")
         self.assertEqual(lua.eval("select(2, GearRackMinimapButton:GetPoint(1)):GetName()"), "AutoLazyTray")
 
+    def test_an_owners_moves_and_clicks_make_no_garbage(self):
+        """/lag 2026-12-08: Tray.lua:146 hook SetPoint, 0.010 KB/s: AutoLazy 1.1.0
+        kept each move as a new table (and the game made one more for the
+        hook's ...), and a click with the tray open made a timer's container.
+        Measured with wowlua's garbage, the collector stopped."""
+        lua = load()
+        lua.execute("click(AutoLazyButton) n = 0")
+        move = ("garbage(function() n = n + 1 GearRackMinimapButton:ClearAllPoints() "
+                "GearRackMinimapButton:SetPoint('CENTER', Minimap, 'CENTER', n, 50) end)")
+        self.assertEqual(lua.eval(move), 0, "in the tray")
+        self.assertEqual(lua.eval("garbage(function() fire('GLOBAL_MOUSE_UP', 'LeftButton') step(0.01) "
+                                  "click(AutoLazyButton) end)"), 0, "a click outside, and open again")
+        lua.execute("settingsWindow.use('AutoLazy_tray', false)")
+        self.assertEqual(lua.eval(move), 0, "on the minimap")
+        lua.execute("settingsWindow.use('AutoLazy_tray', true); settingsWindow.use('AutoLazy_tray', false)")
+        self.assertEqual(lua.eval("(select(4, GearRackMinimapButton:GetPoint(1)))"), lua.eval("n"))
+
     def test_a_button_its_owner_hides_is_left_out(self):
         lua = load()
         lua.execute("click(AutoLazyButton) GearRackMinimapButton:Hide()")

@@ -26,7 +26,12 @@ function hooksecurefunc(a, b, c)
     local t, name, hook = _G, a, b
     if type(a) == 'table' then t, name, hook = a, b, c end
     local stock = t[name]
-    t[name] = function(...) local r = { stock(...) }; hook(...); return unpack(r) end
+    -- The client's is native and makes no table: up to five results pass through.
+    t[name] = function(...)
+        local r1, r2, r3, r4, r5 = stock(...)
+        hook(...)
+        return r1, r2, r3, r4, r5
+    end
 end
 
 -- Widgets: what the addon reads back.
@@ -160,7 +165,6 @@ function listening()
     table.sort(out)
     return table.concat(out, ',')
 end
-function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 '''
 
 # Buttons on the minimap before login, as the installed addons make them.

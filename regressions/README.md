@@ -53,7 +53,12 @@ pinned by `tests/test_wowkit.py`; and ClassicAPI's Settings window
 the way a player does: `use(variable, value)`, `defaults(category)`,
 `enabled(row)`, `click(row)`, `opened`. A harness adds only its addon's API and data,
 and redefines a `Widget` method only where it records something its own way.
-The kit builds no garbage of its own, so a garbage test measures the addon.
+The kit builds no garbage of its own (points, colours, unit events, timers given a
+container, `SetFormattedText`: pinned by `tests/test_wowkit.py`), so a garbage test
+measures the addon: `garbage(fn [, times])` from wowlua.py gives the bytes a run
+makes with the collector stopped, the game's vararg tables included, and asserts 0
+where the game makes none. A garbage test that measures with the collector running
+proves little.
 
 - Ask the model, not its tables: `receives(frame, event, unit)` and
   `IsEventRegistered`, not `frame.events`.

@@ -429,7 +429,7 @@ function Widget:SetNormalTexture(path) self.normalPath = path end
 -- The backdrop a frame was given and its border colour (with the alpha a ring's
 -- "none" sets); a texture's draw layer and blend (a menu button's glow is HIGHLIGHT, ADD).
 function Widget:SetBackdrop(t) self.backdrop = t end
-function Widget:SetBackdropBorderColor(r, g, b, a) self.border = { r, g, b, a } end
+Widget.SetBackdropBorderColor = colorRecorder("border")
 function Widget:CreateTexture(name, layer) local t = newWidget("Texture", name, self); t.layer = layer; return t end
 function Widget:SetBlendMode(mode) self.blend = mode end
 function Widget:IsMouseOver() return self.mouse == true end

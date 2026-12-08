@@ -133,14 +133,14 @@ class Attach(unittest.TestCase):
 
     def test_an_item_classicapi_cannot_place_never_blocks_a_right_click(self):
         """Seen in play 2026-11-17: after a round of attach and take-off, right-clicks
-        did nothing and no error showed. An entry whose item GetItemLocation
-        could not place stayed in the list, invisible, and the next attach of
-        that item returned without a word."""
+        did nothing and no error showed. An entry whose item ClassicAPI could not
+        find stayed in the list, invisible, and the next attach of that item
+        returned without a word. Mail 1.1.0 asks IsItemGUIDInInventory."""
         self.lua.execute('''rightClickBag(0, 1)
-            local Get = C_Item.GetItemLocation
-            C_Item.GetItemLocation = function(guid) if guid == cloth then return nil end return Get(guid) end
+            local Have = C_Item.IsItemGUIDInInventory
+            C_Item.IsItemGUIDInInventory = function(guid) return guid ~= cloth and Have(guid) end
             fire("BAG_UPDATE_DELAYED")
-            C_Item.GetItemLocation = Get
+            C_Item.IsItemGUIDInInventory = Have
             chat = {}; rightClickBag(0, 1)''')
         self.assertTrue(slots(self.lua).startswith("icon:Linen Cloth,"), "the right-click attached it again")
 

@@ -270,7 +270,7 @@ C_SwingTimer = {
 C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function() end } end }
 function Widget:SetCooldown(start, duration) self.cd = start .. '+' .. duration end
 function Widget:Clear() self.cd = nil end
-function Widget:SetSwipeColor(r, g, b, a) self.swipe = { r, g, b, a } end
+Widget.SetSwipeColor = colorRecorder("swipe")
 function Widget:SetDrawBling(on) self.bling = on end
 function Widget:SetHideCountdownNumbers(on) self.hideNumbers = on end
 function Widget:SetNormalTexture(path) self.normalPath = path end

@@ -58,17 +58,11 @@ class AtRest(unittest.TestCase):
     def test_a_mounted_situation_makes_no_garbage_per_event(self):
         lua = load('GearRackDB = { auto = true, when = { mounted = "Ride" } }',
                    setup='makeSet("Ride", "I", { [1] = "0x17" }) for s = 2, 19 do sets[1].slots[s] = "ignored" end')
-        # Ten times the events make no more garbage than once: nothing per event. One
-        # chunk each (compiling the test's code is garbage too); no step: the kit's
-        # timer objects are not the addon's (one Sets-button redraw per frame is the design).
-        code = ("collectgarbage('collect') before = collectgarbage('count') "
-                "for i = 1, {n} do fire('BAG_UPDATE_COOLDOWN') fire('PLAYER_EQUIPMENT_CHANGED', 5) end "
-                "grown = collectgarbage('count') - before")
-        lua.execute(code.replace("{n}", "200"))
-        few = lua.eval("grown")
-        lua.execute(code.replace("{n}", "2000"))
-        many = lua.eval("grown")
-        self.assertLess(many - few, 0.5, f"{few:.1f} KB for 200 rounds, {many:.1f} KB for 2000")
+        # wowlua's garbage, the collector stopped; the step runs the Sets button's
+        # one redraw per frame.
+        made = lua.eval("garbage(function() fire('BAG_UPDATE_COOLDOWN') fire('PLAYER_EQUIPMENT_CHANGED', 5) "
+                        "step(0.01) end)")
+        self.assertEqual(made, 0, "bytes a round of events makes")
 
     def test_only_the_listed_globals(self):
         lua = wowkit.runtime()

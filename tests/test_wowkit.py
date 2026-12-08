@@ -129,19 +129,24 @@ class Widgets(unittest.TestCase):
         self.assertEqual(self.lua.eval("f:IsShown()"), 1)
 
     def test_the_kit_builds_no_garbage(self):
-        kb = self.lua.execute('''
-            local f = CreateFrame("Frame"); f:RegisterUnitEvent("UNIT_HEALTH", "player")
-            f:SetScript("OnEvent", function() end)
-            local g = CreateFrame("Frame"); g:RegisterEvent("UNIT_HEALTH"); g:SetScript("OnEvent", function() end)
-            for i = 1, 50 do fire("UNIT_HEALTH", "player"); f:SomeUnknownMethod() end
-            collectgarbage("collect"); collectgarbage("stop")
-            local before = collectgarbage("count")
-            for i = 1, 2000 do fire("UNIT_HEALTH", "player"); f:SomeUnknownMethod() end
-            local kb = collectgarbage("count") - before
-            collectgarbage("restart")
-            return kb
+        """What the game does without making Lua garbage makes none in the kit either,
+        so a suite's garbage(fn) counts only the addon's."""
+        self.lua.execute('''
+            f = CreateFrame("Frame"); f:SetScript("OnEvent", function() end)
+            g = CreateFrame("Frame"); g:RegisterEvent("UNIT_HEALTH"); g:SetScript("OnEvent", function() end)
+            t = f:CreateTexture(); fs = f:CreateFontString(); fs:SetFont("Fonts\\FRIZQT__.TTF", 12); n = 0
+            box = C_FunctionContainers.CreateCallback(function() n = n + 1 end)
         ''')
-        self.assertLess(kb, 1, "%.1f KB for 2000 events" % kb)
+        for what, code in (
+                ("events", 'fire("UNIT_HEALTH", "player"); f:SomeUnknownMethod()'),
+                ("points", 'f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", n, -2)'),
+                ("colours", "t:SetVertexColor(n / 100, 0.5, 0.5); fs:SetTextColor(1, n / 100, 1)"),
+                ("unit events", 'f:UnregisterAllEvents(); f:RegisterUnitEvent("UNIT_HEALTH", "player", "target")'),
+                ("formatted text", 'fs:SetFormattedText("%d", 7)'),
+                ("container timer", "C_Timer.After(0, box); step(0.01)")):
+            self.assertEqual(self.lua.eval(f"garbage(function() {code} end)"), 0, what)
+        self.assertEqual(self.lua.eval("fs:GetText()"), "7")
+        self.assertGreater(self.lua.eval("n"), 0)
 
 
 @unittest.skipUnless(HAVE_LUPA, "lupa is not installed")

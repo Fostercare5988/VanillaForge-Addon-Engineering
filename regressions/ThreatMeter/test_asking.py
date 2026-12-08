@@ -242,17 +242,12 @@ class AtRest(unittest.TestCase):
         lua.execute('answer("%s"); step(0.2)' % FIGHT)
         lua.execute('''
             local msg = "TWTv4=%s"
-            C_Timer.After = function() end
             asked = 0
             SendAddonMessage = function() asked = asked + 1 end
-            collectgarbage("collect"); collectgarbage("stop")
-            local before = collectgarbage("count")
-            for i = 1, 200 do step(0.2); fire("CHAT_MSG_ADDON", "TWT", msg, "RAID", "Tank") end
-            grew = (collectgarbage("count") - before) * 1024
-            collectgarbage("restart")
+            made = garbage(function() step(0.2); fire("CHAT_MSG_ADDON", "TWT", msg, "RAID", "Tank") end, 100)
         ''' % FIGHT)
-        self.assertEqual(lua.eval("asked"), 200, "every answer was read and followed")
-        self.assertLess(lua.eval("grew"), 200 * 24, "under 24 bytes an answer: no table, no closure")
+        self.assertEqual(lua.eval("asked"), 201, "every answer was read and followed")
+        self.assertEqual(lua.eval("made"), 0, "bytes an answer makes")
 
 
 if __name__ == "__main__":

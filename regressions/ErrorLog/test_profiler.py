@@ -267,6 +267,36 @@ class Timing(unittest.TestCase):
         self.assertIsNone(lua.eval(f"{db}.garbage['!ErrorLog']"))
         self.assertIsNotNone(lua.eval(f"{db}.slow['FrameXML UIParent.lua:80 timer']"))
 
+    def test_a_container_timer_is_timed_and_its_own_container_returned(self):
+        """2026-12-08: Bags, GearRack, RaidFrames, BattleText, ThreatMeter, Mail and
+        AutoLazy pass containers made once to C_Timer (a Lua function makes a new
+        one each time); 1.1.0 timed Lua functions only, so their timers left /lag."""
+        lua = self.lua
+        lua.execute('''
+            stackLine = "Interface\\\\AddOns\\\\Bags\\\\Window.lua:109: in function <x>"
+            runs, got = 0, nil
+            box = tag(C_FunctionContainers.CreateCallback(function(a) runs = runs + 1; got = a; spend(8) end), "Bags")
+            C_Timer.After(0, box) step(0.016)
+            back = C_Timer.NewTimer(0, box) step(0.016)
+            for _ = 1, 3 do C_Timer.After(0, box) step(0.016) end
+            made = C_FunctionContainers.made
+            C_Timer.After(0, box) step(0.016)
+            madeOnce = C_FunctionContainers.made - made
+            fire("PLAYER_LOGOUT")''')
+        self.assertEqual(lua.eval("runs"), 6)
+        self.assertTrue(lua.eval("back == box"), "the addon's own container comes back")
+        self.assertEqual(lua.eval("madeOnce"), 0, "ours is made once")
+        self.assertEqual(lua.eval("ErrorLog_DB.slow['Bags Window.lua:109 timer'].count"), 6)
+        lua.execute("box:Cancel() C_Timer.After(0, box) step(0.016) step(0.016)")
+        self.assertEqual(lua.eval("runs"), 6, "a cancelled container does not run")
+        self.assertEqual(lua.eval("liveTimers()"), 0)
+
+    def test_a_timed_timer_makes_no_garbage(self):
+        lua = self.lua
+        lua.execute("plain = tag(function() end, 'Raid') box = tag(C_FunctionContainers.CreateCallback(plain), 'Raid') "
+                    "C_Timer.After(0, box) step(0.016)")
+        self.assertEqual(lua.eval("garbage(function() C_Timer.After(0, box) step(0.016) end)"), 0)
+
     def test_a_handler_made_inside_a_timed_call_counts_for_its_frames_file(self):
         lua = self.lua
         lua.execute('raidFrame:SetScript("OnEvent", tag(function() spend(120) end, "!ErrorLog")) '
@@ -285,11 +315,9 @@ class Timing(unittest.TestCase):
 
     def test_a_profiled_call_makes_no_garbage(self):
         lua = self.lua
-        lua.execute('for _ = 1, 50 do fire("UNIT_HEALTH", "party1") step(0.016) end '
-                    'collectgarbage("collect") collectgarbage("stop") before = collectgarbage("count") '
-                    'for _ = 1, 500 do fire("UNIT_HEALTH", "party1") end '
-                    'grown = collectgarbage("count") - before collectgarbage("restart")')
-        self.assertLess(lua.eval("grown"), 2, "KB for 500 timed calls")
+        lua.execute('for _ = 1, 50 do fire("UNIT_HEALTH", "party1") step(0.016) end')
+        self.assertEqual(lua.eval('garbage(function() fire("UNIT_HEALTH", "party1") end)'), 0,
+                         "bytes a timed call makes")
 
 
 if __name__ == "__main__":

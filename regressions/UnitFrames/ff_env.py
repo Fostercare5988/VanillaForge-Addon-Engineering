@@ -41,7 +41,7 @@ function Widget:SetCooldown(start, duration) self.cooldown = { start, duration }
 function Widget:Clear() self.cooldown = nil end
 function Widget:GetCountdownFontString() self.numbers = self.numbers or CreateFrame('FontString'); return self.numbers end
 function Widget:SetCountdownFormatter(f) self.formatter = f end
-function Widget:SetStatusBarColor(r, g, b) self.barColor = { r, g, b } end
+Widget.SetStatusBarColor = colorRecorder("barColor")
 function Widget:SetTimerDuration(d, interpolation, direction) self.timer = { d, direction } end
 function Widget:SetDesaturated(on) self.grey = on and true or nil end
 function Widget:SetReverse(on) self.reverse = on and true or nil end
@@ -112,7 +112,6 @@ RAID_CLASS_COLORS = {}
 for i, c in ipairs({ 'WARRIOR', 'PRIEST', 'MAGE', 'ROGUE', 'DRUID', 'HUNTER', 'WARLOCK', 'SHAMAN', 'PALADIN' }) do
     RAID_CLASS_COLORS[c] = { r = i / 10, g = 0.5, b = 0.5 }
 end
-function AbbreviateNumbers(n) if n >= 1000 then return string.format('%.1fK', math.floor(n / 100) / 10) end; return tostring(n) end
 
 -- ClassicAPI's types.
 Enum = { NumericRuleFormatRounding = { Up = 1 }, StatusBarInterpolation = { Immediate = 0 },
@@ -265,6 +264,15 @@ for _, b in ipairs({ PlayerFrameHealthBar, PlayerFrameManaBar, PetFrameHealthBar
 PlayerFrameManaBar.width, PlayerFrameManaBar.height = 120, 10
 cvars = { statusBarText = '1' } -- the player's Config.wtf
 function GetCVar(name) return cvars[name] end
+-- ClassicAPI's AbbreviateNumbers (docs/api Localization.md): the first breakpoint
+-- reached, floor(n / significand) / fraction as Lua writes it, then the letter.
+local BREAKS = { { 1e7, 1e6, 1, 'M' }, { 1e6, 1e5, 10, 'M' }, { 1e4, 1e3, 1, 'K' }, { 1e3, 1e2, 10, 'K' } }
+function AbbreviateNumbers(n)
+    for _, b in ipairs(BREAKS) do
+        if n >= b[1] then return tostring(math.floor(n / b[2]) / b[3]) .. b[4] end
+    end
+    return tostring(n)
+end
 -- TextStatusBar.lua: the number, shown by the CVar, or while lockShow counts a reason.
 function TextStatusBar_UpdateTextString(b)
     b = b or this

@@ -31,7 +31,8 @@ class Names(unittest.TestCase):
         self.lua.execute("typeInto(SendMailNameEditBox, 'j')")
         self.assertEqual(shown(self.lua), "Jade,Jyskedollars,Jinx,Joe")
         self.assertEqual(self.lua.eval("SendMailNameEditBox:GetText()"), "Jade")
-        self.assertEqual(list(self.lua.eval("SendMailNameEditBox.highlight").values()), [1, -1])
+        self.assertEqual(self.lua.eval("SendMailNameEditBox.highlightFrom"), 1)
+        self.assertEqual(self.lua.eval("SendMailNameEditBox.highlightTo"), -1)
         self.assertEqual(self.lua.eval("clientGuess"), None, "the client's own guess is replaced")
 
     def test_your_other_characters_are_asked_for(self):

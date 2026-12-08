@@ -58,7 +58,7 @@ function CreateFrame(kind, name, parent, template)
     return w
 end
 function Widget:SetDesaturated(on) self.desaturated = on end
-function Widget:SetBackdropBorderColor(r, g, b) self.edgeColor = { r, g, b } end
+Widget.SetBackdropBorderColor = colorRecorder("edgeColor")
 function Widget:SetEnabled(on) self.enabled = on and true or false end
 function Widget:LockHighlight() self.highlit = true end
 function Widget:UnlockHighlight() self.highlit = nil end
@@ -270,7 +270,6 @@ function listening(w)
     return table.concat(out, ",")
 end
 function onUpdates() local n = 0; for _, w in ipairs(widgets) do if w.scripts.OnUpdate then n = n + 1 end end; return n end
-function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 function click(b, mouse) run(b, "OnClick", mouse or "LeftButton") end
 function enter(b) run(b, "OnEnter") end
 -- A quality border shown; the edge frame is made on a slot's first coloured item.

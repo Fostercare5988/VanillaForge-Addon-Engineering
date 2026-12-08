@@ -62,7 +62,7 @@ function Widget:GetDontSavePosition() return self.dontSave and 1 or nil end
 function placed(f) local p = f.points[#f.points]; return p and (p[1] .. " " .. p[4] .. " " .. p[5]) end
 
 -- Widgets: what the addon writes.
-function Widget:SetStatusBarColor(r, g, b, a) self.barColor = { r, g, b, a } end
+Widget.SetStatusBarColor = colorRecorder("barColor")
 function Widget:SetTimerDuration(d, _, direction) self.timer, self.direction = d, direction end
 function Widget:SetCooldown(start, duration) if type(start) ~= "number" or type(duration) ~= "number" then error("Usage: <unnamed>:SetCooldown(start, duration[, modRate])", 2) end; self.cdStart, self.cdDuration = start, duration; note("SetCooldown") end
 function Widget:Clear() self.cdStart, self.cdDuration = nil, nil end
@@ -522,7 +522,6 @@ function plate(guid)
     step()
     return "nameplate" .. plateN
 end
-function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 function onUpdates() local n = 0; for _, w in ipairs(widgets) do if w.scripts.OnUpdate then n = n + 1 end end; return n end
 function row(i) return AutoPVP_Enemies.rows[i] end
 '''

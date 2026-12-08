@@ -45,6 +45,28 @@ class GameLua(unittest.TestCase):
     def test_gsub_table_value_nil_or_false_keeps_the_match(self):
         self.assertEqual(self.lua.eval('(gsub("$a $b", "%$(%w)", { a = "A", b = false }))'), "A $b")
 
+    def test_garbage_counts_what_the_game_would_make(self):
+        """The meter for the suites' garbage tests: the collector stopped, the vararg
+        table the game makes for an addon function that reads its ... (KP-58)
+        counted, the one lupa makes for a function that only declares it not."""
+        lua = self.lua
+        lua.execute('''
+            loadstring([[
+                function Reads(...) return select("#", ...) end
+                function Declares(...) return 1 end
+                function Fixed(a, b) return a end
+            ]], "@Interface\\AddOns\\X\\X.lua")()
+        ''')
+        self.assertEqual(lua.eval("garbage(function() end)"), 0)
+        self.assertGreater(lua.eval("garbage(function() local t = {} end)"), 0)
+        self.assertEqual(lua.eval("garbage(function() Fixed(1, 2) end)"), 0)
+        self.assertEqual(lua.eval("garbage(function() Declares(1, 2) end)"), 0)
+        reads = lua.eval("garbage(function() Reads(1, 2) end)")
+        self.assertEqual(reads, lua.eval("garbage(function() local t = {} end)") + 40, "one table, the game's size")
+        self.assertEqual(lua.eval("garbage(function() local s = string.gsub('a-b', '%-', Fixed) end)"),
+                         lua.eval("garbage(function() local s = string.gsub('a-b', '%-', '') end)"),
+                         "gsub with a function makes nothing of the kit's own")
+
     def test_libraries_the_game_does_not_open_are_gone(self):
         for name in ("os", "io", "debug", "package", "require", "module", "dofile", "loadfile"):
             self.assertIsNone(self.lua.eval(name), name)

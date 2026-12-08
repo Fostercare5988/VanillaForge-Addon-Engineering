@@ -270,22 +270,15 @@ class SlotBars(unittest.TestCase):
     def test_the_combat_events_build_no_garbage(self):
         lua = load("ActionBarsDB = { extraBars = 4, free = { [5] = { [1] = { kind = 'spell', id = 1 } } } }",
                    "learn(1) for s = 1, 84 do bars[s] = { kind = 'spell', id = 1 } end hasTarget = true spellRanged[1] = true")
-        grown = lua.eval('''(function()
+        made = lua.eval('''(function()
             local changes = { { slot = 3, usable = true, noMana = false } }
-            local function burst()
+            return garbage(function()
                 fire('ACTIONBAR_UPDATE_COOLDOWN') fire('ACTION_USABLE_CHANGED', changes)
                 fire('ACTION_RANGE_CHECK_UPDATE', 3, true, true) fire('ACTIONBAR_UPDATE_STATE')
                 fire('SPELL_UPDATE_COOLDOWN') fire('ACTIONBAR_UPDATE_USABLE') step(0.2)
-            end
-            burst() burst()
-            collectgarbage() collectgarbage("stop")
-            local before = collectgarbage("count")
-            for _ = 1, 200 do burst() end
-            local after = collectgarbage("count")
-            collectgarbage("restart")
-            return after - before
+            end)
         end)()''')
-        self.assertLess(grown, 4, "KB over 200 bursts")
+        self.assertEqual(made, 0, "bytes a burst makes (wowlua garbage, collector stopped)")
 
 
 if __name__ == "__main__":

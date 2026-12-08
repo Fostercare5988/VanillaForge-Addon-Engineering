@@ -35,6 +35,11 @@ differences that change results are fixed here:
   calls as globals are given, plus ClassicAPI's documented `wipe`, `strmatch`
   and `gmatch`. Trigonometry aliases are left out on purpose: the game's take
   degrees.
+* Garbage. `garbage(fn [, times])` gives the bytes one run of `fn` makes, the
+  collector stopped, with the game's vararg tables counted and lupa's left out
+  (the meter at the top of PRELUDE); `strictGarbage` collects before each run.
+  A garbage test asserts on it, never on `collectgarbage("count")` with the
+  collector running.
 
 Not modelled: ClassicAPI's table-length healing (docs/api/Lua.md, Stale table
 lengths) and the engine's widgets and events (wowkit.py has the shared widget
@@ -43,23 +48,146 @@ model). A suite still mocks every game function it calls.
 from lupa import lua51
 
 PRELUDE = r'''
+-- The garbage meter: the bytes a function makes as the game's Lua would. The
+-- collector is stopped while it runs, so every byte made is counted (a collection
+-- in the middle would hide garbage). Two differences from 5.1 are put right per
+-- call of an addon function (a chunk named "@file", as the loader names them):
+-- the game makes a table for the varargs of a function that reads its `...`
+-- (ClassicAPI docs/api/Lua.md, "A call to a function that reads its `...`";
+-- KNOWN_PATTERNS KP-58), which 5.1 does not, so one is added; and lupa's 5.0
+-- compatibility makes an `arg` table for a function that declares `...` and never
+-- reads it, which the game does not, so that one is taken off. A function that
+-- reads the 5.0 `arg` table counts as not reading it (none of ours does: linter A4).
+-- `kitGarbage` is the bytes the test model made where the engine makes none
+-- (wowkit's SetFormattedText text, counted with `kitCount()`); the meter leaves
+-- them out.
+kitGarbage = 0
+do
+    local count, dump, byte, getinfo, getlocal, sethook = collectgarbage, string.dump, string.byte,
+        debug.getinfo, debug.getlocal, debug.sethook
+    local OP_VARARG = 37 -- Lua 5.1 lopcodes.h; the opcode is an instruction's low 6 bits
+    local function int(s, at)
+        local a, b, c, d = byte(s, at, at + 3)
+        return a + b * 256 + c * 65536 + d * 16777216
+    end
+    -- "game": reads its `...`; a number: lupa's arg table is that local; false: neither.
+    local kinds = setmetatable({}, { __mode = "k" })
+    local function kind(f)
+        local ok, s = pcall(dump, f)
+        if not ok or byte(s, 13 + byte(s, 9)) ~= 64 then return false end -- a C function or not an addon's
+        local at = 13 + byte(s, 9) + int(s, 13) + 8 -- past the header, the source and two line numbers
+        local params, vararg = byte(s, at + 1), byte(s, at + 2)
+        if vararg == 0 then return false end
+        local n = int(s, at + 4)
+        for i = 0, n - 1 do
+            if byte(s, at + 8 + i * 4) % 64 == OP_VARARG then return "game" end
+        end
+        return vararg >= 4 and params + 1 or false -- VARARG_NEEDSARG
+    end
+    local sized = {} -- lupa's arg table for n varargs, in bytes
+    local function needs(...) end
+    local function argBytes(n)
+        if not sized[n] then
+            local list = {}
+            for i = 1, n do list[i] = i end
+            local before = count("count")
+            needs(unpack(list, 1, n))
+            sized[n] = (count("count") - before) * 1024
+        end
+        return sized[n]
+    end
+    local hookKB, lupaBytes, tables = 0, 0, 0
+    local function hook()
+        local k = count("count")
+        local f = getinfo(2, "f").func
+        local kd = kinds[f]
+        if kd == nil then kd = kind(f); kinds[f] = kd end
+        if kd == "game" then
+            tables = tables + 1
+        elseif kd then
+            local _, list = getlocal(2, kd)
+            lupaBytes = lupaBytes + argBytes(type(list) == "table" and list.n or 0)
+        end
+        hookKB = hookKB + count("count") - k
+    end
+    -- Lua memory in KB without the meter's own bytes: the kit counts its
+    -- `kitGarbage` with this.
+    function kitCount() return count("count") - hookKB end
+    -- The bytes `fn` makes, as the game would; the collector must be stopped.
+    local function made(fn)
+        argBytes(0)
+        local kit = kitGarbage
+        sethook(hook, "c")
+        local before = count("count")
+        hookKB, lupaBytes, tables = 0, 0, 0
+        fn()
+        local after = count("count")
+        local hooked, lupa, made = hookKB, lupaBytes, tables -- before the hook sees sethook's call
+        sethook()
+        return (after - before - hooked) * 1024 - lupa + made * argBytes(0) - (kitGarbage - kit)
+    end
+    -- The bytes of garbage `fn` makes a run, over `times` runs after one to warm up.
+    -- The collection comes before the warm run: after one, 5.1 has a table whose
+    -- key went nil build its slots anew at the next insert (a dead key; the game's
+    -- 5.0 keeps the key), a cost of the collection, not of each run. Two series of
+    -- runs, the smaller counted: a one-off of the test VM in one of them (1.2 KB
+    -- once, when the kit's timer code changed its layout, 2026-12-08) is not
+    -- garbage per run, and garbage per run shows in both.
+    function garbage(fn, times)
+        times = times or 10
+        local series = function() for _ = 1, times do fn() end end
+        count("collect")
+        count("stop")
+        fn()
+        local a = made(series)
+        local b = made(series)
+        count("restart")
+        local bytes = a < b and a or b
+        return math.floor(bytes / times + 0.5)
+    end
+    -- The same with a collection before every run, as the game collects between
+    -- frames: a string made again each run counts here (in `garbage` the last run's
+    -- copy is still alive and the new one is found, not made). `this` stays a
+    -- value, so the kit's own event calls leave no global to build again.
+    function strictGarbage(fn, times)
+        times = times or 10
+        this = this or false
+        fn()
+        local bytes = 0
+        for _ = 1, times do
+            count("collect")
+            count("stop")
+            bytes = bytes + made(fn)
+            count("restart")
+        end
+        return math.floor(bytes / times + 0.5)
+    end
+end
+
 date, time, difftime = os.date, os.time, os.difftime
 os, io, debug, package = nil, nil, nil, nil
 require, module, dofile, loadfile = nil, nil, nil, nil
 
 do
-    local stock = string.gsub
+    -- One wrapper made once, the replacement functions on a stack (a gsub may run
+    -- inside another's replacement): a closure per call would be the model's garbage.
+    local stock, current, depth = string.gsub, {}, 0
+    local function replace(...)
+        local v = current[depth](...)
+        local kind = type(v)
+        if kind == "string" or kind == "number" then return v end
+        return ""
+    end
+    local function done(ok, ...)
+        current[depth], depth = nil, depth - 1
+        if not ok then error((...), 0) end
+        return ...
+    end
     function string.gsub(s, pattern, repl, n)
-        if type(repl) == "function" then
-            local f = repl
-            repl = function(...)
-                local v = f(...)
-                local kind = type(v)
-                if kind == "string" or kind == "number" then return v end
-                return ""
-            end
-        end
-        return stock(s, pattern, repl, n)
+        if type(repl) ~= "function" then return stock(s, pattern, repl, n) end
+        depth = depth + 1
+        current[depth] = repl
+        return done(pcall(stock, s, pattern, replace, n))
     end
 end
 

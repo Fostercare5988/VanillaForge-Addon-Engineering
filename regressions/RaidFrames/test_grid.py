@@ -103,11 +103,9 @@ class Roster(unittest.TestCase):
 
 
 def forty(zone="Alterac Valley", kind="pvp"):
-    """Forty in a raid, a long buff of yours on each, then into `zone`; the kit's
-    own garbage made quiet (fr_env quietKit)."""
+    """Forty in a raid, a long buff of yours on each, then into `zone`."""
     lua = load()
     lua.execute("""
-        quietKit()
         raid = {}
         for i = 1, 40 do
             member('raid' .. i, 'P' .. i, i % 2 == 0 and 'PRIEST' or 'WARRIOR', { power = i % 2 == 0 and 0 or 1 })

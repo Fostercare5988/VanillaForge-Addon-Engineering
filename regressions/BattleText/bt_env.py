@@ -94,8 +94,6 @@ function Widget:SetText(text)
     self.text = text
     if self.kind == "FontString" and self.font then said[#said + 1] = self end
 end
--- ### fontstring:SetFormattedText: SetText(string.format(format, ...)), one string.
-function Widget:SetFormattedText(format, ...) self:SetText(string.format(format, ...)) end
 function forget() for i = #said, 1, -1 do said[i] = nil end end
 
 -- Animation groups: timing only.
@@ -391,7 +389,6 @@ function listensFor(e, unit)
     for _, w in ipairs(widgets) do if receives(w, e, unit) then return true end end
     return false
 end
-function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 
 -- The lines: which area a font string is in, and what each area says.
 function areaOf(w)

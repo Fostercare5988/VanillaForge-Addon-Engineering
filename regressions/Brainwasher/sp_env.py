@@ -156,7 +156,6 @@ function listening()
     table.sort(out)
     return table.concat(out, ',')
 end
-function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 function say() return table.concat(chat, '\n') end
 '''
 

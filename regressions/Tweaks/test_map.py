@@ -114,6 +114,18 @@ class WorldMap(unittest.TestCase):
         self.assertEqual(lua.eval("count('mapPos')"), 0)
         self.assertEqual(lua.eval("liveTimers()"), 1)
 
+    def test_a_tick_with_you_and_the_cursor_moving_makes_no_garbage(self):
+        """/lag 2026-12-08: Map.lua:217 timer, 0.029 KB/s: Tweaks 1.3.0 built both
+        coordinate texts as Lua strings on every move. Measured with wowlua's
+        garbage, the collector stopped; the suite's call log is left out."""
+        lua = load(setup="names.party1 = 'Ann'; classes.party1 = 'MAGE'")
+        lua.execute("function GetPlayerMapPosition() return mapPos[1], mapPos[2] end n = 0 "
+                    "WorldMapParty1:Show(); WorldMapButton.hovered = true; WorldMapFrame:Show(); step(0.1)")
+        made = lua.eval("garbage(function() n = n + 1; mapPos[1] = 0.3 + n / 1000; cursorAt[1] = 20 + n "
+                        "step(0.1) end, 20)")
+        self.assertEqual(made, 0, "bytes a tick makes")
+        self.assertEqual(lua.eval("WorldMapParty1.ftDot.color[1]"), 0.41)
+
     def test_group_members_as_class_dots(self):
         lua = load(setup="names.party1 = 'Ann'; classes.party1 = 'MAGE'")
         lua.execute("WorldMapParty1:Show(); WorldMapRaid1.name = 'Zed'; known.Zed = 'ROGUE'; WorldMapRaid1:Show();"

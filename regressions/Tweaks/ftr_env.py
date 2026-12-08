@@ -42,7 +42,7 @@ function Widget:StartMoving() self.moving = true end
 function Widget:StopMovingOrSizing() self.moving = nil; self.cx, self.cy = dropAt[1], dropAt[2] end
 dropAt = { 700, 300 }
 function Widget:SetMaskTexture(path) self.mask = path end
-function Widget:SetBackdropBorderColor(r, g, b) self.border = { r, g, b } end
+Widget.SetBackdropBorderColor = colorRecorder("border")
 function Widget:EnableMouseWheel(on) self.wheel = on and true or false end
 function Widget:SetDontSavePosition(on) self.dontSave = on end
 function Widget:SetHighlightTexture() end
@@ -244,7 +244,6 @@ function listening()
     table.sort(out)
     return table.concat(out, ',')
 end
-function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 '''
 
 GLOBALS = ("TweaksDB", "SLASH_TWEAKS1", "MinimapClock", "SetItemRef", "Tweaks_Minimap")

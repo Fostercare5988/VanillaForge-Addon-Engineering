@@ -67,9 +67,11 @@ polling.
   A property that the game writes too is compared with the live one.
 - **KP-19, KP-58 Garbage per call.** Tables, closures and joined strings built on an event
   or a frame. The hidden one: the client's Lua makes a table for every call of a function
-  with `...` in its parameters (`docs/LuaCAPI.md`, `adjust_varargs`). Nameplates' OnUpdate
-  wrapper made 320 KB/s with 40 plates (2026-10-26). Hot handlers take fixed parameters.
-  Lupa runs 5.1, which does not show it.
+  that reads its `...` (ClassicAPI `docs/api/Lua.md`; one that only declares it makes
+  none). Nameplates' OnUpdate wrapper made 320 KB/s with 40 plates (2026-10-26). Hot
+  handlers and hooks take fixed parameters. Lupa runs 5.1, which does not make it;
+  wowlua's `garbage(fn)` counts it. A Lua function given to `C_Timer` makes a container
+  per call: pass one made once (`C_FunctionContainers.CreateCallback`).
 - **KP-51 Say what was measured.** Fewer calls, less garbage and less time are three
   different things, and a test with mocks measures none of the game's.
 - **KP-57 Searching all frames on a click** makes the click wait, and a timer only moves the

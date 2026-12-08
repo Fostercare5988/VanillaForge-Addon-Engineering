@@ -44,7 +44,32 @@ class Numbers(unittest.TestCase):
         self.assertEqual(self.numbers(lua, "PlayerFrameManaBar"), "80")
         self.assertEqual(self.numbers(lua, "TargetFrameHealthBar"), "1.5K - 50%")
         lua.execute("units.target.hp = 3000")
-        self.assertEqual(self.numbers(lua, "TargetFrameHealthBar"), "3.0K")
+        self.assertEqual(self.numbers(lua, "TargetFrameHealthBar"), "3K")
+
+    def test_numbers_as_abbreviatenumbers_writes_them(self):
+        """ClassicAPI docs/api Localization.md "AbbreviateNumbers": one decimal below
+        ten of a unit, rounded down, none from ten up. UnitFrames 1.4.10 writes the
+        same text with SetFormattedText."""
+        lua = load()
+        lua.execute("PlayerFrameManaBar:SetMinMaxValues(0, 50000000)")
+        for value, text in ((999, "999"), (1000, "1K"), (1234, "1.2K"), (9999, "9.9K"), (12345, "12K"),
+                            (999999, "999K"), (1000000, "1M"), (1999999, "1.9M"), (12345678, "12M")):
+            lua.execute(f"PlayerFrameManaBar:SetValue({value})")
+            self.assertEqual(self.numbers(lua, "PlayerFrameManaBar"), text)
+
+    def test_a_change_of_health_or_mana_makes_no_garbage(self):
+        """/lag 2026-12-08: Unit.lua:91 hook TextStatusBar_UpdateTextString: 1.4.9 joined
+        each number into a new string, after the client's own "value / max" string.
+        Measured with wowlua's garbage, the collector stopped; new numbers each run."""
+        lua = load()
+        target(lua, "Ann", "PRIEST", hp=1500, max=30000)
+        lua.execute("PlayerFrameHealthBar:SetMinMaxValues(0, 5000); n = 0")
+        made = lua.eval("garbage(function() n = n + 1 "
+                        "units.target.hp = 20000 - n * 7; TextStatusBar_UpdateTextString(TargetFrameHealthBar) "
+                        "PlayerFrameHealthBar:SetValue(4000 - n); TextStatusBar_UpdateTextString(PlayerFrameHealthBar) end, 20)")
+        self.assertEqual(made, 0, "bytes two changes make")
+        self.assertEqual(self.numbers(lua, "TargetFrameHealthBar"), "19K - 65%")
+        self.assertEqual(self.numbers(lua, "PlayerFrameHealthBar"), "3.9K")
 
     def test_a_percent_only_unit_shows_its_percent_and_dead_shows_nothing(self):
         lua = load()

@@ -34,7 +34,7 @@ function count(name) return calls[name] or 0 end
 local function hit(name) calls[name] = (calls[name] or 0) + 1 end
 
 function Widget:SetAttribute(k, v) self.attrs = self.attrs or {}; self.attrs[k] = v end
-function Widget:SetBackdropBorderColor(r, g, b, a) self.borderColor = { r, g, b, a } end
+Widget.SetBackdropBorderColor = colorRecorder("borderColor")
 function Widget:GetAttribute(k) return self.attrs and self.attrs[k] end
 function Widget:GetFrameLevel() return 1 end
 function Widget:SetText(text) self.text = text; hit('SetText') end
@@ -336,101 +336,6 @@ function listening(w)
 end
 R = nil
 
--- Garbage: the kit's own widget methods that build a table per call (points,
--- colours, unit lists) made to reuse theirs, so only the addon's garbage counts.
-function quietKit()
-    local function color(field)
-        return function(self, r, g, b, a)
-            local c = self[field] or {}
-            self[field] = c
-            c[1], c[2], c[3], c[4] = r, g, b, a
-        end
-    end
-    Widget.SetVertexColor, Widget.SetTextColor = color('color'), color('color')
-    Widget.SetBackdropBorderColor = color('borderColor')
-    function Widget:ClearAllPoints() for i = #self.points, 1, -1 do self.points[i] = nil end end
-    function Widget:SetPoint(...)
-        self.spare = self.spare or {}
-        local n = #self.points + 1
-        local p = self.spare[n] or {}
-        self.spare[n] = p
-        for i = 1, 6 do p[i] = (select(i, ...)) end
-        self.points[n] = p
-    end
-    local plain = Widget.RegisterEvent
-    function Widget:RegisterUnitEvent(e, ...)
-        self.unitSpare = self.unitSpare or {}
-        local units = self.unitSpare[e] or {}
-        self.unitSpare[e] = units
-        local n = 0
-        for i = 1, select('#', ...) do
-            local u = select(i, ...)
-            if type(u) == 'string' then n = n + 1; units[n] = string.lower(u) end
-        end
-        for i = #units, n + 1, -1 do units[i] = nil end
-        plain(self, e)
-        if n > 0 then self.units[e] = units end
-        return 1
-    end
-    function Widget:UnregisterAllEvents()
-        for e in pairs(self.events) do self.events[e] = nil end
-        for e in pairs(self.units) do self.units[e] = nil end
-    end
-    -- Next-frame timers in a list that keeps its slots (the client's are not addon Lua).
-    local after, run, queue, queued = C_Timer.After, runTimers, {}, 0
-    C_Timer.After = function(seconds, fn)
-        if seconds ~= 0 then return after(seconds, fn) end
-        queued = queued + 1
-        queue[queued] = fn
-    end
-    function runTimers(...)
-        local i = 1
-        while i <= queued do
-            local fn = queue[i]
-            queue[i], i = nil, i + 1
-            fn()
-        end
-        queued = 0
-        return run(...)
-    end
-end
--- The bytes of garbage `fn` makes a run, over `times` runs after one to warm up.
--- The collection comes before the warm run: after one, lupa's Lua 5.1 has a table
--- whose key went nil build its slots anew at the next insert (a dead key; the game's
--- 5.0 keeps the key), a cost of the collection, not of each run. Two series of runs,
--- the smaller counted: a one-off of the test VM in one of them (1.2 KB once, when
--- the kit's timer code changed its layout, 2026-12-08) is not garbage per run, and
--- garbage per run shows in both.
-function garbage(fn, times)
-    times = times or 10
-    collectgarbage('collect')
-    collectgarbage('stop')
-    fn()
-    local a = collectgarbage('count')
-    for _ = 1, times do fn() end
-    local b = collectgarbage('count')
-    for _ = 1, times do fn() end
-    local made = math.min(b - a, collectgarbage('count') - b)
-    collectgarbage('restart')
-    return math.floor(made * 1024 / times + 0.5)
-end
--- The same with a collection before every run, as the game collects between frames:
--- a string made again each run counts here (garbage keeps it alive for the next one).
--- `this` stays a value, so the kit's own event calls leave no global to build again.
-function strictGarbage(fn, times)
-    times = times or 10
-    this = this or false
-    fn()
-    local made = 0
-    for _ = 1, times do
-        collectgarbage('collect'); collectgarbage('stop')
-        local before = collectgarbage('count')
-        fn()
-        made = made + collectgarbage('count') - before
-        collectgarbage('restart')
-    end
-    return math.floor(made * 1024 / times + 0.5)
-end
 '''
 
 GLOBALS = ("RaidFramesDB", "RaidFramesMain", "RaidFrames_Minimap", "SLASH_RAIDFRAMES1", "SLASH_RAIDFRAMES2",

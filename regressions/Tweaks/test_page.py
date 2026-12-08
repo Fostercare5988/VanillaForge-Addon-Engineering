@@ -62,12 +62,24 @@ class Page(unittest.TestCase):
 
 class AtRest(unittest.TestCase):
     def test_what_listens_while_nothing_happens(self):
-        # A rogue: no Auto Stance. Chat at logout, the modifier keys, and the two
-        # load-on-demand addons it waits for (Inspect, the battleground map);
-        # nothing ticks but the clock, once a minute.
+        # A rogue: no Auto Stance. Chat at logout, the modifier keys, the two
+        # load-on-demand addons it waits for (Inspect, the battleground map) and
+        # leaving the world; nothing ticks but the clock, once a minute.
         lua = load()
-        self.assertEqual(lua.eval("listening()"), "ADDON_LOADED,MODIFIER_STATE_CHANGED,PLAYER_LOGOUT")
+        self.assertEqual(lua.eval("listening()"),
+                         "ADDON_LOADED,MODIFIER_STATE_CHANGED,PLAYER_LEAVING_WORLD,PLAYER_LOGOUT")
         self.assertEqual(lua.eval("liveTimers()"), 1)
+
+    def test_a_full_collection_as_the_loading_screen_comes_up(self):
+        """2026-12-08: two collections of about 7 MB came right after a zone change
+        (/lag, 167 and 236 ms); the stay's garbage goes while the screen loads."""
+        lua = load()
+        lua.execute("collected = 0; local stock = collectgarbage "
+                    "collectgarbage = function(o, a) if o == 'collect' then collected = collected + 1 end return stock(o, a) end")
+        lua.execute("for _ = 1, 20 do fire('MODIFIER_STATE_CHANGED') end")
+        self.assertEqual(lua.eval("collected"), 0)
+        lua.execute("fire('PLAYER_LEAVING_WORLD')")
+        self.assertEqual(lua.eval("collected"), 1)
 
     def test_a_warrior_also_hears_the_error_text(self):
         self.assertIn("UI_ERROR_MESSAGE", load(cls="WARRIOR").eval("listening()"))

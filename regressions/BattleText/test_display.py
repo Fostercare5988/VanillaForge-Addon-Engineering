@@ -112,14 +112,9 @@ class Overlap(unittest.TestCase):
 class Garbage(unittest.TestCase):
     def test_a_fight_makes_no_table_per_event(self):
         lua = load(setup="playerClass = 'MAGE'")
-        # The kit's C_Timer.After makes a table per call (its own, not the addon's):
-        # one fixed slot here, run by hand at the end of each window.
-        lua.execute("C_Timer.After = function(_, fn) due = fn end "
-                    "function window() local f = due; due = nil; if f then f() end end")
-        # Measured with the collector stopped (it would run inside the loop), after a
-        # warm-up that fills the pools and makes each text once.
-        code = ("collectgarbage('collect') collectgarbage('stop') before = collectgarbage('count') "
-                "for i = 1, {n} do "
+        # wowlua's garbage: the collector stopped, after a warm-up that fills the pools
+        # and makes each text once; the merge window is the kit's next step.
+        code = ("made = garbage(function() "
                 "cleu('SWING_DAMAGE', you, mob, 100, 0, 1) cleu('SWING_DAMAGE', you, mob, 120, 0, 1, nil, nil, nil, 1) "
                 "cleu('SPELL_DAMAGE', you, mob, 133, 'Fireball', 4, 300, 0, 4) cleu('SWING_MISSED', mob, you, 'DODGE') "
                 "cleu('SWING_DAMAGE', mob, you, 80, 0, 1, nil, nil, 20) "
@@ -127,43 +122,28 @@ class Garbage(unittest.TestCase):
                 "cleu('SPELL_AURA_APPLIED', mob, you, 11597, 'Sunder Armor', 1, 'DEBUFF') "
                 "cleu('SPELL_AURA_APPLIED_DOSE', mob, you, 11597, 'Sunder Armor', 1, 'DEBUFF', 2) "
                 "mana = 1000 fire('UNIT_POWER_UPDATE', 'player', 'MANA') mana = 1100 fire('UNIT_POWER_UPDATE', 'player', 'MANA') "
-                "window() forget() end "
-                "grown = collectgarbage('count') - before collectgarbage('restart')")
-        lua.execute(code.replace("{n}", "50"))
-        lua.execute(code.replace("{n}", "50"))
-        few = lua.eval("grown")
-        lua.execute(code.replace("{n}", "500"))
-        many = lua.eval("grown")
-        self.assertLess(many - few, 0.5, f"{few:.1f} KB for 50 rounds, {many:.1f} KB for 500")
+                "step(0.5) forget() end)")
+        lua.execute(code)
+        self.assertEqual(lua.eval("made"), 0, "bytes a round of the fight makes")
 
-    def test_a_line_makes_one_string_its_own_text(self):
-        # In a fight the numbers differ from line to line, so each string built for a
-        # line is new garbage. The amount, its colour, the name and the tail go into
-        # the line's one text (### fontstring:SetFormattedText): a line costs its
-        # text (a 5.1 string: 24 bytes and its length + 1), and less than one more string.
+    def test_a_line_makes_no_garbage_with_new_numbers(self):
+        # In a fight the numbers differ from line to line. The amount, its colour, the
+        # name and the tail go into the line's one text (### fontstring:SetFormattedText),
+        # which the engine fills: a line makes no Lua string (wowlua's garbage leaves the
+        # kit's string.format out). Each run has new numbers.
         lua = load(setup="playerClass = 'MAGE' players['0xPRIEST'] = 'PRIEST'")
-        lua.execute("C_Timer.After = function(_, fn) due = fn end "
-                    "function window() local f = due; due = nil; if f then f() end end")
-        # The string table is grown first (strings kept alive), so a resize of it, which
-        # lands wherever the count of strings crosses a power of two, is not charged to
-        # the lines (the window's frames moved one into the measure, 2026-12-05).
-        code = ("k = k or 100000 collectgarbage('collect') "
-                "keep = {} for i = 1, 8192 do keep[i] = 'pad' .. i end collectgarbage('stop') "
-                "before, own, lines = collectgarbage('count'), 0, 0 "
-                "for i = 1, {n} do k = k + 10 "
-                "cleu('SPELL_DAMAGE', you, mob, 133, 'Fireball', 4, k, 0, 4, nil, nil, nil, 1) "
-                "cleu('SWING_DAMAGE', mob, you, k + 1, 0, 1, nil, nil, 20) "
-                "cleu('SWING_DAMAGE', you, mob2, k + 2, 0, 1) cleu('SWING_DAMAGE', you, mob2, k + 3, 0, 1, nil, nil, nil, 1) "
-                "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, k + 4, 0, 0) "
-                "window() for _, w in ipairs(said) do own = own + 24 + #w.text + 1; lines = lines + 1 end forget() end "
-                "extra = ((collectgarbage('count') - before) * 1024 - own) / lines collectgarbage('restart')")
-        lua.execute(code.replace("{n}", "20"))  # the pools and the formats are made once
-        lua.execute(code.replace("{n}", "50"))
-        self.assertEqual(lua.eval("lines"), 200)
-        self.assertLess(lua.eval("extra"), 24, "bytes a line makes beyond its own text")
+        lua.execute("k, lines = 100000, 0")
+        made = lua.eval("garbage(function() k = k + 10 "
+                        "cleu('SPELL_DAMAGE', you, mob, 133, 'Fireball', 4, k, 0, 4, nil, nil, nil, 1) "
+                        "cleu('SWING_DAMAGE', mob, you, k + 1, 0, 1, nil, nil, 20) "
+                        "cleu('SWING_DAMAGE', you, mob2, k + 2, 0, 1) cleu('SWING_DAMAGE', you, mob2, k + 3, 0, 1, nil, nil, nil, 1) "
+                        "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, k + 4, 0, 0) "
+                        "step(0.5) lines = lines + #said forget() end, 20)")
+        self.assertEqual(lua.eval("lines"), 41 * 4)
+        self.assertEqual(made, 0, "bytes a round of five lines makes")
         lua.execute("forget() cleu('SWING_DAMAGE', mob, you, 61, 0, 1, nil, nil, 20) "
                     "cleu('SPELL_HEAL', priest, you, 2054, 'Heal', 2, 400, 0, 0) cleu('SWING_DAMAGE', you, mob2, 5, 0, 1) "
-                    "cleu('SWING_DAMAGE', you, mob2, 6, 0, 1, nil, nil, nil, 1) window()")
+                    "cleu('SWING_DAMAGE', you, mob2, 6, 0, 1, nil, nil, nil, 1) step(0.5)")
         self.assertEqual(lua.eval("texts()"), "|cffff0000-|r61|cffFAFA00 (20 absorbed)|r|+400 (|cffffffffHalfwit|r)"
                                               "|11 [2 Hits, 1 Crit]")
 

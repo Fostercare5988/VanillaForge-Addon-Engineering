@@ -146,7 +146,6 @@ function listening()
     table.sort(out)
     return table.concat(out, ',')
 end
-function liveTimers() local n = 0; for _, t in ipairs(timers) do if not t.cancelled then n = n + 1 end end; return n end
 '''
 
 # Claude's saved Poisons window, as the import writes it (three poisons are enough for the plan tests).

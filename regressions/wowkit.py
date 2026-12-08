@@ -220,11 +220,42 @@ function Widget:SetFontObject(object) self.fontObject, self.noFont = object, nil
 function Widget:CreateTexture(name) return newWidget("Texture", name, self) end
 function Widget:SetTexture(path) self.texture = path end
 function Widget:GetTexture() return self.texture end
-function Widget:SetVertexColor(r, g, b, a) self.color = { r, g, b, a } end
-function Widget:SetTextColor(r, g, b, a) self.color = { r, g, b, a } end
+-- ### fontstring:SetFormattedText: the engine fills the text and makes no Lua
+-- string. The kit's string.format does, so its bytes go to `kitGarbage` (wowlua's
+-- garbage meter leaves them out).
+function Widget:SetFormattedText(format, ...)
+    local before = kitCount()
+    local text = string.format(format, ...)
+    kitGarbage = kitGarbage + (kitCount() - before) * 1024
+    self:SetText(text)
+end
+-- Colours and anchors go in tables the widget keeps: the kit makes no garbage of
+-- its own, so a garbage test measures the addon. A test reads them after the call.
+-- A suite records another colour setter the same way:
+-- `Widget.SetBackdropBorderColor = colorRecorder("border")`.
+function colorRecorder(field)
+    return function(self, r, g, b, a)
+        local c = self[field]
+        if not c then c = {}; self[field] = c end
+        c[1], c[2], c[3], c[4] = r, g, b, a
+    end
+end
+Widget.SetVertexColor = colorRecorder("color")
+Widget.SetTextColor = Widget.SetVertexColor
 
-function Widget:SetPoint(...) self.points[#self.points + 1] = { ... } end
-function Widget:ClearAllPoints() self.points = {} end
+function Widget:SetPoint(...)
+    local n = #self.points + 1
+    local spare = self.pointSpare
+    if not spare then spare = {}; self.pointSpare = spare end
+    local p = spare[n]
+    if not p then p = {}; spare[n] = p end
+    p[1], p[2], p[3], p[4], p[5], p[6] = ...
+    self.points[n] = p
+end
+function Widget:ClearAllPoints()
+    local points = self.points
+    for i = #points, 1, -1 do points[i] = nil end
+end
 function Widget:GetNumPoints() return #self.points end
 function Widget:GetPoint(i) local p = self.points[i or 1]; if p then return unpack(p) end end
 function Widget:SetWidth(w) self.width = w end
@@ -243,38 +274,63 @@ function Widget:RegisterEvent(e)
     if not self.events[e] then order = order + 1; self.events[e] = order end
     return 1
 end
+-- Unit and GUID lists are kept per event and filled again (no garbage).
+local function spareList(self, field, e)
+    local spare = self[field]
+    if not spare then spare = {}; self[field] = spare end
+    local list = spare[e]
+    if not list then list = {}; spare[e] = list end
+    return list
+end
 function Widget:RegisterUnitEvent(e, ...)
-    local units = {}
+    local n = 0
     for i = 1, select("#", ...) do
-        local u = select(i, ...)
-        if type(u) == "string" then units[#units + 1] = string.lower(u) end
+        if type((select(i, ...))) == "string" then n = n + 1 end
     end
-    if #units == 0 then return self:RegisterEvent(e) end
+    if n == 0 then return self:RegisterEvent(e) end
     if self.events[e] and not self.units[e] then return 1 end
     self:RegisterEvent(e)
+    local units = spareList(self, "unitSpare", e)
+    n = 0
+    for i = 1, select("#", ...) do
+        local u = select(i, ...)
+        if type(u) == "string" then n = n + 1; units[n] = string.lower(u) end
+    end
+    for i = #units, n + 1, -1 do units[i] = nil end
     self.units[e] = units
     return 1
 end
 function Widget:UnregisterEvent(e) self.events[e], self.units[e] = nil, nil end
-function Widget:UnregisterAllEvents() self.events, self.units, self.guids = {}, {}, nil end
+function Widget:UnregisterAllEvents()
+    for e in pairs(self.events) do self.events[e] = nil end
+    for e in pairs(self.units) do self.units[e] = nil end
+    self.guids = nil
+end
 -- GUID registrations (ClassicAPI ### frame:RegisterGUIDEvent): apart from the
 -- others, each call replaces the list, a string that is no GUID is skipped and
 -- none at all is a usage error; only fireGUID reaches them.
 function Widget:RegisterGUIDEvent(e, ...)
-    local list = {}
+    local old = self.guids and self.guids[e]
+    local n, same = 0, true
     for i = 1, select("#", ...) do
         local g = select(i, ...)
         if type(g) ~= "string" then break end
-        if string.find(g, "^0x%x+$") then list[#list + 1] = g end
+        if string.find(g, "^0x%x+$") then
+            n = n + 1
+            if not old or old[n] ~= g then same = false end
+        end
     end
-    if #list == 0 then error("Usage: frame:RegisterGUIDEvent(event, guid [, guid ...])", 2) end
+    if n == 0 then error("Usage: frame:RegisterGUIDEvent(event, guid [, guid ...])", 2) end
+    if old and same and #old == n then return false end
+    local list = spareList(self, "guidSpare", e)
+    n = 0
+    for i = 1, select("#", ...) do
+        local g = select(i, ...)
+        if type(g) ~= "string" then break end
+        if string.find(g, "^0x%x+$") then n = n + 1; list[n] = g end
+    end
+    for i = #list, n + 1, -1 do list[i] = nil end
     self.guids = self.guids or {}
-    local old = self.guids[e]
-    if old and #old == #list then
-        local same = true
-        for i = 1, #list do if old[i] ~= list[i] then same = false end end
-        if same then return false end
-    end
     self.guids[e] = list
     return true
 end
@@ -387,29 +443,54 @@ C_FunctionContainers = {
         return setmetatable({ func = func }, Container)
     end,
 }
-local function schedule(seconds, fn, iterations)
+-- A Lua function's timer is a new container, the addon's garbage as in the game;
+-- a container's timer is a record from a pool, since the engine's list is not Lua.
+local Handle = {}
+Handle.__index = Handle
+function Handle:Cancel() self.cancelled = true end
+function Handle:IsCancelled() return self.cancelled and true or false end
+local pool = {}
+local function schedule(seconds, fn, iterations, passed)
     local box = type(fn) == "table" and getmetatable(fn) == Container and fn
     if not box and type(fn) ~= "function" then error("bad argument #2 to C_Timer: a function or a container", 3) end
-    if not box then C_FunctionContainers.fromFunctions = C_FunctionContainers.fromFunctions + 1 end
     seq = seq + 1
-    local t = { at = now + seconds, seq = seq, seconds = seconds, fn = fn, left = iterations,
-        made = now, run = running and run or nil }
-    if box then
-        t.arg = box
-        t.fn = function(a) if box.cancelled then t.cancelled = true else box.func(a) end end
-        timers[#timers + 1] = t
-        return box
+    local t
+    if not box then -- the game's new container: the addon's garbage
+        C_FunctionContainers.fromFunctions = C_FunctionContainers.fromFunctions + 1
+        t = setmetatable({ fn = fn }, Handle)
     end
-    t.arg = t
-    function t:Cancel() self.cancelled = true end
-    function t:IsCancelled() return self.cancelled and true or false end
+    local before = kitCount() -- the engine's list and its records are not Lua (kitGarbage)
+    if box then
+        t = pool[#pool]
+        if t then pool[#pool] = nil else t = {} end
+        t.box, t.fn, t.cancelled = box, nil, nil
+    end
+    t.at, t.seq, t.seconds, t.left, t.made, t.run = now + seconds, seq, seconds, iterations, now, running and run or nil
+    t.arg = passed and (box or t) or nil -- C_Timer.After's callback gets nothing
     timers[#timers + 1] = t
-    return t
+    kitGarbage = kitGarbage + (kitCount() - before) * 1024
+    return box or t
+end
+-- A finished container's record back to the pool, its growth the kit's.
+local function recycle(t)
+    if not t.box then return end
+    local before = kitCount()
+    t.box = nil
+    pool[#pool + 1] = t
+    kitGarbage = kitGarbage + (kitCount() - before) * 1024
+end
+-- The timers still to run (a cancelled container's are not).
+function liveTimers()
+    local n = 0
+    for _, t in ipairs(timers) do
+        if not (t.cancelled or t.box and t.box.cancelled) then n = n + 1 end
+    end
+    return n
 end
 C_Timer = {
-    After = function(seconds, fn) schedule(seconds, fn, 1); timers[#timers].arg = nil end,
-    NewTimer = function(seconds, fn) return schedule(seconds, fn, 1) end,
-    NewTicker = function(seconds, fn, iterations) return schedule(seconds, fn, iterations) end,
+    After = function(seconds, fn) schedule(seconds, fn, 1, false) end,
+    NewTimer = function(seconds, fn) return schedule(seconds, fn, 1, true) end,
+    NewTicker = function(seconds, fn, iterations) return schedule(seconds, fn, iterations, true) end,
 }
 -- The engine's timer list is not addon Lua: removing from it must not depend
 -- on Lua 5.0's stored table size (wowlua's table.remove does).
@@ -430,8 +511,9 @@ local function dueTimers()
         local best, at
         for i = #timers, 1, -1 do
             local t = timers[i]
-            if t.cancelled then
+            if t.cancelled or t.box and t.box.cancelled then
                 drop(timers, i)
+                recycle(t)
                 if best then best = best - 1 end
             elseif t.at <= target and not (t.run == run and t.at <= t.made + 0.001) and (not best or t.at < timers[best].at
                     or (t.at == timers[best].at and t.seq < timers[best].seq)) then
@@ -443,15 +525,17 @@ local function dueTimers()
         if t.at > from then from = t.at end
         now = from
         if t.left then t.left = t.left - 1 end
+        local fn, arg = t.box and t.box.func or t.fn, t.arg
         if t.left == 0 then
             drop(timers, best)
+            recycle(t)
         else
             seq = seq + 1
             t.at, t.seq, t.made, t.run = t.at + t.seconds, seq, from, run
         end
         -- ClassicAPI: "An error in `callback` goes to the error handler. The other
         -- timers still run." A suite with no handler gets the error itself.
-        local ok, err = pcall(t.fn, t.arg)
+        local ok, err = pcall(fn, arg)
         if not ok then
             if not geterrorhandler then running = false; error(err, 0) end
             geterrorhandler()(err)
@@ -472,11 +556,10 @@ end
 -- ClassicAPI's GetCoinTextureString: coin icons in the real client, plain letters here.
 function GetCoinTextureString(copper)
     local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
-    local t = {}
-    if g > 0 then t[#t + 1] = g .. "g" end
-    if s > 0 then t[#t + 1] = s .. "s" end
-    if c > 0 or #t == 0 then t[#t + 1] = c .. "c" end
-    return table.concat(t, " ")
+    local text = g > 0 and g .. "g" or ""
+    if s > 0 then text = (text == "" and "" or text .. " ") .. s .. "s" end
+    if c > 0 or text == "" then text = (text == "" and "" or text .. " ") .. c .. "c" end
+    return text
 end
 
 -- The Settings window. Vertical layouts and canvases, the three kinds of

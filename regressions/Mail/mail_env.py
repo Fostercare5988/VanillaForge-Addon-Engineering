@@ -48,7 +48,8 @@ function hooksecurefunc(name, hook)
     _G[name] = function(...) local a, b, c = original(...); hook(...); return a, b, c end
 end
 function Widget:SetNormalTexture(t) self.normal = t end
-function Widget:HighlightText(a, b) self.highlight = { a or 0, b or -1 } end
+-- Two fields, no table: the kit makes no garbage of its own (wowkit).
+function Widget:HighlightText(a, b) self.highlightFrom, self.highlightTo = a or 0, b or -1 end
 function Widget:SetFocus() self.focus = true end
 function Widget:LockHighlight() self.locked = true end
 function Widget:UnlockHighlight() self.locked = nil end
@@ -251,10 +252,14 @@ function give(bag, slot, name, count, soulbound)
     bags[bag][slot] = { id = 1000 + nextGUID, guid = guid, name = name, count = count or 1, soulbound = soulbound }
     return guid
 end
-local function at(loc) return loc and bags[loc.bagID] and bags[loc.bagID][loc.slotIndex] end
+function itemAt(guid) for b, slots in pairs(bags) do for s, it in pairs(slots) do if it.guid == guid then return it, b, s end end end end
+-- A location table or the item's GUID string (ClassicAPI Item.md, "`itemLocation` argument shapes").
+local function at(loc)
+    if type(loc) == "string" then return (itemAt(loc)) end
+    return loc and bags[loc.bagID] and bags[loc.bagID][loc.slotIndex]
+end
 function move(fromBag, fromSlot, toBag, toSlot) bags[toBag][toSlot], bags[fromBag][fromSlot] = bags[fromBag][fromSlot], nil end
 function sell(bag, slot) bags[bag][slot] = nil end
-function itemAt(guid) for b, slots in pairs(bags) do for s, it in pairs(slots) do if it.guid == guid then return it, b, s end end end end
 C_Item = {
     GetItemGUID = function(loc) local it = at(loc); return it and it.guid end,
     GetItemLocation = function(guid) local _, b, s = itemAt(guid); if b then return { bagID = b, slotIndex = s } end end,
