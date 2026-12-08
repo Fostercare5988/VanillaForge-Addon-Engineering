@@ -28,14 +28,26 @@ class Animation(unittest.TestCase):
 
     def test_the_eleventh_line_reuses_the_oldest(self):
         lua = load()
-        lua.execute("forget() for i = 1, 11 do cleu('SPELL_AURA_APPLIED', priest, you, i, 'Aura ' .. i, 2, 'BUFF') end")
         area = "__addon_ns.areas.Notification"
+        count = f'''(function() local n = 0
+            for _, w in ipairs(widgets) do if w.parent == {area}.frame then n = n + 1 end end return n end)()'''
+        self.assertEqual(lua.eval(count), 20)  # 10 scrolling and 10 popped, made at load
+        lua.execute("forget() for i = 1, 11 do cleu('SPELL_AURA_APPLIED', priest, you, i, 'Aura ' .. i, 2, 'BUFF') end")
         self.assertEqual(lua.eval(f"#{area}.lines"), 10)
         self.assertEqual(lua.eval(f"{area}.lines[1].text.text"), "[Aura 11]")
         self.assertEqual(lua.eval(f"{area}.lines[2].text.text"), "[Aura 2]")
-        frames = lua.eval(f'''(function() local n = 0
-            for _, w in ipairs(widgets) do if w.parent == {area}.frame then n = n + 1 end end return n end)()''')
-        self.assertEqual(frames, 10)
+        self.assertEqual(lua.eval(count), 20, "a fight makes no frame")
+
+    def test_every_line_is_made_at_load_in_its_areas_font(self):
+        # 1.6.0 made each line in the middle of a hit (a 10 ms combat log event in /lag, 2026-12-05).
+        lua = load("BattleTextDB = { font = 'SKURRI', size = 22, areas = { Outgoing = { font = 'MORPHEUS' } } }",
+                   world=False)
+        for name, font in (("Incoming", "Fonts\\SKURRI.TTF"), ("Notification", "Fonts\\SKURRI.TTF"),
+                           ("Outgoing", "Fonts\\MORPHEUS.TTF")):
+            for pool in ("lines", "crits"):
+                for i in (1, 10):
+                    text = f"__addon_ns.areas.{name}.{pool}[{i}].text"
+                    self.assertEqual((lua.eval(f"{text}.font"), lua.eval(f"{text}.fontSize")), (font, 22), text)
 
     def test_no_onupdate_and_no_timer_at_rest(self):
         lua = load()

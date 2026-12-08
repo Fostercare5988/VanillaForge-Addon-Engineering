@@ -162,6 +162,21 @@ class Alerts(unittest.TestCase):
         self.assertEqual(notices(lua, "cleu('SPELL_AURA_APPLIED', you, you, 12536, 'Clearcasting', 64, 'BUFF')"),
                          "[Clearcasting]")
 
+    def test_clearcasting_on_a_druid(self):
+        # Omen of Clarity's Clearcasting is 16870 (OctoWoW database, 2026-12-08); 1.6.0 left druids out.
+        lua = load(setup="playerClass = 'DRUID'")
+        self.assertEqual(notices(lua, "cleu('SPELL_AURA_APPLIED', you, you, 16870, 'Clearcasting', 8, 'BUFF')"),
+                         "Clearcasting!")
+
+    def test_windfury_says_windfury_once_for_its_proc(self):
+        # 8516 is the aura and the extra attack (OctoWoW database); 1.6.0 also said "Windfury Totem!".
+        lua = load()
+        proc = ("cleu('SPELL_AURA_APPLIED', you, you, 8516, 'Windfury Totem', 1, 'BUFF') "
+                "cleu('SPELL_EXTRA_ATTACKS', you, mob, 8516, 'Windfury Totem', 1, 1)")
+        self.assertEqual(notices(lua, proc), "Windfury!")
+        lua.execute("settingsWindow.use('BattleText_alertWindfury', false)")
+        self.assertEqual(notices(lua, proc), "[Windfury Totem]|Windfury Totem!")
+
 
 class Ready(unittest.TestCase):
     RIPOSTE = "known.Riposte = 'Interface\\\\Icons\\\\Ability_Warrior_Challange'"
@@ -174,6 +189,12 @@ class Ready(unittest.TestCase):
         self.assertEqual(notices(lua, "fire('SPELL_UPDATE_USABLE')"), "")
         self.assertEqual(notices(lua, "reactive.Riposte = { false } fire('SPELL_UPDATE_USABLE') "
                                       "reactive.Riposte = { true } fire('SPELL_UPDATE_USABLE')"), "Riposte!")
+
+    def test_revenge_after_a_block_dodge_or_parry(self):
+        # Revenge "must follow a block, dodge or parry" (OctoWoW database, 6572); not in 1.6.0's list.
+        lua = load(setup="known.Revenge = 'Interface\\\\Icons\\\\Ability_Warrior_Revenge'")
+        self.assertTrue(frame_of(lua, "SPELL_UPDATE_USABLE"))
+        self.assertEqual(notices(lua, "reactive.Revenge = { true } fire('SPELL_UPDATE_USABLE')"), "Revenge!")
 
     def test_a_window_that_opens_in_the_cooldown_shows_when_it_ends(self):
         lua = load(setup=self.RIPOSTE)

@@ -127,6 +127,7 @@ class Spells(unittest.TestCase):
         lua.execute("forget() cleu('SPELL_DAMAGE', you, mob, 8680, 'Instant Poison', 8, 40, 0, 8) step(1) "
                     "cleu('SPELL_DAMAGE', you, mob, 8680, 'Instant Poison', 8, 40, 0, 8) step(1.1)")
         self.assertEqual(lua.eval("texts()"), "|cff44FF4480|r [2 Hits]")
+        self.assertIsNone(lua.eval("BattleTextDB.spells['Instant Poison'].name"), "the list's own, not saved")
         lua.execute(f"run({line}.remove, 'OnClick')")
         self.assertIsNone(lua.eval("BattleTextDB.spells['Instant Poison']"))
         self.assertFalse(lua.eval(f"{line}:IsShown()"))

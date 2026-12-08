@@ -76,6 +76,21 @@ class Shares(unittest.TestCase):
         lua = load("BattleTextDB = { alertLowHealth = true, lowHealth = 60 }")
         self.assertIn("Low Health!", says(lua, "health = 1700 fire('UNIT_HEALTH', 'player')"))
 
+    def test_what_changes_in_play_is_not_saved_or_exported(self):
+        # 1.6.0 wrote last, armed and low into the saved trigger, so an export carried them.
+        lua = load()
+        trigger(lua, when="health", value=50, text="Heal me!")
+        trigger(lua, spell="Slice and Dice")
+        says(lua, "health = 1400 fire('UNIT_HEALTH', 'player') "
+                  "cleu('SPELL_AURA_APPLIED', you, you, 6774, 'Slice and Dice', 1, 'BUFF')")
+        self.assertEqual(lua.eval("texts()").count("!"), 2)
+        for i in (1, 2):
+            fields = lua.eval(f"(function() local t = {{}} for k in pairs(BattleTextDB.triggers[{i}]) do "
+                              "t[#t + 1] = k end table.sort(t) return table.concat(t, ',') end)()")
+            for state in ("last", "armed", "open", "low"):
+                self.assertNotIn(state, fields.split(","), i)
+        self.assertNotIn("s4:last", lua.eval("__addon_ns.ExportProfile(BattleTextDB.profile)"))
+
 
 class Whens(unittest.TestCase):
     def test_a_spell_that_lights_up(self):

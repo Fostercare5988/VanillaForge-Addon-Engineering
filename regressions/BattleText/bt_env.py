@@ -45,6 +45,12 @@ LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %s.",
 LOOT_ITEM_CREATED_SELF, LOOT_ITEM_CREATED_SELF_MULTIPLE = "You create: %s.", "You create: %sx%d."
 money = 0
 function GetMoney() return money end
+-- ### strcmputf8i (Lua.md): the sign of a compare that ignores case.
+function strcmputf8i(a, b)
+    a, b = string.lower(a), string.lower(b)
+    if a == b then return 0 end
+    return a < b and -1 or 1
+end
 bit = { band = function(a, b)
     local r, p = 0, 1
     while a > 0 and b > 0 do

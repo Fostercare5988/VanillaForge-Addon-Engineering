@@ -166,24 +166,50 @@ class Move(unittest.TestCase):
 
 
 class Filter(unittest.TestCase):
-    def test_reset_and_set_to_you_once_with_no_pet_filter_and_your_targets_new_auras(self):
+    TARGET_AURAS = ("SPELL_AURA_APPLIED,SPELL_AURA_APPLIED_DOSE,SPELL_AURA_REMOVED", None, 0x10000)
+    TARGET_CASTS = ("SPELL_CAST_START", 0x10000, None)
+
+    def made(self, lua):
+        return [(lua.eval(f"filters[{i}].events"), lua.eval(f"filters[{i}].source"), lua.eval(f"filters[{i}].dest"))
+                for i in range(3, lua.eval("#filters") + 1)]
+
+    def test_reset_and_set_to_you_once_with_no_pet_filter(self):
         lua = load()
         self.assertEqual(lua.eval("filters.resets"), 1)
-        self.assertEqual(lua.eval("#filters"), 4)
         self.assertEqual((lua.eval("filters[1].source"), lua.eval("filters[1].dest")), (0x511, None))
         self.assertEqual((lua.eval("filters[2].source"), lua.eval("filters[2].dest")), (None, 0x511))
         events = lua.eval("filters[1].events").split(",")
         self.assertIn("SWING_DAMAGE", events)
         self.assertIn("PARTY_KILL", events)
+        self.assertNotIn("SPELL_CAST_START", events)  # your casts come as UNIT_SPELLCAST_SUCCEEDED
         self.assertEqual(lua.eval("filters[1].events"), lua.eval("filters[2].events"))
-        self.assertEqual((lua.eval("filters[3].events"), lua.eval("filters[3].source"), lua.eval("filters[3].dest")),
-                         ("SPELL_AURA_APPLIED,SPELL_AURA_APPLIED_DOSE,SPELL_AURA_REMOVED", None, 0x10000))
-        self.assertEqual((lua.eval("filters[4].events"), lua.eval("filters[4].source"), lua.eval("filters[4].dest")),
-                         ("SPELL_CAST_START", 0x10000, None))
         lua.execute('fire("PLAYER_ENTERING_WORLD")')
         self.assertEqual(lua.eval("filters.resets"), 1)
         self.assertIn(",COMBAT_LOG_EVENT,", lua.eval("listening()"))
         self.assertNotIn("COMBAT_LOG_EVENT_UNFILTERED", lua.eval("listening()"))
+
+    def test_your_targets_auras_and_casts_only_while_something_reads_them(self):
+        # A raid boss's every debuff reached Lua with no trigger and enemy buffs off (1.6.0).
+        lua = load()
+        self.assertEqual(self.made(lua), [])
+        lua.execute("settingsWindow.use('BattleText_enemyBuffs', true)")
+        self.assertEqual(self.made(lua), [self.TARGET_AURAS])
+        lua.execute("settingsWindow.use('BattleText_enemyBuffs', false)")
+        self.assertEqual(self.made(lua), [])
+        lua.execute("__addon_ns.Window('triggers') run(__addon_ns.triggerPanel.new, 'OnClick') "
+                    "t = BattleTextDB.triggers[1] __addon_ns.SetTrigger(t, 'spell', 'Renew')")
+        self.assertEqual(self.made(lua), [], "an aura on you needs nothing of your target")
+        lua.execute("__addon_ns.SetTrigger(t, 'unit', 'target')")
+        self.assertEqual(self.made(lua), [self.TARGET_AURAS])
+        lua.execute("__addon_ns.SetTrigger(t, 'when', 'targetCast')")
+        self.assertEqual(self.made(lua), [self.TARGET_CASTS])
+        lua.execute("__addon_ns.SetTrigger(t, 'on', false)")
+        self.assertEqual(self.made(lua), [])
+
+    def test_a_saved_target_trigger_sets_it_at_login(self):
+        lua = load("BattleTextDB = { triggers = { { on = true, when = 'fade', unit = 'target', spell = 'Sunder Armor' } } }")
+        self.assertEqual(lua.eval("filters.resets"), 1)
+        self.assertEqual(self.made(lua), [self.TARGET_AURAS])
 
 
 if __name__ == "__main__":

@@ -216,6 +216,13 @@ class Numbers(unittest.TestCase):
         lua.execute("forget() cleu('SPELL_DAMAGE', you, mob, 172, 'Corruption', 32, 50, 0, 32)")
         self.assertEqual(lua.eval("texts()"), "|cff6600CC50|r", "shown at once, not merged")
 
+    def test_a_spells_own_name_shows_on_its_notices_too(self):
+        # 1.6.0 renamed hits only: a buff picked from Recent and renamed kept its name.
+        lua = load("BattleTextDB = { spells = { ['Slice and Dice'] = { rename = 'SnD' } } }")
+        lua.execute("forget() cleu('SPELL_AURA_APPLIED', you, you, 6774, 'Slice and Dice', 1, 'BUFF') "
+                    "cleu('SPELL_AURA_REMOVED', you, you, 6774, 'Slice and Dice', 1, 'BUFF')")
+        self.assertEqual(lua.eval("texts()"), "[SnD]|-[SnD]")
+
     def test_a_loading_screen_drops_what_is_held(self):
         lua = load()
         use(lua, "throttleDots", 3)
