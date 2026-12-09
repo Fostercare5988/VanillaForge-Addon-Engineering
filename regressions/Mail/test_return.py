@@ -399,8 +399,16 @@ class SelectAll(unittest.TestCase):
 
     def test_it_sits_over_the_tick_boxes_and_goes_with_the_mail(self):
         lua = self.open(PLAYERS)
-        self.assertEqual(lua.eval("allBox().points[1][1]"), "BOTTOM")
+        # Centred in the strip between the title bar (36 down) and row 1 (80 down), whose
+        # tick centre is 101.5 down: (36 + 80) / 2 = 58, 43.5 over the tick.
+        self.assertEqual(lua.eval("allBox().points[1][1]"), "CENTER")
         self.assertEqual(lua.eval("allBox().points[1][2] == tickOf(1)"), True)
+        self.assertEqual(lua.eval("allBox().points[1][4]"), 0, "in the tick column")
+        self.assertAlmostEqual(lua.eval("allBox().points[1][5]"), 43.5, delta=1)
+        self.assertGreaterEqual(101.5 - lua.eval("allBox().points[1][5]") - 11, 36, "below the title bar")
+        self.assertLessEqual(101.5 - lua.eval("allBox().points[1][5]") + 11, 80, "above the first mail")
+        # The words start where the senders' names do: the column ends 63 into a row, the names at 65.
+        self.assertEqual(lua.eval("(function() for _, w in ipairs(widgets) do if w.kind == 'FontString' and w.parent == allBox() then return w.points[1][4] end end end)()"), 2)
         self.assertEqual(lua.eval("allBox():IsShown()"), 1)
         lua.execute("for i = 6, 1, -1 do drop(inbox, i) end; InboxFrame_Update()")
         self.assertEqual(lua.eval("allBox():IsShown()"), None, "no box over an empty inbox")
