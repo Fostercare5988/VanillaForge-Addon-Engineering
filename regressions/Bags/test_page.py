@@ -47,6 +47,20 @@ class Windows(unittest.TestCase):
         self.assertEqual(lua.eval("(select(5, button('inventory', 1, 1):GetPoint(1)))"), -30 - 40,
                          "the 17th slot starts the second row")
 
+    def test_ten_columns_and_the_title_makes_room(self):
+        # 1.3.1 (players asked for 10): the bags window's top line has no room
+        # for "'s Inventory" under 12 columns; the bank's keeps its words.
+        lua = opened()
+        self.assertEqual(lua.eval("BagsInventory.title:GetText()"), "Claude's Inventory")
+        lua.execute("settingsWindow.use('Bags_columns', 10); settingsWindow.use('Bags_bankColumns', 10)")
+        frame(lua)
+        self.assertEqual(lua.eval("BagsInventory:GetWidth()"), 10 * 40 + 13)
+        self.assertEqual(lua.eval("BagsInventory.title:GetText()"), "Claude")
+        lua.execute("BagsBank:Open()")
+        frame(lua)
+        self.assertEqual(lua.eval("BagsBank:GetWidth()"), 10 * 40 + 13)
+        self.assertEqual(lua.eval("BagsBank.title:GetText()"), "Claude's Bank")
+
     def test_bank_columns_leave_the_bags_window_alone(self):
         lua = opened("BagsDB = { bankColumns = 20 }")
         self.assertEqual(lua.eval("BagsInventory:GetWidth()"), 12 * 40 + 13)
