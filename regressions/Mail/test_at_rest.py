@@ -4,7 +4,7 @@ import unittest
 import wowkit
 from mail_env import load, MOCK, ROOT
 
-GLOBALS = ["MailDB", "MailOpenAllButton"]
+GLOBALS = ["MailDB", "MailDeleteButton", "MailOpenAllButton", "MailReturnButton"]
 # Client functions Mail takes over, each calling the client's own when it is not Mail's turn.
 TAKEN = ["ContainerFrameItemButton_OnClick", "SendMailFrame_Update"]
 

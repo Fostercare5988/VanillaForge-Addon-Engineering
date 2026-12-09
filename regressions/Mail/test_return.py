@@ -1,5 +1,6 @@
-"""Tick boxes on the inbox rows and Return (the user's pick, 2026-12-06): while
-anything is ticked, Open All reads "Return N" and sends the ticked mails back."""
+"""Tick boxes on the inbox rows (the user's pick, 2026-12-06), Return and Delete
+(2026-12-09): while anything is ticked, Return N and Delete N stand in for Open
+All. Delete takes what a mail carries first, so nothing is lost."""
 import unittest
 from mail_env import load
 
@@ -16,6 +17,7 @@ function tick(i)
     t:SetChecked(not t:GetChecked())
     run(t, "OnClick", "LeftButton")
 end
+function shiftTick(i) shift = 1; tick(i); shift = nil end
 '''
 
 
@@ -30,6 +32,10 @@ def setup(mails):
     return lua
 
 
+def checked(lua, rows=6):
+    return [lua.eval(f"tickOf({i}):GetChecked()") for i in range(1, rows + 1)]
+
+
 PLAYERS = '''
     mail({ sender = "Ann", subject = "Ore", item = { "Ore", 5 } })
     mail({ sender = "Orgrimmar Auction House", subject = "Auction won: Sword", item = { "Sword", 1 } })
@@ -37,28 +43,53 @@ PLAYERS = '''
     mail({ sender = "Joe", subject = "Cloth", item = { "Cloth", 2 } })
     mail({ sender = "Kim", subject = "Gold", money = 100 })
     mail({ sender = "Gamemaster", subject = "Hi", npc = 1 })'''
+COD = '\n    mail({ sender = "Seller", subject = "Pay", cod = 100, item = { "Sword", 1 } })'
+LETTER = '\n    mail({ sender = "Ann", subject = "Just words" })'
 
 
 class Boxes(unittest.TestCase):
-    def test_a_box_on_each_mail_dimmed_where_it_cannot_go_back(self):
+    def test_a_box_on_each_mail_every_one_tickable(self):
         lua = setup(PLAYERS)
         enabled = [lua.eval(f"tickOf({i}):IsEnabled()") for i in range(1, 7)]
-        self.assertEqual(enabled, [1, None, None, 1, 1, None], "auction, returned and NPC mail cannot go back")
-        self.assertEqual(lua.eval("tickOf(2).alpha"), 0.35)
-        self.assertEqual(lua.eval("tickOf(1).alpha"), 1)
+        self.assertEqual(enabled, [1] * 6, "auction, returned and NPC mail can be ticked to delete")
         self.assertEqual(lua.eval("tickOf(7):IsShown()"), None, "no box on an empty row")
 
-    def test_the_button_counts_the_ticks(self):
+    def test_return_and_delete_stand_in_for_open_all_and_count(self):
         lua = setup(PLAYERS)
-        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertEqual(lua.eval("MailOpenAllButton:IsShown()"), 1)
+        self.assertEqual(lua.eval("MailReturnButton:IsShown()"), None)
         lua.execute("tick(1); tick(4)")
-        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Return 2")
+        self.assertEqual(lua.eval("MailOpenAllButton:IsShown()"), None)
+        self.assertEqual(lua.eval("MailReturnButton:GetText()"), "Return 2")
+        self.assertEqual(lua.eval("MailDeleteButton:GetText()"), "Delete 2")
         lua.execute("tick(2)")
-        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Return 2", "a dimmed box does not tick")
-        lua.execute("tick(1)")
-        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Return 1")
-        lua.execute("tick(4)")
+        self.assertEqual(lua.eval("MailReturnButton:GetText()"), "Return 2", "auction mail cannot go back")
+        self.assertEqual(lua.eval("MailDeleteButton:GetText()"), "Delete 3")
+        lua.execute("tick(1); tick(4); tick(2)")
+        self.assertEqual(lua.eval("MailOpenAllButton:IsShown()"), 1)
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertEqual(lua.eval("MailDeleteButton:IsShown()"), None)
+
+    def test_a_button_with_nothing_to_do_is_dimmed(self):
+        lua = setup(PLAYERS + COD)
+        lua.execute("tick(2)")
+        self.assertEqual(lua.eval("MailReturnButton:GetText()"), "Return")
+        self.assertEqual(lua.eval("MailReturnButton:IsEnabled()"), None)
+        self.assertEqual(lua.eval("MailDeleteButton:IsEnabled()"), 1)
+        lua.execute("tick(2); tick(7)")
+        self.assertEqual(lua.eval("MailDeleteButton:GetText()"), "Delete", "C.O.D. mail is not deleted")
+        self.assertEqual(lua.eval("MailDeleteButton:IsEnabled()"), None)
+        self.assertEqual(lua.eval("MailReturnButton:GetText()"), "Return 1")
+
+    def test_the_two_buttons_fit_between_prev_and_next(self):
+        # Open All spans -70 to 50; Prev's label ends near -95 and Next's starts near 85 (seen in play, 2026-12-09).
+        lua = setup(PLAYERS)
+        back, delete = lua.eval("MailReturnButton.points[1][4]"), lua.eval("MailDeleteButton.points[1][4]")
+        width = lua.eval("MailReturnButton.width")
+        self.assertEqual(width, lua.eval("MailDeleteButton.width"))
+        self.assertGreaterEqual(back - width / 2, -92)
+        self.assertLessEqual(delete + width / 2, 72)
+        self.assertLess(back + width / 2, delete - width / 2, "they do not overlap")
 
     def test_the_names_move_right_for_the_box(self):
         lua = setup(PLAYERS)
@@ -66,12 +97,40 @@ class Boxes(unittest.TestCase):
         self.assertEqual(lua.eval("MailItem1Subject:GetWidth()"), 230)
 
 
+class ShiftClick(unittest.TestCase):
+    def test_shift_click_ticks_the_range(self):
+        lua = setup(PLAYERS)
+        lua.execute("tick(2); shiftTick(5)")
+        self.assertEqual(checked(lua), [None, 1, 1, 1, 1, None])
+        self.assertEqual(lua.eval("MailDeleteButton:GetText()"), "Delete 4")
+        lua.execute("shiftTick(3)")
+        self.assertEqual(checked(lua), [None, 1, None, None, None, None], "a Shift-click that unticks unticks the range")
+
+    def test_it_reaches_across_pages(self):
+        lua = setup("for i = 1, 10 do mail({ sender = 'S' .. i, subject = 'x', money = 1 }) end")
+        lua.execute("tick(2); InboxFrame.pageNum = 2; InboxFrame_Update(); shiftTick(2)")
+        self.assertEqual(lua.eval("MailDeleteButton:GetText()"), "Delete 8")
+
+    def test_with_nothing_clicked_before_it_ticks_one(self):
+        lua = setup(PLAYERS)
+        lua.execute("shiftTick(3)")
+        self.assertEqual(lua.eval("MailDeleteButton:GetText()"), "Delete 1")
+
+    def test_cleared_ticks_forget_the_last_one(self):
+        lua = setup(PLAYERS)
+        lua.execute("tick(1); tick(1); shiftTick(4)")
+        self.assertEqual(lua.eval("MailDeleteButton:GetText()"), "Delete 4", "the last click still counts")
+        lua.execute("fire('MAIL_CLOSED'); fire('MAIL_SHOW'); answerAll(); InboxFrame_Update(); shiftTick(5)")
+        self.assertEqual(lua.eval("MailDeleteButton:GetText()"), "Delete 1")
+
+
 class Returning(unittest.TestCase):
     def test_the_ticked_go_back_last_first_one_per_update(self):
         lua = setup(PLAYERS)
-        lua.execute("chat = {}; tick(1); tick(4); click(MailOpenAllButton)")
+        lua.execute("chat = {}; tick(1); tick(4); click(MailReturnButton)")
         self.assertEqual(log(lua), ["return 4"])
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop")
+        self.assertEqual(lua.eval("MailReturnButton:IsShown()"), None)
         lua.execute("answer()")
         self.assertEqual(log(lua), ["return 4", "return 1"])
         lua.execute("answerAll()")
@@ -83,41 +142,48 @@ class Returning(unittest.TestCase):
 
     def test_nothing_is_taken_on_the_way(self):
         lua = setup(PLAYERS)
-        lua.execute("tick(5); click(MailOpenAllButton); answerAll()")
+        lua.execute("tick(5); click(MailReturnButton); answerAll()")
         self.assertEqual(log(lua), ["return 5"])
         self.assertEqual(lua.eval("money"), 1000000, "the gold went back with the mail")
+
+    def test_ticked_mail_that_cannot_go_back_stays(self):
+        lua = setup(PLAYERS)
+        lua.execute("chat = {}; tick(1); tick(2); click(MailReturnButton); answerAll()")
+        self.assertEqual(list(lua.eval("sentBack").values()), ["Ann"])
+        self.assertEqual(list(lua.eval("chat").values()), ["|cffff9e38Mail:|r Returned 1 mail."])
+        self.assertEqual(lua.eval("inbox[1].sender"), "Orgrimmar Auction House")
 
     def test_two_alike_mails_both_go(self):
         lua = setup('''
             mail({ sender = "Ann", subject = "Ore", item = { "Ore", 5 } })
             mail({ sender = "Ann", subject = "Ore", item = { "Ore", 5 } })
             mail({ sender = "Ann", subject = "Ore", item = { "Ore", 5 } })''')
-        lua.execute("tick(2); tick(3); click(MailOpenAllButton); answerAll()")
+        lua.execute("tick(2); tick(3); click(MailReturnButton); answerAll()")
         self.assertEqual(log(lua), ["return 3", "return 2"])
         self.assertEqual(lua.eval("#inbox"), 1, "the unticked one stays")
 
     def test_a_mail_one_place_up_is_still_found(self):
         # A read letter is deleted when its window closes (MailFrame.lua:276): the mails below move up.
         lua = setup(PLAYERS)
-        lua.execute("tick(4); drop(inbox, 1); click(MailOpenAllButton); answerAll()")
+        lua.execute("tick(4); drop(inbox, 1); click(MailReturnButton); answerAll()")
         self.assertEqual(list(lua.eval("sentBack").values()), ["Joe"])
 
     def test_a_mail_that_is_gone_is_left_with_a_word(self):
         lua = setup(PLAYERS)
-        lua.execute("chat = {}; tick(1); tick(4); inbox[4].sender = 'Someone'; click(MailOpenAllButton); answerAll()")
+        lua.execute("chat = {}; tick(1); tick(4); inbox[4].sender = 'Someone'; click(MailReturnButton); answerAll()")
         self.assertEqual(list(lua.eval("sentBack").values()), ["Ann"])
         self.assertIn("1 mail moved or can't be returned", lua.eval("chatText()"))
 
     def test_stop_ends_it(self):
         lua = setup(PLAYERS)
         # A return already asked is the server's; Stop keeps the next from being asked.
-        lua.execute("tick(1); tick(4); click(MailOpenAllButton); click(MailOpenAllButton); answerAll()")
+        lua.execute("tick(1); tick(4); click(MailReturnButton); click(MailOpenAllButton); answerAll()")
         self.assertEqual(list(lua.eval("sentBack").values()), ["Joe"])
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
 
     def test_no_answer_asks_the_inbox_again(self):
         lua = setup(PLAYERS)
-        lua.execute("tick(1); click(MailOpenAllButton); requests = {}; checks = 0; step(3)")
+        lua.execute("tick(1); click(MailReturnButton); requests = {}; checks = 0; step(3)")
         self.assertEqual(lua.eval("checks"), 1)
         lua.execute("answerAll()")
         self.assertEqual(log(lua), ["return 1", "return 1"], "asked again once the inbox came")
@@ -125,17 +191,95 @@ class Returning(unittest.TestCase):
         self.assertEqual(list(lua.eval("sentBack").values()), ["Ann"])
 
 
+class Deleting(unittest.TestCase):
+    def test_each_ticked_mail_is_emptied_then_deleted_last_first(self):
+        lua = setup(PLAYERS)
+        lua.execute("chat = {}; tick(1); tick(2); tick(5); click(MailDeleteButton)")
+        self.assertEqual(log(lua), ["money 5"])
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop")
+        self.assertEqual(lua.eval("MailDeleteButton:IsShown()"), None)
+        lua.execute("answerAll()")
+        self.assertEqual(log(lua), ["money 5", "delete 5", "item 2", "delete 2", "item 1", "delete 1"])
+        self.assertEqual(list(lua.eval("taken").values()), ["Sword", "Ore"], "nothing a mail carries is lost")
+        self.assertEqual(lua.eval("money"), 1000100)
+        self.assertEqual([m["sender"] for m in lua.eval("inbox").values()], ["Bob", "Joe", "Gamemaster"])
+        self.assertEqual(list(lua.eval("chat").values()),
+                         ["|cffff9e38Mail:|r Collected " + lua.eval("GetCoinTextureString(100)") + ".",
+                          "|cffff9e38Mail:|r Deleted 3 mails."])
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+
+    def test_letters_and_npc_mail_go_too(self):
+        lua = setup(PLAYERS + LETTER)
+        lua.execute("tick(6); tick(7); click(MailDeleteButton); answerAll()")
+        self.assertEqual(log(lua), ["delete 7", "delete 6"])
+        self.assertEqual(lua.eval("#inbox"), 5)
+
+    def test_cod_mail_is_left(self):
+        lua = setup(COD + LETTER)
+        lua.execute("tick(1); tick(2); click(MailDeleteButton); answerAll()")
+        self.assertEqual(log(lua), ["delete 2"])
+        self.assertEqual(lua.eval("inbox[1].sender"), "Seller")
+
+    def test_a_mail_that_moved_is_found_and_one_gone_is_left_with_a_word(self):
+        lua = setup(PLAYERS)
+        lua.execute("chat = {}; tick(4); tick(5); inbox[5].sender = 'Someone'; drop(inbox, 1)")
+        lua.execute("click(MailDeleteButton); answerAll()")
+        self.assertEqual(log(lua), ["item 3", "delete 3"], "Joe's mail, one place up")
+        self.assertIn("1 mail moved or can't be deleted", lua.eval("chatText()"))
+
+    def test_an_item_you_carry_the_most_of_leaves_that_mail_only(self):
+        lua = setup('''
+            mail({ sender = "A", subject = "x", item = { "Ore", 1 } })
+            local m = mail({ sender = "B", subject = "y", item = { "Unique", 1 } }); m.max = true
+            mail({ sender = "C", subject = "z", item = { "Cloth", 1 } })''')
+        lua.execute("chat = {}; tick(2); tick(3); click(MailDeleteButton); answerAll()")
+        self.assertEqual(log(lua), ["item 3", "delete 3", "item 2"])
+        self.assertEqual([m["sender"] for m in lua.eval("inbox").values()], ["A", "B"], "mail 1 was not ticked")
+        self.assertIn("1 mail moved or can't be deleted", lua.eval("chatText()"))
+
+    def test_full_bags_stop_it(self):
+        lua = setup('''bagsFull = true
+            mail({ sender = "A", subject = "x", item = { "Ore", 1 } }); mail({ sender = "B", subject = "y" })''')
+        lua.execute("chat = {}; tick(1); tick(2); click(MailDeleteButton); answerAll()")
+        self.assertEqual(log(lua), ["delete 2", "item 1"])
+        self.assertIn("Deleted 1 mail.", lua.eval("chatText()"))
+        self.assertIn("bags are full", lua.eval("chatText()"))
+
+    def test_stop_ends_it(self):
+        lua = setup(PLAYERS)
+        lua.execute("tick(1); tick(4); click(MailDeleteButton); click(MailOpenAllButton); answerAll()")
+        self.assertEqual(log(lua), ["item 4"])
+        self.assertEqual(lua.eval("#inbox"), 6)
+
+    def test_a_right_click_meanwhile_starts_its_own_take(self):
+        lua = setup(PLAYERS)
+        lua.execute("tick(1); tick(4); click(MailDeleteButton); rightClickRow(5); answerAll()")
+        self.assertEqual(log(lua), ["item 4", "money 5", "delete 5"])
+        self.assertEqual(lua.eval("#luaErrors"), 0)
+
+
+class RightClickLimit(unittest.TestCase):
+    def test_an_item_you_carry_the_most_of_does_not_take_the_next_mail(self):
+        # Before 2026-12-09 a right-click take that hit the limit went on to the mail below it.
+        lua = setup('''
+            local m = mail({ sender = "B", subject = "y", item = { "Unique", 1 } }); m.max = true
+            mail({ sender = "C", subject = "z", item = { "Cloth", 1 } })''')
+        lua.execute("rightClickRow(1); answerAll()")
+        self.assertEqual(log(lua), ["item 1"])
+        self.assertEqual(lua.eval("#inbox"), 2)
+
+
 class Clearing(unittest.TestCase):
     def test_a_changed_inbox_clears_the_ticks(self):
         lua = setup(PLAYERS)
         lua.execute("tick(1); mail({ sender = 'New', subject = 'Hi', money = 1 }); InboxFrame_Update()")
-        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertEqual(lua.eval("MailOpenAllButton:IsShown()"), 1)
         self.assertEqual(lua.eval("tickOf(1):GetChecked()"), None)
 
     def test_closing_the_mailbox_clears_the_ticks(self):
         lua = setup(PLAYERS)
         lua.execute("tick(1); fire('MAIL_CLOSED'); fire('MAIL_SHOW'); answerAll(); InboxFrame_Update()")
-        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertEqual(lua.eval("MailOpenAllButton:IsShown()"), 1)
         self.assertEqual(lua.eval("tickOf(1):GetChecked()"), None)
 
     def test_ticks_follow_the_page(self):
