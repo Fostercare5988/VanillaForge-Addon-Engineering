@@ -48,6 +48,7 @@ function hooksecurefunc(name, hook)
     _G[name] = function(...) local a, b, c = original(...); hook(...); return a, b, c end
 end
 function Widget:SetNormalTexture(t) self.normal = t end
+function Widget:SetHitRectInsets(l, r, t, b) self.hitInsets = { l, r, t, b } end
 -- Two fields, no table: the kit makes no garbage of its own (wowkit).
 function Widget:HighlightText(a, b) self.highlightFrom, self.highlightTo = a or 0, b or -1 end
 function Widget:SetFocus() self.focus = true end

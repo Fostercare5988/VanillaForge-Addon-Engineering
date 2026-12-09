@@ -1,5 +1,6 @@
 """Tick boxes on the inbox rows (the user's pick, 2026-12-06), Return, Take and
 Delete (2026-12-09): while anything is ticked, the three stand in for Open All.
+Select all, over the tick boxes, ticks every mail (2026-12-09).
 Take empties each mail before deleting it; Delete destroys what they carry,
 after asking."""
 import unittest
@@ -353,6 +354,61 @@ class RightClickLimit(unittest.TestCase):
         lua.execute("rightClickRow(1); answerAll()")
         self.assertEqual(log(lua), ["item 1"])
         self.assertEqual(lua.eval("#inbox"), 2)
+
+
+class SelectAll(unittest.TestCase):
+    ALL = '''
+    function allBox()
+        for _, w in ipairs(widgets) do
+            if w.kind == "CheckButton" and w.parent == InboxFrame then return w end
+        end
+    end
+    function selectAll() local a = allBox(); a:SetChecked(not a:GetChecked()); run(a, "OnClick", "LeftButton") end
+    '''
+
+    def open(self, mails):
+        lua = setup(mails)
+        lua.execute(self.ALL)
+        return lua
+
+    def test_it_ticks_every_mail_on_every_page_and_unticks_them(self):
+        lua = self.open("for i = 1, 10 do mail({ sender = 'S' .. i, subject = 'x', money = 1 }) end")
+        lua.execute("selectAll()")
+        self.assertEqual(checked(lua, 7), [1] * 7)
+        self.assertEqual(lua.eval("MailTakeButton.n"), 10, "the second page too")
+        self.assertEqual(lua.eval("allBox():GetChecked()"), 1)
+        lua.execute("selectAll()")
+        self.assertEqual(checked(lua, 7), [None] * 7)
+        self.assertEqual(lua.eval("MailOpenAllButton:IsShown()"), 1)
+
+    def test_it_shows_whether_everything_is_ticked(self):
+        lua = self.open(PLAYERS)
+        lua.execute("for i = 1, 5 do tick(i) end")
+        self.assertFalse(lua.eval("allBox():GetChecked()"))
+        lua.execute("tick(6)")
+        self.assertEqual(lua.eval("allBox():GetChecked()"), 1, "every mail ticked by hand")
+        lua.execute("tick(3)")
+        self.assertFalse(lua.eval("allBox():GetChecked()"))
+        lua.execute("selectAll()")
+        self.assertEqual(checked(lua), [1] * 6, "from some ticked, it ticks the rest")
+
+    def test_it_counts_what_each_button_can_do(self):
+        lua = self.open(PLAYERS + COD)
+        lua.execute("selectAll()")
+        self.assertEqual(counts(lua), [4, 6, 6], "auction, returned and NPC mail can't go back; C.O.D. only can")
+
+    def test_it_sits_over_the_tick_boxes_and_goes_with_the_mail(self):
+        lua = self.open(PLAYERS)
+        self.assertEqual(lua.eval("allBox().points[1][1]"), "BOTTOM")
+        self.assertEqual(lua.eval("allBox().points[1][2] == tickOf(1)"), True)
+        self.assertEqual(lua.eval("allBox():IsShown()"), 1)
+        lua.execute("for i = 6, 1, -1 do drop(inbox, i) end; InboxFrame_Update()")
+        self.assertEqual(lua.eval("allBox():IsShown()"), None, "no box over an empty inbox")
+
+    def test_a_shift_click_after_it_starts_fresh(self):
+        lua = self.open(PLAYERS)
+        lua.execute("selectAll(); selectAll(); shiftTick(4)")
+        self.assertEqual(checked(lua), [None, None, None, 1, None, None])
 
 
 class Clearing(unittest.TestCase):
