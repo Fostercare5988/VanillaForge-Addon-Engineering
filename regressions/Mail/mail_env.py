@@ -75,7 +75,8 @@ ERR_MAIL_TARGET_NOT_FOUND, ERR_MAIL_REACHED_CAP = "Cannot find mail recipient.",
 NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 }
 UIPanelWindows = { MailFrame = { area = "left", pushable = 0 }, FriendsFrame = { area = "left", pushable = 1 } }
 StaticPopupDialogs, popups = {}, {}
-function StaticPopup_Show(which, a1) popups[#popups + 1] = which; shownPopup = which end
+function StaticPopup_Show(which, a1) popups[#popups + 1] = which; shownPopup = which; popupArg = a1 end
+function StaticPopup_Hide(which) if shownPopup == which then shownPopup = nil end; hiddenPopup = which end
 function acceptPopup() local p = shownPopup; shownPopup = nil; StaticPopupDialogs[p].OnAccept() end
 function MoneyFrame_Update(name, copper) postage = copper end
 function PlaySound() end

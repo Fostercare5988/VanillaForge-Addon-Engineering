@@ -4,7 +4,7 @@ import unittest
 import wowkit
 from mail_env import load, MOCK, ROOT
 
-GLOBALS = ["MailDB", "MailDeleteButton", "MailOpenAllButton", "MailReturnButton"]
+GLOBALS = ["MailDB", "MailDeleteButton", "MailOpenAllButton", "MailReturnButton", "MailTakeButton"]
 # Client functions Mail takes over, each calling the client's own when it is not Mail's turn.
 TAKEN = ["ContainerFrameItemButton_OnClick", "SendMailFrame_Update"]
 
@@ -28,8 +28,8 @@ class AtRest(unittest.TestCase):
             return table.concat(out, ',')
         end)()''')
         self.assertEqual(new.split(","), sorted(GLOBALS + TAKEN))
-        self.assertEqual(list(lua.eval("(function() local o = {} for k in pairs(StaticPopupDialogs) do o[#o + 1] = k end return o end)()").values()),
-                         ["MAIL_SEND_MONEY"])
+        self.assertEqual(sorted(lua.eval("(function() local o = {} for k in pairs(StaticPopupDialogs) do o[#o + 1] = k end return o end)()").values()),
+                         ["MAIL_DELETE_TICKED", "MAIL_SEND_MONEY"])
 
     def test_without_classicapi_it_stops_with_one_message(self):
         lua = wowkit.runtime()
