@@ -152,6 +152,23 @@ class Gossip(unittest.TestCase):
         lua.execute("shift = true; gossip({}, {}, { 'Show me where I can fly.' })")
         self.assertEqual(picks(lua), "")
 
+    def test_a_banker_opens_the_bank_without_shift(self):
+        # 1.2.0, the user's wish (2026-12-09): no click on "I would like to check my deposit box."
+        lua = load()
+        lua.execute("gossip({}, {}, { { 'I would like to check my deposit box.', 6 } })")
+        self.assertEqual(picks(lua), "option#1")
+
+    def test_a_banker_with_more_to_say_or_the_switch_off_waits(self):
+        bank = "{ 'I would like to check my deposit box.', 6 }"
+        lua = load()
+        lua.execute(f"gossip({{}}, {{ {{ 9 }} }}, {{ {bank} }})")  # a quest on offer
+        lua.execute(f"gossip({{}}, {{}}, {{ {bank}, 'Tell me about the city.' }})")
+        lua.execute("gossip({}, {}, { 'Tell me about the city.' })")  # one option, not the bank
+        self.assertEqual(picks(lua), "")
+        lua = load("AutoLazyDB = { shiftQuests = false }")
+        lua.execute(f"gossip({{}}, {{}}, {{ {bank} }})")
+        self.assertEqual(picks(lua), "")
+
 
 class Rewards(unittest.TestCase):
     def test_several_wait_the_first_time(self):

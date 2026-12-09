@@ -105,6 +105,19 @@ C_GossipInfo = {
     SelectActiveQuest = function(id) record('pick', 'active:' .. id) end,
     SelectAvailableQuest = function(id) record('pick', 'offered:' .. id) end,
     GetNumOptions = function() return GossipFrame:IsShown() and #options or 0 end,
+    GetNumActiveQuests = function() return #active end,
+    GetNumAvailableQuests = function() return #available end,
+    -- An option is its name, or { name, icon type } (### Gossip: 0 gossip, 6 banker).
+    GetOptions = function()
+        local out = {}
+        if not GossipFrame:IsShown() then return out end
+        for i, o in ipairs(options) do
+            local name, icon = o, 0
+            if type(o) == 'table' then name, icon = o[1], o[2] end
+            out[i] = { gossipOptionID = 100 + i, name = name, icon = icon, orderIndex = i }
+        end
+        return out
+    end,
     SelectOptionByIndex = function(i) record('pick', 'option#' .. i) end,
 }
 function SelectActiveQuest(i) record('pick', 'active#' .. i) end
@@ -137,7 +150,7 @@ function CompleteQuest() record('CompleteQuest', true) end
 function GetNumQuestChoices() return #choices end
 function GetQuestItemID(kind, i) if kind == 'choice' then return choices[i] end end
 function GetQuestReward(i) record('GetQuestReward', i) end
--- A gossip window: its active and offered quests ({ id, isComplete }) and its options (names).
+-- A gossip window: its active and offered quests ({ id, isComplete }) and its options (as GetOptions takes them).
 function gossip(a, o, opts)
     active, available, options, dialog = a or {}, o or {}, opts or {}, nil
     GossipFrame:Show(); fire('GOSSIP_SHOW')
