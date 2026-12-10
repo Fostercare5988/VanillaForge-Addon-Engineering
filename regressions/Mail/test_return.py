@@ -143,15 +143,16 @@ class ShiftClick(unittest.TestCase):
 
 
 class Returning(unittest.TestCase):
-    def test_the_ticked_go_back_last_first_one_per_update(self):
+    def test_the_ticked_go_back_at_once_last_first(self):
+        # One round trip for them all (the player, 2026-12-10: five returns took far too long).
         lua = setup(PLAYERS)
-        lua.execute("chat = {}; tick(1); tick(4); click(MailReturnButton)")
-        self.assertEqual(log(lua), ["return 4"])
+        lua.execute("chat = {}; checks = 0; tick(1); tick(4); click(MailReturnButton)")
+        self.assertEqual(log(lua), ["return 4", "return 1"])
+        self.assertEqual(lua.eval("checks"), 1, "then the inbox, once, to see what went")
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop")
         self.assertEqual(lua.eval("MailReturnButton:IsShown()"), None)
-        lua.execute("answer()")
-        self.assertEqual(log(lua), ["return 4", "return 1"])
         lua.execute("answerAll()")
+        self.assertEqual(lua.eval("checks"), 1, "done without waiting")
         self.assertEqual(list(lua.eval("sentBack").values()), ["Joe", "Ann"])
         self.assertEqual([m["sender"] for m in lua.eval("inbox").values()],
                          ["Orgrimmar Auction House", "Bob", "Kim", "Gamemaster"])
@@ -192,12 +193,24 @@ class Returning(unittest.TestCase):
         self.assertEqual(list(lua.eval("sentBack").values()), ["Ann"])
         self.assertIn("1 mail moved or can't be returned", lua.eval("chatText()"))
 
-    def test_stop_ends_it(self):
+    def test_stop_ends_the_wait(self):
         lua = setup(PLAYERS)
-        # A return already asked is the server's; Stop keeps the next from being asked.
-        lua.execute("tick(1); tick(4); click(MailReturnButton); click(MailOpenAllButton); answerAll()")
-        self.assertEqual(list(lua.eval("sentBack").values()), ["Joe"])
+        # The returns already asked are the server's; Stop ends the wait for them.
+        lua.execute("tick(1); tick(4); click(MailReturnButton); click(MailOpenAllButton)")
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        lua.execute("requests = {}; step(10)")
+        self.assertEqual(log(lua), ["return 4", "return 1"], "nothing asked again")
+
+    def test_a_mail_the_server_keeps_is_left_with_a_word(self):
+        lua = setup(PLAYERS)
+        lua.execute("""chat = {}; ReturnInboxItem = function(i) log[#log + 1] = "return " .. i end
+            tick(1); tick(4); click(MailReturnButton); answerAll()""")
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop")
+        for _ in range(3):
+            lua.execute("step(3.1); answerAll()")
+        self.assertEqual(log(lua), ["return 4", "return 1"] * 3, "asked again twice")
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertIn("2 mails moved or can't be returned", lua.eval("chatText()"))
 
     def test_no_answer_asks_the_inbox_again(self):
         lua = setup(PLAYERS)
