@@ -12,11 +12,25 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
   SendMailFrame_Update, SendMailFrame_CanSend, SendMailFrame_Reset and
   SendMailRadioButton_OnClick, reduced to what Mail reads or changes. The
   client's frame is registered first, so it hears each event before Mail.
-* The server: inbox requests (take money, take item, delete, return, check) wait
-  until `answer()`, which applies the oldest and fires MAIL_INBOX_UPDATE;
-  `SendMail` waits until `deliver()` (MAIL_SEND_SUCCESS) or `refuse(err)`
-  (UI_ERROR_MESSAGE, then MAIL_FAILED). Taking an item into full bags gives
-  ERR_INV_FULL.
+* The client's mail, as WoW.exe 1.12.1 does it (read 2026-12-10): one request
+  at a time. While one waits for its answer, or with no mailbox open, a request
+  does nothing (`dropped`, `droppedLetters`). `answer()` answers the oldest: the
+  change and MAIL_INBOX_UPDATE, an error as UI_ERROR_MESSAGE, then the client is
+  free and fires MAIL_FAILED. A list's answer fires MAIL_INBOX_UPDATE only.
+  `SendMail` waits for `deliver()` (MAIL_SEND_SUCCESS, then MAIL_FAILED) or
+  `refuse(err)`. InboxItemCanDelete is the client's rule: returned, a C.O.D.
+  payment, not a player's, or carrying nothing; Delete asks only of those,
+  Return only of the rest. Emptying an auction mail, a C.O.D. payment or a mail
+  with no text (`bare`) makes the client delete it itself ("auto" in `log`,
+  CLOSE_INBOX_ITEM first). CheckInbox fetches the list once a minute, sooner it
+  fires MAIL_INBOX_UPDATE at once with the list the client has.
+* The server (`server`, newest first, as MaNGOS keeps it) and the client's list
+  (`inbox`, its first LISTED mails, made again at each list's answer). An
+  `expired` mail is left out of the next list and deleted unannounced: its answer
+  is a MAIL_FAILED that changes nothing. `arrive(m)` brings new mail (on top,
+  UPDATE_PENDING_MAIL). Taking an item into full bags gives ERR_INV_FULL.
+* The open mail (FrameXML MailFrame.lua:263): closing it deletes a letter whose
+  text was copied (`copied`) and that carries nothing.
 * LockItem and UnlockItem fire ITEM_LOCK_CHANGED inside the call, as
   "### C_Item.LockItem(itemLocation)" documents and play showed (2026-11-17).
 * Bags of items with GUIDs, as ClassicAPI documents C_Item (GetItemGUID,
@@ -27,8 +41,8 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
 * `hooksecurefunc` runs the hook after the original ("## Hooks").
 
 Not modelled: drawing and layout (the slot rows and the letter are seen in
-play), the real order of server answers, and whether the client keeps a
-picked-up item's GUID at its bag slot.
+play), the client's own handling of a GetInboxText (Mail never calls it:
+`reads`), and whether the client keeps a picked-up item's GUID at its bag slot.
 """
 from pathlib import Path
 import os
@@ -73,6 +87,7 @@ AUCTION_OUTBID_MAIL_SUBJECT = "Outbid on %s"
 ERR_INV_FULL, ERR_ITEM_MAX_COUNT = "Inventory is full.", "You can't carry any more of those items."
 ERR_MAIL_TO_SELF, ERR_PLAYER_WRONG_FACTION = "You can't send mail to yourself.", "Target is unfriendly."
 ERR_MAIL_TARGET_NOT_FOUND, ERR_MAIL_REACHED_CAP = "Cannot find mail recipient.", "That player's mailbox is full."
+ERR_MAIL_DATABASE_ERROR = "Internal mail database error."
 NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 }
 UIPanelWindows = { MailFrame = { area = "left", pushable = 0 }, FriendsFrame = { area = "left", pushable = 1 } }
 StaticPopupDialogs, popups = {}, {}
@@ -99,7 +114,16 @@ function IsModifierKeyDown() return shift end
 -- The mail frames.
 MailFrame = frame("Frame", "MailFrame"); MailFrame:Hide()
 InboxFrame = frame("Frame", "InboxFrame", MailFrame); InboxFrame.pageNum = 1
-OpenMailFrame = frame("Frame", "OpenMailFrame", MailFrame)
+OpenMailFrame = frame("Frame", "OpenMailFrame"); OpenMailFrame:Hide()
+-- FrameXML MailFrame.lua:263: a letter whose text was copied, carrying nothing, is deleted as it closes.
+function OpenMailFrame_OnHide()
+    local id = InboxFrame.openMailID
+    if not id then return end
+    local _, _, _, _, money, _, _, item, _, _, copied = GetInboxHeaderInfo(id)
+    if money == 0 and not item and copied then DeleteInboxItem(id) end
+    InboxFrame.openMailID = 0
+end
+OpenMailFrame:SetScript("OnHide", function() OpenMailFrame_OnHide() end)
 InboxTitleText = frame("FontString", "InboxTitleText", InboxFrame)
 for i = 1, 7 do
     local row = frame("Frame", "MailItem" .. i, InboxFrame)
@@ -156,7 +180,7 @@ SendMailMailButton:SetScript("OnClick", function() clientSend = true end)
 function MailFrameTab_OnClick(tab)
     if tab == 1 then InboxFrame:Show(); SendMailFrame:Hide() else InboxFrame:Hide(); SendMailFrame:Show(); SendMailFrame_Update() end
 end
-function InboxFrame_OnClick(index) opened = index end
+function InboxFrame_OnClick(index) opened = index; InboxFrame.openMailID = index; OpenMailFrame:Show() end
 function InboxFrameItem_OnEnter()
     GameTooltip:SetOwner(this)
     if this.hasItem then GameTooltip:AddLine("item of mail " .. this.index) end
@@ -188,64 +212,136 @@ function SendMailFrame_Reset()
     SendMailFrame_Update(); MoneyInputFrame_ResetMoney(SendMailMoney); SendMailRadioButton_OnClick(1)
 end
 GameTooltip = frame("GameTooltip", "GameTooltip")
--- The client's own handler, registered before any addon's.
-MailFrame:SetScript("OnEvent", function()
-    if event == "MAIL_SHOW" then MailFrame:Show(); MailFrameTab_OnClick(1); CheckInbox()
+-- The client's own handler (FrameXML MailFrame.lua:27), registered before any
+-- addon's. Closing the mailbox ends it, then closes the open mail (MailFrame.xml:1111).
+function MailFrame_OnEvent()
+    if event == "MAIL_SHOW" then mailboxOpen = true; MailFrame:Show(); MailFrameTab_OnClick(1); CheckInbox()
     elseif event == "MAIL_INBOX_UPDATE" then InboxFrame_Update()
     elseif event == "MAIL_SEND_SUCCESS" then SendMailFrame_Reset()
     elseif event == "MAIL_FAILED" then SendMailMailButton:Enable()
-    elseif event == "MAIL_CLOSED" then MailFrame:Hide() end
-end)
-for _, e in ipairs({ "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_CLOSED" }) do MailFrame:RegisterEvent(e) end
+    elseif event == "MAIL_CLOSED" then mailboxOpen = nil; MailFrame:Hide(); OpenMailFrame:Hide()
+    elseif event == "CLOSE_INBOX_ITEM" and InboxFrame.openMailID == arg1 then OpenMailFrame:Hide() end
+end
+MailFrame:SetScript("OnEvent", function() MailFrame_OnEvent() end)
+for _, e in ipairs({ "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_CLOSED",
+    "CLOSE_INBOX_ITEM" }) do MailFrame:RegisterEvent(e) end
 
--- The server's inbox: { sender, subject, money, cod, item = { name, count }, gm, returned }.
-inbox, requests, log = {}, {}, {}
+-- The server's mail: { sender, subject, money, cod, item = { name, count }, gm, returned,
+-- npc, codPayment, bare, copied, expired, max }; the client's list, `inbox`, is made from it.
+server, inbox, requests, log, dropped = {}, {}, {}, {}, {}
+LISTED = 50
 -- The server's lists are not addon Lua: no Lua 5.0 stored size.
 function drop(list, i) local v = list[i]; for j = i, #list do list[j] = list[j + 1] end; return v end
-function GetInboxNumItems() return math.min(#inbox, 50) end
+local function indexOf(list, m) for i, v in ipairs(list) do if v == m then return i end end end
+local function auction(m) return string.find(m.sender or "", "Auction House$") ~= nil end
+local function carries(m) return (m.money or 0) > 0 or m.item ~= nil end
+local function canDelete(m) return m.returned or m.codPayment or m.npc or auction(m) or not carries(m) end
+local function canReturn(m) return not canDelete(m) end
+function GetInboxNumItems() return #inbox end
 function GetInboxHeaderInfo(i)
-    local m = i <= GetInboxNumItems() and inbox[i]
+    local m = inbox[i]
     if not m then return end
     return nil, "stationery", m.sender, m.subject or "", m.money or 0, m.cod or 0, 3, m.item and 1, m.read,
-        m.returned, nil, 1, m.gm
+        m.returned, m.copied, 1, m.gm
 end
 function GetInboxItem(i)
-    local m = i <= GetInboxNumItems() and inbox[i]
+    local m = inbox[i]
     if m and m.item then return m.item[1], "icon", m.item[2] or 1 end
 end
-function GetInboxText(i) inbox[i].read = 1 end
-local function ask(kind, i) log[#log + 1] = kind .. " " .. i; requests[#requests + 1] = { kind, inbox[i] } end
+reads = 0
+function GetInboxText(i) reads = reads + 1; if inbox[i] then inbox[i].read = 1 end end
+function InboxItemCanDelete(i) local m = inbox[i]; return m and canDelete(m) and 1 or nil end
+clientBusy, droppedLetters = false, 0
+local function ask(kind, i, ok)
+    local m = inbox[i]
+    if clientBusy or not mailboxOpen or not m or ok and not ok(m) then
+        dropped[#dropped + 1] = kind .. " " .. tostring(i)
+        return
+    end
+    clientBusy = true
+    log[#log + 1] = kind .. " " .. i
+    requests[#requests + 1] = { kind, m }
+end
 function TakeInboxMoney(i) ask("money", i) end
 function TakeInboxItem(i) ask("item", i) end
-function DeleteInboxItem(i) ask("delete", i) end
-function ReturnInboxItem(i) ask("return", i) end
--- Mail that is not a player's, or came back once, can only be deleted (MailFrame.lua:427).
-function InboxItemCanDelete(i)
-    local m = inbox[i]
-    return m and (m.returned or m.npc or string.find(m.sender or "", "Auction House$")) and 1 or nil
+function TakeInboxTextItem(i) ask("text", i) end
+function DeleteInboxItem(i) ask("delete", i, canDelete) end
+function ReturnInboxItem(i) ask("return", i, canReturn) end
+checks, fetches = 0, 0
+function CheckInbox()
+    checks = checks + 1
+    if clientBusy or not mailboxOpen then return end
+    if fetchedAt and GetTime() < fetchedAt + 60 then return fire("MAIL_INBOX_UPDATE") end
+    fetches, fetchedAt, clientBusy = fetches + 1, GetTime(), true
+    requests[#requests + 1] = { "list" }
 end
-checks = 0
-function CheckInbox() checks = checks + 1; requests[#requests + 1] = { "check" } end
-bagsFull = false
--- The server answers the oldest request, then the client fires MAIL_INBOX_UPDATE.
+-- After a take the client deletes some mail itself: an auction mail or a C.O.D.
+-- payment emptied of its money, an auction mail or a bare one of its item.
+local function autoDeletes(kind, m)
+    if kind == "money" then return m.codPayment or auction(m) and not m.item end
+    return (auction(m) or m.bare) and (m.money or 0) == 0
+end
+local function remove(m)
+    local s = indexOf(server, m)
+    if s then drop(server, s) end
+    local i = indexOf(inbox, m)
+    if i then drop(inbox, i) end
+    return i
+end
+bagsFull, taken, sentBack = false, {}, {}
+-- Answers come a frame or more apart: after each, the client draws a frame (step(0)).
+local function respond(r)
+    local kind, m = r[1], r[2]
+    if kind == "list" then
+        for i = #inbox, 1, -1 do inbox[i] = nil end
+        for _, mail in ipairs(server) do
+            if mail.expired then requests[#requests + 1] = { "expire", mail }
+            elseif #inbox < LISTED then inbox[#inbox + 1] = mail end
+        end
+        clientBusy = false
+        return fire("MAIL_INBOX_UPDATE")
+    end
+    local i, err = indexOf(inbox, m), nil
+    if not indexOf(server, m) then err = ERR_MAIL_DATABASE_ERROR
+    elseif kind == "money" then money = money + (m.money or 0); m.money = 0
+    elseif kind == "item" then
+        if not m.item then err = ERR_MAIL_DATABASE_ERROR
+        elseif bagsFull then err = ERR_INV_FULL
+        elseif m.max then err = ERR_ITEM_MAX_COUNT
+        else taken[#taken + 1] = m.item[1]; m.item = nil end
+    elseif kind == "text" then m.copied = 1
+    else -- deleted or sent back: by Mail, the client's buttons, the client itself, or expired
+        if kind == "return" then sentBack[#sentBack + 1] = m.sender end
+        if remove(m) then fire("MAIL_INBOX_UPDATE") end
+        kind = nil
+    end
+    if kind and not err then
+        if i and (kind == "money" or kind == "item") and autoDeletes(kind, m) then
+            requests[#requests + 1] = { "auto", m }
+            log[#log + 1] = "auto " .. i
+            fire("CLOSE_INBOX_ITEM", i)
+        end
+        fire("MAIL_INBOX_UPDATE")
+    end
+    if err then fire("UI_ERROR_MESSAGE", err) end
+    clientBusy = false
+    fire("MAIL_FAILED")
+end
 function answer()
     local r = drop(requests, 1)
     if not r then return end
-    local kind, m = r[1], r[2]
-    local index
-    for i, mail in ipairs(inbox) do if mail == m then index = i end end
-    if kind == "money" and index then money = money + m.money; m.money = 0
-    elseif kind == "item" and index then
-        if bagsFull then return fire("UI_ERROR_MESSAGE", ERR_INV_FULL) end
-        if m.max then return fire("UI_ERROR_MESSAGE", ERR_ITEM_MAX_COUNT) end
-        taken[#taken + 1] = m.item[1]; m.item = nil
-    elseif kind == "delete" and index then drop(inbox, index)
-    elseif kind == "return" and index then drop(inbox, index); sentBack[#sentBack + 1] = m.sender end
-    fire("MAIL_INBOX_UPDATE")
+    respond(r)
+    step(0)
 end
-taken, sentBack = {}, {}
-function answerAll() for _ = 1, 200 do if #requests == 0 then return end; answer() end end
-function mail(m) inbox[#inbox + 1] = m; return m end
+function answerAll() for _ = 1, 500 do if #requests == 0 then return end; answer() end end
+function mail(m) server[#server + 1] = m; return m end
+-- New mail while the mailbox is open: on top, as the server keeps it.
+function arrive(m)
+    for j = #server, 1, -1 do server[j + 1] = server[j] end
+    server[1] = m
+    fire("UPDATE_PENDING_MAIL")
+    return m
+end
 
 -- Bags: bags[bag][slot] = { id, guid, name, count, soulbound }.
 bags, locks, nextGUID = { [0] = {}, {}, {}, {}, {} }, {}, 1
@@ -321,18 +417,32 @@ function GetSendMailItemLink() local it = attached and itemAt(attached); if it t
 sent = {}
 function SetSendMailMoney(c) sendMoney = c end
 function SetSendMailCOD(c) sendCOD = c end
+-- A letter is a request too: one at a time.
 function SendMail(to, subject, body)
+    if clientBusy or not mailboxOpen then droppedLetters = droppedLetters + 1; return end
+    clientBusy, letterOut = true, true
     sent[#sent + 1] = { to = to, subject = subject, body = body, item = GetSendMailItem(), money = sendMoney, cod = sendCOD }
     sendMoney, sendCOD = nil, nil
 end
+-- The letter's answer: MAIL_SEND_SUCCESS, then the client is free (MAIL_FAILED).
 function deliver()
-    local letter = sent[#sent]
+    if not letterOut then return end
+    letterOut = nil
     if attached then local _, b, s = itemAt(attached); bags[b][s] = nil; locks[attached] = nil; attached = nil end
     fire("MAIL_SEND_SUCCESS")
-    step(0) -- the next frame
+    clientBusy = false
+    fire("MAIL_FAILED")
+    step(0)
 end
-function refuse(err) fire("UI_ERROR_MESSAGE", err); fire("MAIL_FAILED") end
-function deliverAll() for _ = 1, 30 do local n = #sent; deliver(); if #sent == n then return end end end
+-- The letter fails: its error (none for some), then MAIL_FAILED.
+function refuse(err)
+    letterOut = nil
+    if err then fire("UI_ERROR_MESSAGE", err) end
+    clientBusy = false
+    fire("MAIL_FAILED")
+    step(0)
+end
+function deliverAll() for _ = 1, 30 do if not letterOut then return end; deliver() end end
 
 -- ClassicAPI's name completion ("## AutoComplete"): the text before the cursor
 -- starts the name, the text after it comes later in the name (cursor < 0: the end).

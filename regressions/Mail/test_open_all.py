@@ -1,4 +1,6 @@
-"""Open All and the right-click take (spec tests 1 to 3), Mail 1.0.0."""
+"""Open All and the right-click take (spec tests 1 to 3), Mail 1.0.0. The client
+waits for one answer at a time (mail_env): each request goes as the one before is
+answered, none waits on a timer, and none is ever dropped (2026-12-10)."""
 import unittest
 from mail_env import load
 
@@ -7,25 +9,31 @@ def log(lua):
     return list(lua.eval("log").values())
 
 
+def dropped(lua):
+    return list(lua.eval("dropped").values())
+
+
 class Look(unittest.TestCase):
     def test_the_button_carries_mails_icon(self):
         # 1.0.2: the family's letter at the left of the text.
         lua = load()
-        self.assertEqual(lua.eval("MailOpenAllButton.icon.texture"), "Interface\AddOns\Mail\media\Mail-Icon")
+        self.assertEqual(lua.eval("MailOpenAllButton.icon.texture"), r"Interface\AddOns\Mail\media\Mail-Icon")
         self.assertEqual(lua.eval("MailOpenAllButton.icon.points[1][1]"), "LEFT")
 
 
 class OpenAll(unittest.TestCase):
-    def test_money_then_item_then_delete_one_step_per_update(self):
+    def test_money_then_item_then_delete_each_as_the_last_is_answered(self):
         lua = load(setup='mail({ sender = "Bob", subject = "Hi", money = 500, item = { "Linen Cloth", 5 } })')
         lua.execute("click(MailOpenAllButton)")
         self.assertEqual(log(lua), ["money 1"])
         lua.execute("answer()")
-        self.assertEqual(log(lua), ["money 1", "item 1"])
+        self.assertEqual(log(lua), ["money 1", "item 1"], "at once, no waiting")
         lua.execute("answer()")
         self.assertEqual(log(lua), ["money 1", "item 1", "delete 1"])
         lua.execute("answerAll()")
         self.assertEqual(lua.eval("#inbox"), 0)
+        self.assertEqual(dropped(lua), [], "never a request the client drops")
+        self.assertEqual(lua.eval("fetches"), 1, "no list asked for")
 
     def test_cod_gm_and_plain_letters_are_left(self):
         lua = load(setup='''
@@ -36,7 +44,7 @@ class OpenAll(unittest.TestCase):
         lua.execute("click(MailOpenAllButton); answerAll()")
         self.assertEqual(log(lua), ["money 4", "delete 4"])
         self.assertEqual([m["sender"] for m in lua.eval("inbox").values()], ["Seller", "GM", "Bob"])
-        self.assertEqual(lua.eval("inbox[3].read"), None, "a plain letter is not even read")
+        self.assertEqual(lua.eval("reads"), 0, "no mail is read: reading marks it read and shortens its days")
 
     def test_one_chat_line_with_the_money(self):
         lua = load(setup='''
@@ -70,12 +78,55 @@ class OpenAll(unittest.TestCase):
         self.assertEqual(log(lua), ["item 1", "item 2", "delete 2"])
         self.assertEqual(lua.eval("#inbox"), 1)
 
-    def test_the_mail_past_fifty_is_asked_for_and_taken(self):
-        setup = "for i = 1, 60 do mail({ sender = 'S' .. i, money = 1 }) end"
-        lua = load(setup=setup)
-        lua.execute("checks = 0; click(MailOpenAllButton); answerAll()")
-        self.assertEqual(lua.eval("#inbox"), 0, "the ten past the first fifty are taken too")
-        self.assertEqual(lua.eval("checks"), 1, "one more ask, once nothing new came")
+    def test_mail_the_client_deletes_itself_is_not_asked_again(self):
+        # An emptied auction mail is deleted by the client (CLOSE_INBOX_ITEM): the
+        # next mail goes while that delete is on its way, and the places follow it.
+        lua = load(setup='''
+            mail({ sender = "Orgrimmar Auction House", subject = "Auction successful: Ore", money = 500 })
+            mail({ sender = "Orgrimmar Auction House", subject = "Auction successful: Ore", money = 700 })
+            mail({ sender = "Orgrimmar Auction House", subject = "Auction won: Sword", item = { "Sword", 1 } })''')
+        lua.execute("chat = {}; click(MailOpenAllButton); answer()")
+        self.assertEqual(log(lua), ["money 1", "auto 1", "money 2"])
+        lua.execute("answerAll()")
+        self.assertEqual(log(lua), ["money 1", "auto 1", "money 2", "auto 1", "item 2", "auto 1"])
+        self.assertEqual(lua.eval("#inbox"), 0)
+        self.assertEqual(list(lua.eval("taken").values()), ["Sword"])
+        self.assertEqual(list(lua.eval("chat").values()),
+                         ["|cffff9e38Mail:|r Collected " + lua.eval("GetCoinTextureString(1200)") + "."])
+        self.assertEqual(dropped(lua), [])
+        self.assertEqual(lua.eval("#luaErrors"), 0)
+
+    def test_expired_mail_the_client_deletes_as_the_list_comes_changes_nothing(self):
+        # The client leaves expired mail out of a list and deletes it unannounced:
+        # each answer is one more MAIL_FAILED, which is not Mail's.
+        lua = load(setup='''
+            mail({ sender = "A", money = 1 }); mail({ sender = "Old", money = 9, expired = true })
+            mail({ sender = "B", money = 2 })''', show=False)
+        lua.execute("fire('MAIL_SHOW'); click(MailOpenAllButton); answerAll()")
+        self.assertEqual(log(lua), ["money 1", "delete 1", "money 1", "delete 1"])
+        self.assertEqual(lua.eval("#server"), 0)
+        self.assertEqual(dropped(lua), [])
+
+    def test_the_mail_past_fifty_is_taken_once_the_minute_allows(self):
+        # The client lists fifty mails and fetches the list once a minute.
+        lua = load(setup="for i = 1, 60 do mail({ sender = 'S' .. i, money = 1 }) end")
+        lua.execute("chat = {}; click(MailOpenAllButton); answerAll()")
+        self.assertEqual(lua.eval("#server"), 10)
+        self.assertEqual(list(lua.eval("chat").values()),
+                         ["|cffff9e38Mail:|r Asking for more mail: the mailbox allows that once a minute."])
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop")
+        lua.execute("step(59); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 1, "not before the minute is up")
+        lua.execute("step(2); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 2)
+        self.assertEqual(lua.eval("#server"), 0, "the ten past the first fifty are taken too")
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertEqual(dropped(lua), [])
+
+    def test_fifty_mails_with_nothing_more_are_not_asked_for_again(self):
+        lua = load(setup="for i = 1, 50 do mail({ sender = 'S' .. i, subject = 'x' }) end")
+        lua.execute("click(MailOpenAllButton); step(120); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 1, "nothing was taken: the list is the same")
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
 
     def test_stop_ends_the_take(self):
@@ -85,41 +136,10 @@ class OpenAll(unittest.TestCase):
         lua.execute("click(MailOpenAllButton); answerAll()")
         self.assertEqual(log(lua), ["money 1"])
 
-    def test_a_step_with_no_answer_asks_again_once(self):
-        lua = load(setup="mail({ sender = 'A', money = 1 })")
-        lua.execute("checks = 0; click(MailOpenAllButton); step(2.9)")
-        self.assertEqual(lua.eval("checks"), 0)
-        lua.execute("step(0.2)")
-        self.assertEqual(lua.eval("checks"), 1)
-        lua.execute("step(10)")
-        self.assertEqual(lua.eval("checks"), 1, "one ask per step, not a ticker")
-        lua.execute("answerAll()")
-        self.assertEqual(lua.eval("#inbox"), 0)
-
-    def test_a_mail_list_that_never_came_is_asked_for_again(self):
-        # Seen in play 2026-11-23: after a login the inbox stayed empty.
-        lua = load(setup="mail({ sender = 'A', money = 1 })", show=False)
-        lua.execute('fire("MAIL_SHOW"); requests = {}; checks = 0; step(2.9)')
-        self.assertEqual(lua.eval("checks"), 0)
-        lua.execute("step(0.2)")
-        self.assertEqual(lua.eval("checks"), 1)
-        lua.execute("requests = {}; step(3.1)")  # lost again
-        self.assertEqual(lua.eval("checks"), 2)
-        lua.execute("answerAll(); step(10)")
-        self.assertEqual(lua.eval("checks"), 2, "no asking once the list came")
-        self.assertEqual(lua.eval("InboxTitleText:GetText()"), "Inbox [1/1]")
-
     def test_closing_the_mailbox_ends_the_take(self):
         lua = load(setup="mail({ sender = 'A', money = 1 }); mail({ sender = 'B', money = 1 })")
         lua.execute("click(MailOpenAllButton); fire('MAIL_CLOSED'); answerAll()")
         self.assertEqual(log(lua), ["money 1"])
-
-    def test_a_request_with_no_answer_is_asked_again(self):
-        lua = load(setup="mail({ sender = 'A', money = 1 })")
-        lua.execute("click(MailOpenAllButton); requests = {}; step(3.1); answer()")
-        self.assertEqual(log(lua), ["money 1", "money 1"])
-        lua.execute("answerAll()")
-        self.assertEqual(lua.eval("#inbox"), 0)
 
     def test_alike_mails_in_a_row_are_each_counted(self):
         lua = load(setup='''for i = 1, 3 do mail({ sender = "Warsong Gulch", subject = "Marks", money = 10,
@@ -127,6 +147,120 @@ class OpenAll(unittest.TestCase):
         lua.execute("chat = {}; click(MailOpenAllButton); answerAll()")
         self.assertEqual(lua.eval("#inbox"), 0)
         self.assertIn(lua.eval("GetCoinTextureString(30)"), lua.eval("chat[1]"))
+
+    def test_nothing_to_take_ends_at_once(self):
+        lua = load(setup='mail({ sender = "Bob", subject = "Just words" })')
+        lua.execute("click(MailOpenAllButton)")
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertEqual(log(lua), [])
+
+
+class Waiting(unittest.TestCase):
+    def test_a_slow_answer_is_waited_for_and_taken(self):
+        # Lag: asking again does nothing while the client waits, and the answer counts once.
+        lua = load(setup="mail({ sender = 'A', money = 1 }); mail({ sender = 'B', money = 2 })")
+        lua.execute("chat = {}; click(MailOpenAllButton); step(3.1); step(3.1)")
+        self.assertEqual(log(lua), ["money 1"])
+        lua.execute("answerAll(); step(10)")
+        self.assertEqual(log(lua), ["money 1", "delete 1", "money 1", "delete 1"])
+        self.assertEqual(lua.eval("#inbox"), 0)
+        self.assertEqual(list(lua.eval("chat").values()),
+                         ["|cffff9e38Mail:|r Collected " + lua.eval("GetCoinTextureString(3)") + "."])
+
+    def test_a_request_the_server_never_answers_stops_with_a_word(self):
+        lua = load(setup="mail({ sender = 'A', money = 1 }); mail({ sender = 'B', money = 2 })")
+        lua.execute("chat = {}; click(MailOpenAllButton); requests = {}; step(3.1); step(3.1)")
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop")
+        lua.execute("step(3.1)")
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertEqual(list(lua.eval("chat").values()),
+                         ["|cffff9e38Mail:|r The server did not answer. A /reload may help."])
+        self.assertEqual(log(lua), ["money 1"])
+
+    def test_a_list_still_to_come_is_asked_for_once_the_client_is_free(self):
+        # Seen in play 2026-11-23: after a login the inbox stayed empty. Here the
+        # client still waited for an older answer when the mailbox opened.
+        lua = load(setup="mail({ sender = 'A', money = 1 })", show=False)
+        lua.execute("clientBusy = true; fire('MAIL_SHOW'); step(2.9)")
+        self.assertEqual(lua.eval("fetches"), 0)
+        lua.execute("clientBusy = false; fire('MAIL_FAILED'); step(0.2); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 1)
+        self.assertEqual(lua.eval("InboxTitleText:GetText()"), "Inbox [1/1]")
+        lua.execute("step(10); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 1, "no asking once the list came")
+
+    def test_a_list_that_never_comes_is_given_up_with_a_word(self):
+        lua = load(setup="mail({ sender = 'A', money = 1 })", show=False)
+        lua.execute("chat = {}; fire('MAIL_SHOW'); requests = {}; click(MailOpenAllButton); step(6.1)")
+        self.assertEqual(lua.eval("#chat"), 0)
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop", "Open All waits for the list")
+        lua.execute("step(3.1)")
+        self.assertEqual(list(lua.eval("chat").values()),
+                         ["|cffff9e38Mail:|r The mailbox did not answer. A /reload may help."])
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+
+    def test_a_reopened_mailbox_within_the_minute_takes_at_once(self):
+        # The client gives the list it has: nothing waits for one.
+        lua = load(setup="mail({ sender = 'A', money = 1 })")
+        lua.execute("fire('MAIL_CLOSED'); step(10); fire('MAIL_SHOW'); rightClickRow(1)")
+        self.assertEqual(log(lua), ["money 1"])
+
+    def test_new_mail_comes_by_itself_once_the_minute_allows(self):
+        lua = load(setup="mail({ sender = 'A', money = 1 })")
+        lua.execute("arrive({ sender = 'B', subject = 'New', money = 5 }); step(30); answerAll()")
+        self.assertEqual(lua.eval("#inbox"), 1)
+        lua.execute("step(31); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 2)
+        self.assertEqual(lua.eval("inbox[1].sender"), "B", "new mail on top")
+        self.assertEqual(lua.eval("InboxTitleText:GetText()"), "Inbox [1/1]")
+        lua.execute("step(120); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 2, "once: nothing new since")
+
+    def test_new_mail_waits_until_the_open_mail_is_closed(self):
+        # A new list would put other mail at the open mail's place.
+        lua = load(setup="mail({ sender = 'A', money = 1 })")
+        lua.execute("leftClickRow(1); arrive({ sender = 'B', money = 5 }); step(61); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 1)
+        lua.execute("HideUIPanel(OpenMailFrame); answerAll()")
+        self.assertEqual(lua.eval("fetches"), 2)
+        self.assertEqual(lua.eval("#inbox"), 2)
+
+    def test_new_mail_waits_for_the_take(self):
+        lua = load(setup="for i = 1, 3 do mail({ sender = 'S' .. i, money = 1 }) end")
+        lua.execute("step(61); click(MailOpenAllButton); arrive({ sender = 'B', money = 5 }); answer()")
+        self.assertEqual(log(lua), ["money 1", "delete 1"], "the list would be taken for an answer")
+        lua.execute("answerAll()")
+        self.assertEqual(lua.eval("fetches"), 2, "the list, once the take is done")
+        self.assertEqual([m["sender"] for m in lua.eval("inbox").values()], ["B"])
+
+
+class TheClientsButtons(unittest.TestCase):
+    def test_a_request_of_the_clients_own_is_waited_for(self):
+        # An open mail's Take button (FrameXML MailFrame.xml:1822) asks the client too.
+        lua = load(setup="mail({ sender = 'A', money = 1 }); mail({ sender = 'B', money = 2 })")
+        lua.execute("TakeInboxMoney(1); rightClickRow(2)")
+        self.assertEqual(log(lua), ["money 1"], "the right-click waits for the client")
+        lua.execute("answerAll()")
+        self.assertEqual(log(lua), ["money 1", "money 2", "delete 2"])
+        self.assertEqual(dropped(lua), [])
+
+    def test_a_copied_letter_deleted_as_its_window_closes_is_followed(self):
+        # Open All closes the open mail; a letter whose text was copied is deleted then (MailFrame.lua:276).
+        lua = load(setup="mail({ sender = 'A', subject = 'Note', copied = 1 }); mail({ sender = 'B', money = 2 })")
+        lua.execute("leftClickRow(1); click(MailOpenAllButton)")
+        self.assertEqual(log(lua), ["delete 1"])
+        lua.execute("answerAll()")
+        self.assertEqual(log(lua), ["delete 1", "money 1", "delete 1"], "B moved up a place")
+        self.assertEqual(lua.eval("#inbox"), 0)
+        self.assertEqual(dropped(lua), [])
+
+    def test_a_click_of_the_clients_while_mail_asks_is_dropped_and_changes_nothing(self):
+        lua = load(setup="mail({ sender = 'A', money = 1 }); mail({ sender = 'B', item = { 'Ore', 1 } })")
+        lua.execute("rightClickRow(1); TakeInboxItem(2); answerAll()")
+        self.assertEqual(dropped(lua), ["item 2"], "the client waits for Mail's answer")
+        self.assertEqual(log(lua), ["money 1", "delete 1"])
+        lua.execute("rightClickRow(1); answerAll()")
+        self.assertEqual(log(lua)[2:], ["item 1", "delete 1"])
 
 
 class RightClick(unittest.TestCase):
@@ -148,16 +282,7 @@ class RightClick(unittest.TestCase):
         self.assertEqual(log(lua), ["item 1", "delete 1", "item 2", "delete 2", "money 2", "delete 2"])
         self.assertEqual([m["sender"] for m in lua.eval("inbox").values()], ["Bob"])
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
-
-    def test_a_delete_with_no_answer_is_asked_again(self):
-        lua = load(setup='mail({ sender = "Warsong Gulch", item = { "Warsong Gulch Mark of Honor", 3 } })')
-        lua.execute("rightClickRow(1); answer()")
-        self.assertEqual(log(lua), ["item 1", "delete 1"])
-        lua.execute("requests = {}; step(3.1); answer()")  # the server lost the delete
-        self.assertEqual(log(lua), ["item 1", "delete 1", "delete 1"])
-        lua.execute("answerAll()")
-        self.assertEqual(lua.eval("#inbox"), 0)
-        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+        self.assertEqual(dropped(lua), [])
 
     def test_a_cod_row_is_left(self):
         lua = load(setup='''mail({ sender = "A", cod = 5, item = { "Ore", 1 } })''')
@@ -174,6 +299,36 @@ class RightClick(unittest.TestCase):
         self.assertEqual(log(lua), ["delete 1", "item 1", "delete 1", "delete 1"])
         self.assertEqual(lua.eval("#inbox"), 0)
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+
+    def test_a_gms_mail_is_taken_by_a_right_click_and_left_by_open_all(self):
+        lua = load(setup='''mail({ sender = "GM", subject = "Gift", item = { "Pet", 1 }, gm = 1 })
+            mail({ sender = "Ann", money = 3 })''')
+        lua.execute("click(MailOpenAllButton); answerAll()")
+        self.assertEqual(log(lua), ["money 2", "delete 2"])
+        lua.execute("rightClickRow(1); answerAll()")
+        self.assertEqual(log(lua)[2:], ["item 1", "delete 1"], "as its tooltip says")
+        self.assertEqual(lua.eval("#inbox"), 0)
+
+    def test_a_right_click_while_open_all_waits_for_the_minute_goes_at_once(self):
+        # Fifty listed: a GM's mail Open All leaves, and 49 it takes; ten more wait on the server.
+        lua = load(setup="mail({ sender = 'GM', subject = 'Gift', money = 7, gm = 1 }); for i = 1, 59 do mail({ sender = 'S' .. i, money = 1 }) end")
+        lua.execute("click(MailOpenAllButton); answerAll()")
+        self.assertEqual([m["sender"] for m in lua.eval("inbox").values()], ["GM"])
+        lua.execute("rightClickRow(1); answerAll()")
+        self.assertEqual(log(lua)[-2:], ["money 1", "delete 1"], "at once, not after the minute")
+        self.assertEqual(lua.eval("fetches"), 1)
+        lua.execute("step(61); answerAll()")
+        self.assertEqual(lua.eval("#server"), 0, "and Open All goes on with the ten")
+        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
+
+    def test_a_gms_mail_right_clicked_while_the_list_comes_goes_after_open_all(self):
+        lua = load(setup="mail({ sender = 'GM', subject = 'Gift', money = 7, gm = 1 }); for i = 1, 59 do mail({ sender = 'S' .. i, money = 1 }) end")
+        lua.execute("click(MailOpenAllButton); answerAll(); step(61)")
+        self.assertEqual(lua.eval("fetches"), 2, "the list is on its way")
+        lua.execute("rightClickRow(1); answerAll()")
+        self.assertEqual(log(lua)[-2:], ["money 1", "delete 1"])
+        self.assertEqual(lua.eval("#server"), 0)
+        self.assertEqual(lua.eval("#luaErrors"), 0)
 
     def test_a_left_click_opens_as_before(self):
         lua = load(setup='mail({ sender = "A", money = 5 })')
@@ -192,15 +347,6 @@ class RightClick(unittest.TestCase):
         lua = load(setup='mail({ sender = "A", subject = "Hi" })')
         lua.execute("run(MailItem1Button, 'OnEnter')")
         self.assertIn("Right-click to delete", list(lua.eval("GameTooltip.lines").values()))
-
-    def test_an_inbox_answered_at_once_ends_cleanly(self):
-        # Seen in play 2026-11-23 (Inbox.lua:39): the client can fire
-        # MAIL_INBOX_UPDATE inside CheckInbox, so the take ends before Wait.
-        lua = load(setup='mail({ sender = "Bob", subject = "Just words" })')
-        lua.execute('''local ask = CheckInbox
-            CheckInbox = function() ask(); answer() end
-            click(MailOpenAllButton)''')
-        self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
 
 
 if __name__ == "__main__":

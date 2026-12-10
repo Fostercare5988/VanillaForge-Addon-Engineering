@@ -88,26 +88,20 @@ class Sending(unittest.TestCase):
             self.assertEqual(lua.eval("locked(cloth) and locked(ore)"), True, err)
             self.assertTrue(slots(lua).startswith("icon:Linen Cloth,icon:Copper Ore,"), err)
 
-    def test_the_next_letter_goes_a_frame_after_the_last_ones_success(self):
-        """Mailroom sent the next letter on the next frame; inside MAIL_SEND_SUCCESS
-        the client is still finishing the last one."""
+    def test_the_next_letter_goes_as_the_client_is_free(self):
+        """Inside MAIL_SEND_SUCCESS the client still waits and drops a letter sent
+        then; it is free at the MAIL_FAILED that ends every answer (WoW.exe 1.12.1,
+        read 2026-12-10). Mail 1.0.2 waited a frame."""
         self.attach(1, 2)
         form(self.lua)
-        self.lua.execute("click(SendMailMailButton); fire('MAIL_SEND_SUCCESS')")
-        self.assertEqual(self.lua.eval("#sent"), 1, "not inside the event")
-        self.lua.execute("step(0)")
-        self.assertEqual(self.lua.eval("#sent"), 2)
-
-    def test_a_failure_between_letters_does_not_stop_the_send(self):
-        self.attach(1, 2)
-        form(self.lua)
-        self.lua.execute("click(SendMailMailButton); fire('MAIL_SEND_SUCCESS'); fire('MAIL_FAILED'); step(0); deliverAll()")
-        self.assertEqual(self.lua.eval("#sent"), 2)
+        self.lua.execute("click(SendMailMailButton); deliver()")
+        self.assertEqual(self.lua.eval("#sent"), 2, "at once, no waiting")
+        self.assertEqual(self.lua.eval("droppedLetters"), 0)
 
     def test_a_failure_with_no_message_stops_too(self):
         self.attach(1, 2)
         form(self.lua)
-        self.lua.execute("click(SendMailMailButton); fire('MAIL_FAILED'); deliverAll()")
+        self.lua.execute("click(SendMailMailButton); refuse(); deliverAll()")
         self.assertEqual(self.lua.eval("#sent"), 1)
         self.assertTrue(slots(self.lua).startswith("icon:Linen Cloth,icon:Copper Ore,"))
 
@@ -125,9 +119,11 @@ class Sending(unittest.TestCase):
         self.assertEqual(self.lua.eval("locked(cloth) and locked(ore)"), True)
         self.lua.execute("rightClickBag(0, 1)")
         self.assertTrue(slots(self.lua).startswith("icon:Copper Ore,,"), "right-click works again")
-        self.lua.execute("click(SendMailMailButton); deliverAll(); step(30)")
+        # The answer comes after all: the letter failed, and the client is free again.
+        self.lua.execute("refuse(); click(SendMailMailButton); deliverAll(); step(30)")
         self.assertEqual([l["item"] for l in letters(self.lua)], ["Linen Cloth", "Copper Ore"])
         self.assertEqual(self.lua.eval("chatText()").count("did not answer"), 1, "an answered send never times out")
+        self.assertEqual(self.lua.eval("droppedLetters"), 0)
 
     def test_an_item_left_in_the_clients_hidden_slot_does_not_spoil_the_send(self):
         """Seen in play 2026-11-17: sends stalled. An item left in the client's
@@ -165,6 +161,43 @@ class Sending(unittest.TestCase):
         self.lua.execute("deliverAll()")
         self.assertEqual(self.lua.eval("MailDB[\"Y'Shaarj|Horde\"].last.Claude"), "Bagholder")
         self.assertEqual(self.lua.eval("MailDB[\"Y'Shaarj|Horde\"].recent[1]"), "Bagholder")
+
+
+class TakingTurns(unittest.TestCase):
+    """The client takes one request at a time: the inbox and Send wait for each other."""
+
+    def test_the_inbox_waits_while_letters_go(self):
+        lua = load(setup=ITEMS + "mail({ sender = 'Ann', money = 5 })")
+        lua.execute("rightClickBag(0, 1); rightClickBag(0, 2)")
+        form(lua)
+        lua.execute("chat = {}; click(SendMailMailButton); rightClickRow(1)")
+        self.assertIn("Wait until the letters on their way have gone.", lua.eval("chatText()"))
+        self.assertEqual(list(lua.eval("log").values()), [])
+        lua.execute("deliverAll(); rightClickRow(1); answerAll()")
+        self.assertEqual(list(lua.eval("log").values()), ["money 1", "delete 1"])
+        self.assertEqual(lua.eval("#sent"), 2)
+        self.assertEqual(lua.eval("droppedLetters"), 0)
+        self.assertEqual(list(lua.eval("dropped").values()), [])
+
+    def test_send_waits_while_the_inbox_works(self):
+        lua = load(setup=ITEMS + "mail({ sender = 'Ann', money = 5 }); mail({ sender = 'Bob', money = 7 })")
+        lua.execute("click(MailOpenAllButton)")
+        form(lua, subject="Hi")
+        self.assertIsNone(lua.eval("SendMailMailButton:IsEnabled()"))
+        lua.execute("answer()")  # the client turns Send on at every MAIL_FAILED (MailFrame.lua:56)
+        self.assertIsNone(lua.eval("SendMailMailButton:IsEnabled()"), "and Mail off again")
+        lua.execute("answerAll()")
+        self.assertEqual(lua.eval("SendMailMailButton:IsEnabled()"), 1)
+        lua.execute("click(SendMailMailButton); deliverAll()")
+        self.assertEqual([l["subject"] for l in letters(lua)], ["Hi"])
+        self.assertEqual(lua.eval("droppedLetters"), 0)
+
+    def test_a_send_confirmed_while_the_inbox_works_waits(self):
+        lua = load(setup=ITEMS + "mail({ sender = 'Ann', money = 5 })")
+        form(lua, subject="Hi", money=500)
+        lua.execute("chat = {}; click(SendMailMailButton); rightClickRow(1); acceptPopup()")
+        self.assertIn("Wait until the inbox is done.", lua.eval("chatText()"))
+        self.assertEqual(lua.eval("#sent"), 0)
 
 
 class SendButton(unittest.TestCase):
