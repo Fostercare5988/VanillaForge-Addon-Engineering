@@ -1,6 +1,6 @@
 """Tick boxes on the inbox rows (the user's pick, 2026-12-06), Return, Take and
 Delete (2026-12-09): while anything is ticked, the three stand in for Open All.
-Select all, over the tick boxes, ticks every mail (2026-12-09).
+Select all, centred over the list, ticks every mail (2026-12-09; centred 2026-12-10).
 Take empties each mail before deleting it; Delete destroys what they carry,
 after asking."""
 import unittest
@@ -95,19 +95,24 @@ class Boxes(unittest.TestCase):
 
     def test_the_three_fit_between_prev_and_next(self):
         lua = setup(PLAYERS)
+        # Left to right: Take, Return, Delete (the player's order, 2026-12-10).
+        order = ["MailTakeButton", "MailReturnButton", "MailDeleteButton"]
         spans = [(lua.eval(f"{b}.points[1][4]") - lua.eval(f"{b}.width") / 2,
-                  lua.eval(f"{b}.points[1][4]") + lua.eval(f"{b}.width") / 2) for b in BUTTONS]
+                  lua.eval(f"{b}.points[1][4]") + lua.eval(f"{b}.width") / 2) for b in order]
         self.assertGreaterEqual(spans[0][0], -96, "Prev's label ends 96 left of the middle")
         self.assertLessEqual(spans[2][1], 76, "Next's label starts 76 right of it")
         self.assertLess(spans[0][1], spans[1][0])
         self.assertLess(spans[1][1], spans[2][0])
-        self.assertEqual(lua.eval("MailTakeButton.points[1][4]"), lua.eval("MailOpenAllButton.points[1][4]"),
-                         "Take sits where Open All was")
+        self.assertEqual(lua.eval("MailReturnButton.points[1][4]"), lua.eval("MailOpenAllButton.points[1][4]"),
+                         "the middle one sits where Open All was")
 
     def test_the_names_move_right_for_the_box(self):
         lua = setup(PLAYERS)
-        self.assertEqual(lua.eval("MailItem1Sender.points[1][4]"), 65)
-        self.assertEqual(lua.eval("MailItem1Subject:GetWidth()"), 230)
+        # The box stands 6 off the icon, the names 8 past the box: space on both sides.
+        self.assertEqual(lua.eval("tickOf(1).points[1][4]"), 6)
+        self.assertEqual(lua.eval("MailItem1Sender.points[1][4]"), 41 + 6 + 22 + 5)
+        self.assertEqual(lua.eval("MailItem1Sender.points[1][4] + MailItem1Subject:GetWidth()"), 295,
+                         "the subject still ends where the client's does")
 
 
 class ShiftClick(unittest.TestCase):
@@ -397,18 +402,20 @@ class SelectAll(unittest.TestCase):
         lua.execute("selectAll()")
         self.assertEqual(counts(lua), [4, 6, 6], "auction, returned and NPC mail can't go back; C.O.D. only can")
 
-    def test_it_sits_over_the_tick_boxes_and_goes_with_the_mail(self):
+    def test_it_is_centred_over_the_list_and_goes_with_the_mail(self):
         lua = self.open(PLAYERS)
-        # Centred in the strip between the title bar (36 down) and row 1 (80 down), whose
-        # tick centre is 101.5 down: (36 + 80) / 2 = 58, 43.5 over the tick.
-        self.assertEqual(lua.eval("allBox().points[1][1]"), "CENTER")
-        self.assertEqual(lua.eval("allBox().points[1][2] == tickOf(1)"), True)
-        self.assertEqual(lua.eval("allBox().points[1][4]"), 0, "in the tick column")
-        self.assertAlmostEqual(lua.eval("allBox().points[1][5]"), 43.5, delta=1)
-        self.assertGreaterEqual(101.5 - lua.eval("allBox().points[1][5]") - 11, 36, "below the title bar")
-        self.assertLessEqual(101.5 - lua.eval("allBox().points[1][5]") + 11, 80, "above the first mail")
-        # The words start where the senders' names do: the column ends 63 into a row, the names at 65.
-        self.assertEqual(lua.eval("(function() for _, w in ipairs(widgets) do if w.kind == 'FontString' and w.parent == allBox() then return w.points[1][4] end end end)()"), 2)
+        words = "(function() for _, w in ipairs(widgets) do if w.kind == 'FontString' and w.parent == allBox() then return w end end end)()"
+        # The words centred on row 1's middle, 22 over it: the strip's middle, between
+        # the title bar (36 down) and row 1 (80 down). Shifted 10 right, since the box hangs at their left.
+        self.assertEqual(lua.eval(f"{words}.points[1][1]"), "CENTER")
+        self.assertEqual(lua.eval(f"{words}.points[1][2] == MailItem1"), True)
+        self.assertEqual(lua.eval(f"{words}.points[1][3]"), "TOP")
+        self.assertEqual(lua.eval(f"{words}.points[1][4]"), 10)
+        self.assertEqual(lua.eval(f"{words}.points[1][5]"), 22)
+        self.assertEqual(lua.eval("allBox().points[1][1]"), "RIGHT")
+        self.assertEqual(lua.eval(f"allBox().points[1][2] == {words}"), True)
+        self.assertEqual(lua.eval("allBox().points[1][3]"), "LEFT")
+        self.assertEqual(lua.eval("allBox().points[1][5]"), 0, "level with its words")
         self.assertEqual(lua.eval("allBox():IsShown()"), 1)
         lua.execute("for i = 6, 1, -1 do drop(inbox, i) end; InboxFrame_Update()")
         self.assertEqual(lua.eval("allBox():IsShown()"), None, "no box over an empty inbox")
