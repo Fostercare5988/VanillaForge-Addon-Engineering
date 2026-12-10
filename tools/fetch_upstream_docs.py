@@ -7,7 +7,7 @@
 files DOCS names, at the pinned commit. Git downloads no other file. ClassicAPI's
 also cover the client's own function and method lists and the Lua of the addons
 the DLL embeds (the Settings window and the helper libraries are described nowhere
-else). UnitXP SP3 has no prose docs: its command dispatcher stands in for them.
+else). UnitXP SP3's README describes every command (since v93).
 SuperWoW documents its API in the GitHub wiki, which has no releases: the clone in
 superwow/wiki follows its head.
 """
@@ -30,7 +30,7 @@ DOCS = {
                    EMBEDDED + "lua", EMBEDDED + "xml", EMBEDDED + "toc"],
     "superwow": ["/README.md"],
     "nampower": ["/*.md"],
-    "unitxp_sp3": ["/README.md", "/dllmain.cpp"],
+    "unitxp_sp3": ["/README.md"],
 }
 
 
@@ -45,7 +45,7 @@ def clone(name, repository):
     """The component's clone, with everything GitHub has now; the files stay as they were."""
     folder = UPSTREAM / name
     if (folder / ".git").is_dir():
-        git(folder, "fetch", "--quiet", "--tags", "--force", "origin")
+        git(folder, "fetch", "--quiet", "--tags", "--force", "--recurse-submodules=no", "origin")
     else:
         if folder.is_dir():
             shutil.rmtree(folder)

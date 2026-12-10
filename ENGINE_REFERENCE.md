@@ -39,13 +39,12 @@ The only one is [brues-code/nampower](https://github.com/brues-code/nampower).
 - The queue (`NP_*` CVars) decides when a spell is cast. An addon does not work around it.
 - The DLL brings its own settings addon, NampowerSettings, with a minimap button.
 
-### UnitXP SP3 (`unitxp_sp3/dllmain.cpp`, the list of its commands)
+### UnitXP SP3 (`unitxp_sp3/README.md`, every command)
 
 - The client has a `UnitXP` function of its own, and an unknown command reaches that
   one. So neither its presence nor a call without an error proves a command exists.
-- `UnitXP("distanceBetween", a, b [, meter])` measures ranged distance unless told
-  otherwise (`meleeAutoAttack`, `AoE`, `chains`, `Gaussian`); `UnitXP("inSight", a, b)`.
-  Both return nil when they cannot tell.
+- Its settings are `UXP_` CVars in `Config.wtf` (README "All settings"): an addon reads
+  them with `GetCVar`, never from the settings addon's saved table, which is gone.
 
 ## The native UI
 

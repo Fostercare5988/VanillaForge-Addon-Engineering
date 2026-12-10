@@ -276,7 +276,7 @@ function GetNumRaidMembers() return raid and 10 or 0 end
 function GetNumPartyMembers() return partySize or 0 end
 targetGUID, focusGUID = nil, nil
 function setTarget(g) targetGUID = g; tokens.target = g; fire("PLAYER_TARGET_CHANGED") end
--- UnitXP (dllmain.cpp): "inSight" answers false for a unit marked blocked; the
+-- UnitXP (README ### Units): "inSight" answers false for a unit marked blocked; the
 -- enemy cycle moves your target.
 function UnitXP(u, what, other)
     if u == "inSight" then local x = d(other); if x then return not x.blocked end return nil end
