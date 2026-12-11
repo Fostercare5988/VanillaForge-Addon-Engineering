@@ -72,6 +72,17 @@ Blizzard's own code answers most questions:
   saves `event` before it signals and puts it back after (WoW.exe 1.12.1, 0x703E50,
   read 2026-12-11), so the outer handler and the ones after it keep theirs. Not read:
   whether an event with arguments puts `arg1`... back.
+- **Mail requests** (WoW.exe 1.12.1, read 2026-12-10 and 12-11): the client takes one at
+  a time. `CheckInbox`, `TakeInboxMoney`, `TakeInboxItem`, `TakeInboxTextItem`,
+  `ReturnInboxItem`, `DeleteInboxItem` and `SendMail` each set its wait, and one made
+  while it waits is dropped without a word. Every answer ends with `MAIL_FAILED`, the
+  client free again; a list comes as `MAIL_INBOX_UPDATE` alone. The wait clears only at
+  an answer or as the UI reloads or the player logs out (the routine that fires
+  `PLAYER_LOGOUT` resets the mail state), so a request never answered blocks the game's
+  own mail buttons too until a `/reload`. Not waited on: a read (`GetInboxText` sends
+  the mark-as-read), and the client's own delete of a mail emptied of its money or
+  item (auction mail, a C.O.D. payment), sent at that answer before
+  `CLOSE_INBOX_ITEM`. How fast a server takes them is the server's (servers/).
 - **Battleground chat** is `BATTLEGROUND`, not `RAID`.
 
 ## Mocks in tests

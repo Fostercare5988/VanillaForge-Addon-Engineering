@@ -114,3 +114,9 @@ Do not trust for this server:
   is 11340. A rogue poison counts as an enchant, so ClassicAPI's enchant
   targeting (`C_Item.DoesItemMatchTargetEnchantingSpell`, the two events) covers
   poisons too (Bags and GearRack 1.3.0 light the weapons it fits).
+- 2026-12-11, seen in play (Mail's Open All, on an alt): with each mail read and
+  then emptied, every mail message sent the moment the answer before it came, two
+  mails were taken and then the server answered no mail request again, the game's
+  own buttons included, until a `/reload` (the client waits for its one answer:
+  ENGINE_REFERENCE, Mail requests). Unverified: the server's rule (a rate, a count
+  or the read just before a take). Mail sends one mail message every 0.5 s.
