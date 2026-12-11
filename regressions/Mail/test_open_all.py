@@ -1,7 +1,7 @@
 """Open All and the right-click take (spec tests 1 to 3), Mail 1.0.0. The client
-waits for one answer at a time (mail_env): each request goes on the frame after
-the answer before it, with nothing else on its way (test_one_at_a_time,
-2026-12-11), and none is ever dropped (2026-12-10)."""
+waits for one answer at a time (mail_env): each request goes as the answer before
+it comes, with nothing else on its way (test_one_at_a_time, 2026-12-11), and none
+is ever dropped (2026-12-10)."""
 import unittest
 from mail_env import load
 

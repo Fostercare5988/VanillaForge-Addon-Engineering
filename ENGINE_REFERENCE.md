@@ -86,7 +86,12 @@ Blizzard's own code answers most questions:
   own mail buttons too until a `/reload`. Not waited on: a read (`GetInboxText` sends
   the mark-as-read), and the client's own delete of a mail emptied of its money or
   item (auction mail, a C.O.D. payment), sent at that answer before
-  `CLOSE_INBOX_ITEM`. How fast a server takes them is the server's (servers/).
+  `CLOSE_INBOX_ITEM`. That mail stays in the list until its delete is answered
+  (0x4AD910 takes it out, then `MAIL_INBOX_UPDATE`); the answer to a delete of a mail
+  no longer listed changes nothing. `TakeInboxMoney` sends nothing for a mail
+  without money, `TakeInboxItem` nothing for one without an item, and
+  `DeleteInboxItem` asks again for a mail whose delete is on its way. How fast a
+  server takes them is the server's (servers/).
 - **Battleground chat** is `BATTLEGROUND`, not `RAID`.
 
 ## Mocks in tests

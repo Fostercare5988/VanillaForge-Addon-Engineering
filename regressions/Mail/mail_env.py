@@ -25,7 +25,8 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
   CLOSE_INBOX_ITEM first). CheckInbox fetches the list once a minute, sooner it
   fires MAIL_INBOX_UPDATE at once with the list the client has. `wire` lists
   every request, list and letter sent with the frame's clock, `inside` those sent
-  inside an answer's events and `overlap` those sent while another was out.
+  inside an answer's events, `together` those sent inside one in which the client
+  sent a request of its own, and `overlap` those sent while another was out.
   `answer(between)` and `deliver(between)` run `between` after the answer's
   events, before the next frame: a click in the frame the answer came.
 * The server (`server`, newest first, as MaNGOS keeps it) and the client's list
@@ -255,12 +256,15 @@ for _, e in ipairs({ "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_SEND_SUCCESS", "MAI
 server, inbox, requests, log, dropped = {}, {}, {}, {}, {}
 LISTED = 50
 -- Every request, list and letter sent (`wire`: what, and the frame's clock `now`),
--- and each one sent inside an answer's events (`inside`) or while another was still
--- out (`overlap`), the client's own deletes included (Inbox.lua's header: One at a time).
-wire, inside, overlap, answering = {}, {}, {}, false
+-- each one sent inside an answer's events (`inside`), inside one in which the client
+-- sent a request of its own (`together`: its delete of an emptied mail, or an
+-- expired mail's as a list comes), or while another was still out (`overlap`, the
+-- client's own deletes included; Inbox.lua's header: One at a time).
+wire, inside, together, overlap, answering, clientSent = {}, {}, {}, {}, false, false
 local function sending(what)
     wire[#wire + 1] = { what, now }
     if answering then inside[#inside + 1] = what end
+    if answering and clientSent then together[#together + 1] = what end
     if #requests > 0 or letterOut then overlap[#overlap + 1] = what end
 end
 -- The server's lists are not addon Lua: no Lua 5.0 stored size.
@@ -351,7 +355,7 @@ local function respond(r)
     if kind == "list" then
         for i = #inbox, 1, -1 do inbox[i] = nil end
         for _, mail in ipairs(server) do
-            if mail.expired then requests[#requests + 1] = { "expire", mail }
+            if mail.expired then requests[#requests + 1] = { "expire", mail }; clientSent = true
             elseif #inbox < LISTED then inbox[#inbox + 1] = mail end
         end
         clientBusy = false
@@ -375,6 +379,7 @@ local function respond(r)
     if kind and not err then
         if i and (kind == "money" or kind == "item") and autoDeletes(kind, m) then
             requests[#requests + 1] = { "auto", m }
+            clientSent = true
             log[#log + 1] = "auto " .. i
             trace[#trace + 1] = "auto " .. i
             fire("CLOSE_INBOX_ITEM", i)
@@ -388,7 +393,7 @@ end
 function answer(between)
     local r = drop(requests, 1)
     if not r then return end
-    answering = true
+    answering, clientSent = true, false
     respond(r)
     answering = false
     if between then between() end

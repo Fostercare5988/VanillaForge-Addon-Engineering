@@ -2,8 +2,8 @@
 Delete (2026-12-09): while anything is ticked, the three stand in for Open All.
 Select all, centred over the list, ticks every mail (2026-12-09; centred 2026-12-10).
 Take empties each mail before deleting it; Delete destroys what they carry,
-after asking. Each request goes on the frame after the one before is answered
-(test_one_at_a_time): the client waits for one answer at a time (2026-12-10), and
+after asking. Each request goes as the one before is answered, with nothing else
+out (test_one_at_a_time): the client waits for one answer at a time (2026-12-10), and
 deletes a player's mail only once it carries nothing (InboxItemCanDelete)."""
 import unittest
 from mail_env import load

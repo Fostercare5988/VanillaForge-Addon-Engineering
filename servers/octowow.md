@@ -120,7 +120,8 @@ Do not trust for this server:
   two mails were taken and then the server answered no mail request again, the
   game's own buttons included, until a `/reload` (the client waits for its one
   answer: ENGINE_REFERENCE, Mail requests). Sent 0.5 s apart, every one went
-  through. The player's earlier mailbox addon (Mailroom, 2026-11) asked a frame
-  after each inbox update, its requests beside the client's deletes, and was fast
-  here. Unverified: the server's rule. Mail asks only while nothing else is out,
-  the client's own deletes included, a frame after each answer.
+  through. The player's earlier mailbox addon (Mailroom, 2026-11) asked of the
+  next mail only once the last had left the list, which an emptied mail does as the
+  client's delete is answered (ENGINE_REFERENCE, Mail requests), and was fast here.
+  Unverified: the server's rule. Mail asks only while nothing else is out, the
+  client's own deletes included, as each answer comes.
