@@ -27,8 +27,21 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
 * The server (`server`, newest first, as MaNGOS keeps it) and the client's list
   (`inbox`, its first LISTED mails, made again at each list's answer). An
   `expired` mail is left out of the next list and deleted unannounced: its answer
-  is a MAIL_FAILED that changes nothing. `arrive(m)` brings new mail (on top,
-  UPDATE_PENDING_MAIL). Taking an item into full bags gives ERR_INV_FULL.
+  is a MAIL_FAILED that changes nothing. `arrive(m)` brings new mail (on top):
+  with the mailbox open the client fires nothing and asks about it as the
+  mailbox closes. `due(m)` is mail the server said was on its way falling due:
+  the client's countdown fires UPDATE_PENDING_MAIL. Taking an item into full
+  bags gives ERR_INV_FULL.
+* Unread mail, as WoW.exe 1.12.1 does it (read 2026-12-11): GetInboxText marks
+  the mail read on the server and in the list, fires MAIL_INBOX_UPDATE at once,
+  and asks for its text unless the client has it (`cached`, or no text: `bare`);
+  the text comes, one more MAIL_INBOX_UPDATE, before the answer to the request
+  after it. The server counts unread mail down only when one is read, as MaNGOS
+  does (`unread`; UNVERIFIED for OctoWoW). HasNewMail is the server's answer to
+  the client's question, asked at login and by `closeMailbox()` when a mail was
+  read or came while the mailbox was open; MiniMapMailFrame shows it as FrameXML
+  Minimap.xml does. `trace` lists the reads and requests in turn, `unreadGone`
+  the mails removed unread.
 * The open mail (FrameXML MailFrame.lua:263): closing it deletes a letter whose
   text was copied (`copied`) and that carries nothing.
 * LockItem and UnlockItem fire ITEM_LOCK_CHANGED inside the call, as
@@ -41,8 +54,8 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
 * `hooksecurefunc` runs the hook after the original ("## Hooks").
 
 Not modelled: drawing and layout (the slot rows and the letter are seen in
-play), the client's own handling of a GetInboxText (Mail never calls it:
-`reads`), and whether the client keeps a picked-up item's GUID at its bag slot.
+play), the days left a read mail shows, and whether the client keeps a
+picked-up item's GUID at its bag slot.
 """
 from pathlib import Path
 import os
@@ -223,6 +236,10 @@ function MailFrame_OnEvent()
     elseif event == "CLOSE_INBOX_ITEM" and InboxFrame.openMailID == arg1 then OpenMailFrame:Hide() end
 end
 MailFrame:SetScript("OnEvent", function() MailFrame_OnEvent() end)
+-- FrameXML Minimap.xml:282: "You have unread mail" follows HasNewMail at each UPDATE_PENDING_MAIL.
+MiniMapMailFrame = frame("Frame", "MiniMapMailFrame"); MiniMapMailFrame:Hide()
+MiniMapMailFrame:SetScript("OnEvent", function() if HasNewMail() then MiniMapMailFrame:Show() else MiniMapMailFrame:Hide() end end)
+MiniMapMailFrame:RegisterEvent("UPDATE_PENDING_MAIL")
 for _, e in ipairs({ "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_CLOSED",
     "CLOSE_INBOX_ITEM" }) do MailFrame:RegisterEvent(e) end
 
@@ -248,10 +265,29 @@ function GetInboxItem(i)
     local m = inbox[i]
     if m and m.item then return m.item[1], "icon", m.item[2] or 1 end
 end
-reads = 0
-function GetInboxText(i) reads = reads + 1; if inbox[i] then inbox[i].read = 1 end end
+-- Unread mail (WoW.exe 1.12.1): the server's count, as MaNGOS keeps it (down only
+-- when a mail is read); the client's answer from it (HasNewMail: the next mail
+-- time is 0); whether the client asks again as the mailbox closes (reask).
+unread, nextMail, reask, reads, texts, trace, unreadGone = 0, -1, false, 0, {}, {}, {}
+function HasNewMail() if nextMail == 0 then return 1 end end
+function askUnread() nextMail = unread > 0 and 0 or -86400; fire("UPDATE_PENDING_MAIL") end
+-- Reading marks the mail read at once; its text, when the client must ask for it, comes later.
+function GetInboxText(i)
+    local m = inbox[i]
+    if not m then return end
+    if not m.read then
+        reads, m.read, reask = reads + 1, 1, true
+        if unread > 0 then unread = unread - 1 end
+        trace[#trace + 1] = "read " .. i
+        fire("MAIL_INBOX_UPDATE")
+    end
+    if not m.cached and not m.bare and not m.asking then m.asking = true; texts[#texts + 1] = m end
+    if m.cached and not auction(m) then return "text" end
+end
 function InboxItemCanDelete(i) local m = inbox[i]; return m and canDelete(m) and 1 or nil end
 clientBusy, droppedLetters = false, 0
+-- A request carries the texts asked for before it: the server answers in turn.
+local function textsAsked() local t = texts; texts = {}; return t end
 local function ask(kind, i, ok)
     local m = inbox[i]
     if clientBusy or not mailboxOpen or not m or ok and not ok(m) then
@@ -260,7 +296,8 @@ local function ask(kind, i, ok)
     end
     clientBusy = true
     log[#log + 1] = kind .. " " .. i
-    requests[#requests + 1] = { kind, m }
+    trace[#trace + 1] = kind .. " " .. i
+    requests[#requests + 1] = { kind, m, texts = textsAsked() }
 end
 function TakeInboxMoney(i) ask("money", i) end
 function TakeInboxItem(i) ask("item", i) end
@@ -273,7 +310,7 @@ function CheckInbox()
     if clientBusy or not mailboxOpen then return end
     if fetchedAt and GetTime() < fetchedAt + 60 then return fire("MAIL_INBOX_UPDATE") end
     fetches, fetchedAt, clientBusy = fetches + 1, GetTime(), true
-    requests[#requests + 1] = { "list" }
+    requests[#requests + 1] = { "list", texts = textsAsked() }
 end
 -- After a take the client deletes some mail itself: an auction mail or a C.O.D.
 -- payment emptied of its money, an auction mail or a bare one of its item.
@@ -291,6 +328,7 @@ end
 bagsFull, taken, sentBack = false, {}, {}
 -- Answers come a frame or more apart: after each, the client draws a frame (step(0)).
 local function respond(r)
+    for _, m in ipairs(r.texts or {}) do m.cached, m.asking = true, nil; fire("MAIL_INBOX_UPDATE") end
     local kind, m = r[1], r[2]
     if kind == "list" then
         for i = #inbox, 1, -1 do inbox[i] = nil end
@@ -312,6 +350,7 @@ local function respond(r)
     elseif kind == "text" then m.copied = 1
     else -- deleted or sent back: by Mail, the client's buttons, the client itself, or expired
         if kind == "return" then sentBack[#sentBack + 1] = m.sender end
+        if kind ~= "expire" and not m.read then unreadGone[#unreadGone + 1] = m.sender or "?" end
         if remove(m) then fire("MAIL_INBOX_UPDATE") end
         kind = nil
     end
@@ -319,6 +358,7 @@ local function respond(r)
         if i and (kind == "money" or kind == "item") and autoDeletes(kind, m) then
             requests[#requests + 1] = { "auto", m }
             log[#log + 1] = "auto " .. i
+            trace[#trace + 1] = "auto " .. i
             fire("CLOSE_INBOX_ITEM", i)
         end
         fire("MAIL_INBOX_UPDATE")
@@ -334,13 +374,32 @@ function answer()
     step(0)
 end
 function answerAll() for _ = 1, 500 do if #requests == 0 then return end; answer() end end
-function mail(m) server[#server + 1] = m; return m end
--- New mail while the mailbox is open: on top, as the server keeps it.
-function arrive(m)
+function mail(m) server[#server + 1] = m; if not m.read then unread = unread + 1 end; return m end
+-- New mail goes on top, as the server keeps it.
+local function onTop(m)
     for j = #server, 1, -1 do server[j + 1] = server[j] end
     server[1] = m
+    unread = unread + 1
+end
+-- New mail (SMSG_RECEIVED_MAIL): with the mailbox open the client only asks about
+-- it as the mailbox closes; with it closed the notice shows at once.
+function arrive(m)
+    onTop(m)
+    if mailboxOpen then reask = true else nextMail = 0; fire("UPDATE_PENDING_MAIL") end
+    return m
+end
+-- Mail the server said was on its way falls due: the client's countdown ends.
+function due(m)
+    onTop(m)
+    nextMail = 0
     fire("UPDATE_PENDING_MAIL")
     return m
+end
+-- The client closes the mailbox: MAIL_CLOSED, then, if a mail was read or came
+-- while it was open, it asks the server whether any mail is unread.
+function closeMailbox()
+    fire("MAIL_CLOSED")
+    if reask then reask, nextMail = false, -1; askUnread() end
 end
 
 -- Bags: bags[bag][slot] = { id, guid, name, count, soulbound }.
@@ -469,7 +528,7 @@ function leftClickRow(i) InboxFrame_Update(); run(_G["MailItem" .. i .. "Button"
 function busy()
     local out = {}
     for _, w in ipairs(widgets) do
-        if w ~= MailFrame then for e in pairs(w.events) do out[#out + 1] = e end end
+        if w ~= MailFrame and w ~= MiniMapMailFrame then for e in pairs(w.events) do out[#out + 1] = e end end
         if w.scripts.OnUpdate then out[#out + 1] = "OnUpdate" end
     end
     table.sort(out)
@@ -486,7 +545,7 @@ def load(saved="", setup="", login=True, show=True):
     lua.execute(setup)
     wowkit.load_addon(lua, ROOT, "Mail", saved=saved or None)
     if login:
-        lua.execute('fire("PLAYER_LOGIN")')
+        lua.execute('fire("PLAYER_LOGIN"); askUnread()')
     if show:
         lua.execute('fire("MAIL_SHOW"); answerAll()')
     return lua

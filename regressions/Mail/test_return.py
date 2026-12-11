@@ -487,7 +487,7 @@ class Clearing(unittest.TestCase):
     def test_new_mail_waits_until_nothing_is_ticked(self):
         # A new list puts the new mail on top and the ticked mail a place down.
         lua = setup(PLAYERS)
-        lua.execute("tick(2); arrive({ sender = 'Zed', subject = 'New', money = 5 }); step(61); answerAll()")
+        lua.execute("tick(2); due({ sender = 'Zed', subject = 'New', money = 5 }); step(61); answerAll()")
         self.assertEqual(lua.eval("fetches"), 1, "the ticks hold")
         self.assertEqual(lua.eval("tickOf(2):GetChecked()"), 1)
         lua.execute("tick(2); answerAll()")

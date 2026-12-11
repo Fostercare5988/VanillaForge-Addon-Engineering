@@ -44,7 +44,9 @@ class OpenAll(unittest.TestCase):
         lua.execute("click(MailOpenAllButton); answerAll()")
         self.assertEqual(log(lua), ["money 4", "delete 4"])
         self.assertEqual([m["sender"] for m in lua.eval("inbox").values()], ["Seller", "GM", "Bob"])
-        self.assertEqual(lua.eval("reads"), 0, "no mail is read: reading marks it read and shortens its days")
+        self.assertEqual(lua.eval("reads"), 1, "the mail it emptied is read, as opening it would")
+        self.assertEqual([lua.eval("inbox[%d].read" % i) for i in (1, 2, 3)], [None, None, None],
+                         "the mail it leaves stays unread: a read one shows 3 days left")
 
     def test_one_chat_line_with_the_money(self):
         lua = load(setup='''
@@ -206,8 +208,10 @@ class Waiting(unittest.TestCase):
         self.assertEqual(log(lua), ["money 1"])
 
     def test_new_mail_comes_by_itself_once_the_minute_allows(self):
+        # Mail the server said was on its way falls due: the client's countdown fires
+        # UPDATE_PENDING_MAIL (mail that just arrives fires nothing while the mailbox is open).
         lua = load(setup="mail({ sender = 'A', money = 1 })")
-        lua.execute("arrive({ sender = 'B', subject = 'New', money = 5 }); step(30); answerAll()")
+        lua.execute("due({ sender = 'B', subject = 'New', money = 5 }); step(30); answerAll()")
         self.assertEqual(lua.eval("#inbox"), 1)
         lua.execute("step(31); answerAll()")
         self.assertEqual(lua.eval("fetches"), 2)
@@ -219,7 +223,7 @@ class Waiting(unittest.TestCase):
     def test_new_mail_waits_until_the_open_mail_is_closed(self):
         # A new list would put other mail at the open mail's place.
         lua = load(setup="mail({ sender = 'A', money = 1 })")
-        lua.execute("leftClickRow(1); arrive({ sender = 'B', money = 5 }); step(61); answerAll()")
+        lua.execute("leftClickRow(1); due({ sender = 'B', money = 5 }); step(61); answerAll()")
         self.assertEqual(lua.eval("fetches"), 1)
         lua.execute("HideUIPanel(OpenMailFrame); answerAll()")
         self.assertEqual(lua.eval("fetches"), 2)
@@ -227,7 +231,7 @@ class Waiting(unittest.TestCase):
 
     def test_new_mail_waits_for_the_take(self):
         lua = load(setup="for i = 1, 3 do mail({ sender = 'S' .. i, money = 1 }) end")
-        lua.execute("step(61); click(MailOpenAllButton); arrive({ sender = 'B', money = 5 }); answer()")
+        lua.execute("step(61); click(MailOpenAllButton); due({ sender = 'B', money = 5 }); answer()")
         self.assertEqual(log(lua), ["money 1", "delete 1"], "the list would be taken for an answer")
         lua.execute("answerAll()")
         self.assertEqual(lua.eval("fetches"), 2, "the list, once the take is done")

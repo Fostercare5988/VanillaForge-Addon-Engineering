@@ -67,6 +67,11 @@ Blizzard's own code answers most questions:
   and leave its scripts alone. Remember its anchors, size, alpha, strata, level, mouse
   and own shown state before taking it, follow what its owner asks for meanwhile, and put
   a wrapped method back only where your wrapper still is.
+- **An event fired inside a handler:** a call such as `CheckInbox` or `GetInboxText`
+  fires its event at once, and that event's handlers run there and then. The client
+  saves `event` before it signals and puts it back after (WoW.exe 1.12.1, 0x703E50,
+  read 2026-12-11), so the outer handler and the ones after it keep theirs. Not read:
+  whether an event with arguments puts `arg1`... back.
 - **Battleground chat** is `BATTLEGROUND`, not `RAID`.
 
 ## Mocks in tests
