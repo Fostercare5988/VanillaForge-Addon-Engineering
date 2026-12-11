@@ -208,12 +208,12 @@ class Waiting(unittest.TestCase):
         self.assertEqual(log(lua), ["money 1"])
 
     def test_new_mail_comes_by_itself_once_the_minute_allows(self):
-        # Mail the server said was on its way falls due: the client's countdown fires
-        # UPDATE_PENDING_MAIL (mail that just arrives fires nothing while the mailbox is open).
+        # Opened again within the minute, the mailbox shows the list the client had.
         lua = load(setup="mail({ sender = 'A', money = 1 })")
-        lua.execute("due({ sender = 'B', subject = 'New', money = 5 }); step(30); answerAll()")
+        lua.execute("closeMailbox(); arrive({ sender = 'B', subject = 'New', money = 5 }); step(10); "
+                    "fire('MAIL_SHOW'); step(40); answerAll()")
         self.assertEqual(lua.eval("#inbox"), 1)
-        lua.execute("step(31); answerAll()")
+        lua.execute("step(11); answerAll()")
         self.assertEqual(lua.eval("fetches"), 2)
         self.assertEqual(lua.eval("inbox[1].sender"), "B", "new mail on top")
         self.assertEqual(lua.eval("InboxTitleText:GetText()"), "Inbox [1/1]")
@@ -223,7 +223,8 @@ class Waiting(unittest.TestCase):
     def test_new_mail_waits_until_the_open_mail_is_closed(self):
         # A new list would put other mail at the open mail's place.
         lua = load(setup="mail({ sender = 'A', money = 1 })")
-        lua.execute("leftClickRow(1); due({ sender = 'B', money = 5 }); step(61); answerAll()")
+        lua.execute("closeMailbox(); arrive({ sender = 'B', money = 5 }); step(10); fire('MAIL_SHOW'); "
+                    "leftClickRow(1); step(61); answerAll()")
         self.assertEqual(lua.eval("fetches"), 1)
         lua.execute("HideUIPanel(OpenMailFrame); answerAll()")
         self.assertEqual(lua.eval("fetches"), 2)
@@ -231,8 +232,11 @@ class Waiting(unittest.TestCase):
 
     def test_new_mail_waits_for_the_take(self):
         lua = load(setup="for i = 1, 3 do mail({ sender = 'S' .. i, money = 1 }) end")
-        lua.execute("step(61); click(MailOpenAllButton); due({ sender = 'B', money = 5 }); answer()")
+        # The minute ends while the delete is out, before the run's own wait (3 s) would ask again.
+        lua.execute("closeMailbox(); arrive({ sender = 'B', money = 5 }); step(59.5); fire('MAIL_SHOW'); "
+                    "click(MailOpenAllButton); answer(); step(1.1)")
         self.assertEqual(log(lua), ["money 1", "delete 1"], "the list would be taken for an answer")
+        self.assertEqual(lua.eval("fetches"), 1, "the minute ended while the delete was out")
         lua.execute("answerAll()")
         self.assertEqual(lua.eval("fetches"), 2, "the list, once the take is done")
         self.assertEqual([m["sender"] for m in lua.eval("inbox").values()], ["B"])

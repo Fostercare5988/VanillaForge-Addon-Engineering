@@ -227,6 +227,24 @@ class SendButton(unittest.TestCase):
         self.assertEqual(self.enabled(), 1)
         self.assertEqual(self.lua.eval("postage"), 60)
 
+    def test_the_postage_is_red_when_every_letter_costs_more_than_you_have(self):
+        # As the client colours one letter's postage (MailFrame.lua:553).
+        self.lua.execute("money = 59; rightClickBag(0, 1)")
+        form(self.lua)
+        self.assertFalse(self.lua.eval("postageRed"))
+        self.lua.execute("rightClickBag(0, 2)")
+        self.assertEqual(self.lua.eval("postage"), 60)
+        self.assertTrue(self.lua.eval("postageRed"))
+
+    def test_the_postage_is_one_letters_again_after_the_mailbox_closes(self):
+        # The client writes it only at load: 2026-12-11, the next visit showed every
+        # letter's postage with nothing attached.
+        self.lua.execute("rightClickBag(0, 1); rightClickBag(0, 2); rightClickBag(0, 3)")
+        form(self.lua)
+        self.assertEqual(self.lua.eval("postage"), 90)
+        self.lua.execute("fire('MAIL_CLOSED'); fire('MAIL_SHOW')")
+        self.assertEqual(self.lua.eval("postage"), 30)
+
     def test_it_is_off_while_letters_go(self):
         self.lua.execute("rightClickBag(0, 1); rightClickBag(0, 2)")
         form(self.lua)

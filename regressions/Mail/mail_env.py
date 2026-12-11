@@ -3,7 +3,7 @@
 Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
 `## LoadSavedVariablesFirst`. The model here:
 
-* A bag click as OctoWoW's ContainerFrame.lua:567 has it: on the Send tab a
+* A bag click as OctoWoW's ContainerFrame.lua:616 has it: on the Send tab a
   right-click puts the item in the client's one mail slot, Shift-right-click
   uses it; elsewhere a right-click uses it. `rightClickBag(bag, slot)`.
 * The client's mail page, as FrameXML MailFrame.lua and MailFrame.xml have it
@@ -29,9 +29,7 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
   `expired` mail is left out of the next list and deleted unannounced: its answer
   is a MAIL_FAILED that changes nothing. `arrive(m)` brings new mail (on top):
   with the mailbox open the client fires nothing and asks about it as the
-  mailbox closes. `due(m)` is mail the server said was on its way falling due:
-  the client's countdown fires UPDATE_PENDING_MAIL. Taking an item into full
-  bags gives ERR_INV_FULL.
+  mailbox closes. Taking an item into full bags gives ERR_INV_FULL.
 * Unread mail, as WoW.exe 1.12.1 does it (read 2026-12-11): GetInboxText marks
   the mail read on the server and in the list, fires MAIL_INBOX_UPDATE at once,
   and asks for its text unless the client has it (`cached`, or no text: `bare`);
@@ -118,6 +116,10 @@ function time() return clock end
 money = 1000000
 function GetMoney() return money end
 function GetSendMailPrice() return 30 end
+MoneyFrame_Update("SendMailCostMoneyFrame", GetSendMailPrice()) -- the cost frame's OnLoad (MailFrame.xml:764)
+RED_FONT_COLOR, HIGHLIGHT_FONT_COLOR = { r = 1, g = 0.1, b = 0.1 }, { r = 1, g = 1, b = 1 }
+-- Three numbers, no table: the kit makes no garbage of its own.
+function SetMoneyFrameColor(name, r, g, b) postageRed = g < 1 end
 shift = nil
 function IsShiftKeyDown() return shift end
 function IsControlKeyDown() end
@@ -213,7 +215,8 @@ function SendMailRadioButton_OnClick(index)
 end
 function SendMailFrame_Update()
     if attached then SendMailCODButton:Enable() else SendMailRadioButton_OnClick(1); SendMailCODButton:Disable() end
-    MoneyFrame_Update("SendMailCostMoneyFrame", GetSendMailPrice())
+    local colour = GetSendMailPrice() > GetMoney() and RED_FONT_COLOR or HIGHLIGHT_FONT_COLOR
+    SetMoneyFrameColor("SendMailCostMoneyFrame", colour.r, colour.g, colour.b)
     SendMailFrame_CanSend()
 end
 function SendMailFrame_CanSend()
@@ -386,13 +389,6 @@ end
 function arrive(m)
     onTop(m)
     if mailboxOpen then reask = true else nextMail = 0; fire("UPDATE_PENDING_MAIL") end
-    return m
-end
--- Mail the server said was on its way falls due: the client's countdown ends.
-function due(m)
-    onTop(m)
-    nextMail = 0
-    fire("UPDATE_PENDING_MAIL")
     return m
 end
 -- The client closes the mailbox: MAIL_CLOSED, then, if a mail was read or came

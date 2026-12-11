@@ -19,7 +19,7 @@ class Rows(unittest.TestCase):
             for _, w in ipairs(widgets) do
                 if w.parent == MailItem{row}ExpireTime and w.kind == "Frame" then
                     for _, t in ipairs(widgets) do
-                        if t.parent == w and t.texture == "Interface\\\\AddOns\\\\Mail\\\\{kind}" then return {what} end
+                        if t.parent == w and t.texture == "Interface\\\\AddOns\\\\Mail\\\\media\\\\{kind}" then return {what} end
                     end
                 end
             end
