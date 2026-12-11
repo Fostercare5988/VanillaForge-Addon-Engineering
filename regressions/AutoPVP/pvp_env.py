@@ -272,7 +272,27 @@ C_PlayerInfo = { UnitPosition = function(u)
     return nil, nil, nil, nil
 end }
 raid, afk = false, nil
-function GetNumRaidMembers() return raid and 10 or 0 end
+-- The raid roster as the raid window reads it (FrameXML Blizzard_RaidUI.lua:93): each
+-- { name, rank, online }, rank 0 a member, 1 an assistant, 2 the leader. A promotion is
+-- a request: the server's `answer()` makes the ranks and fires RAID_ROSTER_UPDATE.
+roster, promoting = {}, {}
+function GetNumRaidMembers() return #roster > 0 and #roster or raid and 10 or 0 end
+function GetRaidRosterInfo(i)
+    local m = roster[i]
+    if m then return m.name, m.rank, 1, 60, "Warrior", "WARRIOR", "Alterac Valley", m.online ~= false and 1 or nil, nil end
+end
+function IsRaidLeader()
+    for _, m in ipairs(roster) do if m.name == me.name and m.rank == 2 then return 1 end end
+end
+function PromoteToAssistant(name) note("promote:" .. name); promoting[#promoting + 1] = name end
+function answer()
+    for _, name in ipairs(promoting) do
+        for _, m in ipairs(roster) do if m.name == name then m.rank = 1 end end
+    end
+    promoting = {}
+    fire("RAID_ROSTER_UPDATE")
+end
+function promotions() return count("^promote:") end
 function GetNumPartyMembers() return partySize or 0 end
 targetGUID, focusGUID = nil, nil
 function setTarget(g) targetGUID = g; tokens.target = g; fire("PLAYER_TARGET_CHANGED") end

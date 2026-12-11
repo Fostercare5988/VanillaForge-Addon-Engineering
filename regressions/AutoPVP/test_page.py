@@ -18,7 +18,7 @@ END = "Stealth card|Sap on click|Warning sounds|Preview frames"
 ROWS = {
     "wsg": MATCH + "Flag carriers|Timers|" + END,
     "ab": MATCH + "Timers|Win estimate|Flag warnings|" + END,
-    "av": MATCH + "Timers|" + END,
+    "av": MATCH.replace("Match|", "Match|Make everyone assistant|") + "Timers|" + END,
     "arena": MATCH.replace("Release when you die|", "") + "Enemy pets|Drinking alert|" + END,
     "world": "On screen|Spy list|Rows shown|" + END.replace("Preview frames", "Timer bars|Width|Height|Preview frames"),
 }
