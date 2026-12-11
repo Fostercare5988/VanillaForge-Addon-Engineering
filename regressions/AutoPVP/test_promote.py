@@ -2,7 +2,8 @@
 2026-12-11: "if I get Leader then AutoBG promotes everyone in the team (up to 39 players)",
 "Let this be a toggle on/off"; a switch first under Match on the Alterac Valley page, on).
 As the raid window does it: the roster's name to PromoteToAssistant, one request out at
-a time, the next when the roster shows its answer."""
+a time, the next when the roster shows its answer; one still a member is asked again
+10 s after his last ask, three times in a row at most."""
 import unittest
 from pvp_env import load
 
@@ -85,16 +86,40 @@ class Promote(unittest.TestCase):
         self.assertEqual(asked(lua), ["Ann"])
         self.assertFalse(lua.eval(LISTENING))
 
-    def test_a_request_with_no_answer_is_given_up_after_two_seconds(self):
+    def test_one_with_no_answer_is_asked_again_three_times_in_all(self):
+        """2026-12-11, the player: Fugdig-NZ stayed a member all match. Each was asked once
+        only, so a request with no answer in 2 s was given up for good. Fails on fb83ca8."""
         lua = load(setup=RAID)
+        # The server drops Ann's requests and answers Bob's.
         lua.execute("enter('Alterac Valley'); promoting = {}; step(1.9)")
         self.assertEqual(asked(lua), ["Ann"])
+        lua.execute("step(0.2); answer()")
+        self.assertEqual(asked(lua), ["Ann", "Bob"])
+        # 10 s after her last ask she is asked again, not before.
+        lua.execute("step(7.8)")
+        self.assertEqual(asked(lua), ["Ann", "Bob"])
         lua.execute("step(0.2)")
-        self.assertEqual(asked(lua), ["Ann", "Bob"])
-        # Bob's answer comes; Ann, who got none, is not asked again.
-        lua.execute("answer(); step(2.1)")
-        self.assertEqual(asked(lua), ["Ann", "Bob"])
+        self.assertEqual(asked(lua), ["Ann", "Bob", "Ann"])
+        lua.execute("promoting = {}; step(10.1)")
+        self.assertEqual(asked(lua), ["Ann", "Bob", "Ann", "Ann"])
+        self.assertEqual(lines(lua, "could not be made"), 0)
+        # The third with no answer: chat names her, and she is asked no more.
+        lua.execute("promoting = {}; step(2.1)")
+        self.assertEqual(lines(lua, "Ann|r could not be made an assistant (asked three times)."), 1)
+        lua.execute("step(60); fire('RAID_ROSTER_UPDATE')")
+        self.assertEqual(asked(lua), ["Ann", "Bob", "Ann", "Ann"])
         self.assertEqual(lua.eval("liveTimers()"), 0)
+
+    def test_one_back_in_the_raid_after_leaving_it_is_asked_again(self):
+        """Made an assistant, then out of the raid and back in (a disconnect): a member
+        again, who was never asked again. Fails on fb83ca8."""
+        lua = load(setup=RAID)
+        lua.execute("enter('Alterac Valley'); answer(); answer()")
+        self.assertEqual(asked(lua), ["Ann", "Bob"])
+        lua.execute("table.remove(roster, 2); fire('RAID_ROSTER_UPDATE');"
+                    " table.insert(roster, { name = 'Ann', rank = 0 }); fire('RAID_ROSTER_UPDATE')")
+        self.assertEqual(asked(lua), ["Ann", "Bob", "Ann"])
+        self.assertEqual(lines(lua, "making everyone an assistant"), 1)
 
     def test_only_alterac_valley_has_the_switch_and_it_starts_on(self):
         # Its place on the page, first under Match: test_page's ROWS.
