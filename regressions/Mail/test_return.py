@@ -2,10 +2,9 @@
 Delete (2026-12-09): while anything is ticked, the three stand in for Open All.
 Select all, centred over the list, ticks every mail (2026-12-09; centred 2026-12-10).
 Take empties each mail before deleting it; Delete destroys what they carry,
-after asking. Each request goes once the one before is answered (2026-12-10): the
-client waits for one answer at a time, and deletes a player's mail only once it
-carries nothing (InboxItemCanDelete). Each read and request also goes the pace
-after the mail message before it (2026-12-11, test_pace)."""
+after asking. Each request goes on the frame after the one before is answered
+(test_one_at_a_time): the client waits for one answer at a time (2026-12-10), and
+deletes a player's mail only once it carries nothing (InboxItemCanDelete)."""
 import unittest
 from mail_env import load
 
@@ -32,10 +31,6 @@ def log(lua):
 
 def dropped(lua):
     return list(lua.eval("dropped").values())
-
-
-def trace(lua):
-    return list(lua.eval("trace").values())
 
 
 def setup(mails):
@@ -174,16 +169,15 @@ class ShiftClick(unittest.TestCase):
 
 class Returning(unittest.TestCase):
     def test_the_ticked_go_back_one_each_answer_last_first(self):
-        # The player, 2026-12-10: five returns took far too long. Each goes once the
-        # one before is answered (the client takes one request at a time) and the
-        # pace allows (2026-12-11), each mail read first, as opening it would.
+        # The player, 2026-12-10: five returns took far too long. Each goes as the
+        # one before is answered: the client takes one request at a time.
         lua = setup(PLAYERS)
-        lua.execute("chat = {}; tick(1); tick(4); click(MailReturnButton); nextMessage()")
-        self.assertEqual(trace(lua), ["read 4", "return 4"])
+        lua.execute("chat = {}; tick(1); tick(4); click(MailReturnButton)")
+        self.assertEqual(log(lua), ["return 4"])
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop")
         self.assertEqual(lua.eval("MailReturnButton:IsShown()"), None)
-        lua.execute("answer(); nextMessage(); nextMessage()")
-        self.assertEqual(log(lua), ["return 4", "return 1"], "the pace after the answer, not seconds")
+        lua.execute("answer()")
+        self.assertEqual(log(lua), ["return 4", "return 1"], "at once, no waiting")
         lua.execute("answerAll()")
         self.assertEqual(list(lua.eval("sentBack").values()), ["Joe", "Ann"])
         self.assertEqual([m["sender"] for m in lua.eval("inbox").values()],
@@ -229,7 +223,7 @@ class Returning(unittest.TestCase):
 
     def test_stop_ends_it_and_the_return_asked_still_goes(self):
         lua = setup(PLAYERS)
-        lua.execute("tick(1); tick(4); click(MailReturnButton); nextMessage(); click(MailOpenAllButton)")
+        lua.execute("tick(1); tick(4); click(MailReturnButton); click(MailOpenAllButton)")
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
         lua.execute("answerAll(); step(10)")
         self.assertEqual(log(lua), ["return 4"], "nothing more asked")
@@ -238,8 +232,7 @@ class Returning(unittest.TestCase):
     def test_a_run_started_while_a_stopped_ones_answer_is_due_is_not_confused(self):
         # The stopped run's answer is the client's to give first: the new run waits for it.
         lua = setup(PLAYERS)
-        lua.execute("tick(1); tick(4); click(MailReturnButton); nextMessage(); click(MailOpenAllButton); tick(5); "
-                    "click(MailTakeButton)")
+        lua.execute("tick(1); tick(4); click(MailReturnButton); click(MailOpenAllButton); tick(5); click(MailTakeButton)")
         self.assertEqual(log(lua), ["return 4"])
         lua.execute("answerAll()")
         self.assertEqual(log(lua), ["return 4", "money 4", "delete 4"], "Kim's mail, one place up after Joe's went")
@@ -252,12 +245,12 @@ class Returning(unittest.TestCase):
 class Taking(unittest.TestCase):
     def test_each_ticked_mail_is_emptied_then_deleted_last_first(self):
         lua = setup(PLAYERS)
-        lua.execute("chat = {}; tick(1); tick(2); tick(5); click(MailTakeButton); nextMessage()")
-        self.assertEqual(trace(lua), ["read 5", "money 5"], "the money is its last thing: read first")
+        lua.execute("chat = {}; tick(1); tick(2); tick(5); click(MailTakeButton)")
+        self.assertEqual(log(lua), ["money 5"])
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Stop")
         self.assertEqual(lua.eval("MailTakeButton:IsShown()"), None)
         lua.execute("answerAll()")
-        # The emptied auction mail is the client's to delete (auto).
+        # The emptied auction mail is the client's to delete (auto); Ann's goes meanwhile.
         self.assertEqual(log(lua), ["money 5", "delete 5", "item 2", "auto 2", "item 1", "delete 1"])
         self.assertEqual(list(lua.eval("taken").values()), ["Sword", "Ore"], "nothing a mail carries is lost")
         self.assertEqual(lua.eval("money"), 1000100)
@@ -307,7 +300,7 @@ class Taking(unittest.TestCase):
 
     def test_stop_ends_it(self):
         lua = setup(PLAYERS)
-        lua.execute("tick(1); tick(4); click(MailTakeButton); nextMessage(); click(MailOpenAllButton); answerAll()")
+        lua.execute("tick(1); tick(4); click(MailTakeButton); click(MailOpenAllButton); answerAll()")
         self.assertEqual(log(lua), ["item 4"])
         self.assertEqual(lua.eval("#inbox"), 6)
 
@@ -386,7 +379,7 @@ class Deleting(unittest.TestCase):
 class GivingUp(unittest.TestCase):
     def test_a_return_the_server_never_answers_stops_with_a_word(self):
         lua = setup(PLAYERS)
-        lua.execute("chat = {}; tick(1); tick(4); click(MailReturnButton); nextMessage(); requests = {}")
+        lua.execute("chat = {}; tick(1); tick(4); click(MailReturnButton); requests = {}")
         lua.execute("for _ = 1, 3 do step(3.1) end")
         self.assertEqual(lua.eval("MailOpenAllButton:GetText()"), "Open All")
         self.assertEqual(list(lua.eval("chat").values()),

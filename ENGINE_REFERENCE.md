@@ -76,7 +76,11 @@ Blizzard's own code answers most questions:
   a time. `CheckInbox`, `TakeInboxMoney`, `TakeInboxItem`, `TakeInboxTextItem`,
   `ReturnInboxItem`, `DeleteInboxItem` and `SendMail` each set its wait, and one made
   while it waits is dropped without a word. Every answer ends with `MAIL_FAILED`, the
-  client free again; a list comes as `MAIL_INBOX_UPDATE` alone. The wait clears only at
+  client free again: the answer's handler clears the wait just before it and does
+  nothing after it (0x4AD050), so a request made inside `MAIL_FAILED` goes out as one
+  made a frame later would, only sooner. Any answer frees the client, also the answer
+  to a request it did not wait on, while another may still be out. A list comes as
+  `MAIL_INBOX_UPDATE` alone. The wait clears only at
   an answer or as the UI reloads or the player logs out (the routine that fires
   `PLAYER_LOGOUT` resets the mail state), so a request never answered blocks the game's
   own mail buttons too until a `/reload`. Not waited on: a read (`GetInboxText` sends

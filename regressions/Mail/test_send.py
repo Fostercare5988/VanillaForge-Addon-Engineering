@@ -88,19 +88,14 @@ class Sending(unittest.TestCase):
             self.assertEqual(lua.eval("locked(cloth) and locked(ore)"), True, err)
             self.assertTrue(slots(lua).startswith("icon:Linen Cloth,icon:Copper Ore,"), err)
 
-    def test_the_next_letter_goes_the_pace_after_the_last(self):
+    def test_the_next_letter_goes_the_frame_after_the_answer(self):
         """Inside MAIL_SEND_SUCCESS the client still waits and drops a letter sent
         then; it is free at the MAIL_FAILED that ends every answer (WoW.exe 1.12.1,
-        read 2026-12-10). The next letter goes the pace after the last one
-        (2026-12-11), or at the next frame when its answer took longer."""
-        self.attach(1, 2, 3)
+        read 2026-12-10), and the next letter goes on the frame after it."""
+        self.attach(1, 2)
         form(self.lua)
-        self.lua.execute("click(SendMailMailButton); deliver(); step(0.45)")
-        self.assertEqual(self.lua.eval("#sent"), 1, "answered at once: the next waits for the pace")
-        self.lua.execute("nextMessage()")
-        self.assertEqual(self.lua.eval("#sent"), 2)
-        self.lua.execute("step(1); deliver()")
-        self.assertEqual(self.lua.eval("#sent"), 3, "answered after the pace: the next frame")
+        self.lua.execute("click(SendMailMailButton); deliver()")
+        self.assertEqual(self.lua.eval("#sent"), 2, "on the next frame, no other wait")
         self.assertEqual(self.lua.eval("droppedLetters"), 0)
 
     def test_a_failure_with_no_message_stops_too(self):

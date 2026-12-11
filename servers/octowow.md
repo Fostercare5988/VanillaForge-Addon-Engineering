@@ -115,8 +115,12 @@ Do not trust for this server:
   targeting (`C_Item.DoesItemMatchTargetEnchantingSpell`, the two events) covers
   poisons too (Bags and GearRack 1.3.0 light the weapons it fits).
 - 2026-12-11, seen in play (Mail's Open All, on an alt): with each mail read and
-  then emptied, every mail message sent the moment the answer before it came, two
-  mails were taken and then the server answered no mail request again, the game's
-  own buttons included, until a `/reload` (the client waits for its one answer:
-  ENGINE_REFERENCE, Mail requests). Unverified: the server's rule (a rate, a count
-  or the read just before a take). Mail sends one mail message every 0.5 s.
+  then emptied, each next read and take sent from inside the answer before it,
+  while the client's own delete of the emptied auction mail was still on its way,
+  two mails were taken and then the server answered no mail request again, the
+  game's own buttons included, until a `/reload` (the client waits for its one
+  answer: ENGINE_REFERENCE, Mail requests). Sent 0.5 s apart, every one went
+  through. The player's earlier mailbox addon (Mailroom, 2026-11) asked a frame
+  after each inbox update, its requests beside the client's deletes, and was fast
+  here. Unverified: the server's rule. Mail asks only while nothing else is out,
+  the client's own deletes included, a frame after each answer.
