@@ -42,6 +42,12 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
   the mails removed unread.
 * The open mail (FrameXML MailFrame.lua:263): closing it deletes a letter whose
   text was copied (`copied`) and that carries nothing.
+* The pace (seen in play 2026-12-11: a server that stops answering when mail
+  messages come too fast): `wire` holds every mail message the client sends, with
+  when it went (GetTime): reads, requests, its own deletes, lists and letters.
+  While no request or letter is out, `answerAll` and `deliverAll` run the clock on
+  to the next timer within PACE (Mail's), and stop when none is due. `load` opens
+  the mailbox a second before the test goes on: the player looks before clicking.
 * LockItem and UnlockItem fire ITEM_LOCK_CHANGED inside the call, as
   "### C_Item.LockItem(itemLocation)" documents and play showed (2026-11-17).
 * Bags of items with GUIDs, as ClassicAPI documents C_Item (GetItemGUID,
@@ -272,6 +278,9 @@ end
 -- when a mail is read); the client's answer from it (HasNewMail: the next mail
 -- time is 0); whether the client asks again as the mailbox closes (reask).
 unread, nextMail, reask, reads, texts, trace, unreadGone = 0, -1, false, 0, {}, {}, {}
+wire = {} -- every mail message the client sends: { what, GetTime() }
+local function onWire(what) wire[#wire + 1] = { what, GetTime() } end
+local function traced(entry) trace[#trace + 1] = entry; onWire(entry) end
 function HasNewMail() if nextMail == 0 then return 1 end end
 function askUnread() nextMail = unread > 0 and 0 or -86400; fire("UPDATE_PENDING_MAIL") end
 -- Reading marks the mail read at once; its text, when the client must ask for it, comes later.
@@ -281,7 +290,7 @@ function GetInboxText(i)
     if not m.read then
         reads, m.read, reask = reads + 1, 1, true
         if unread > 0 then unread = unread - 1 end
-        trace[#trace + 1] = "read " .. i
+        traced("read " .. i)
         fire("MAIL_INBOX_UPDATE")
     end
     if not m.cached and not m.bare and not m.asking then m.asking = true; texts[#texts + 1] = m end
@@ -299,7 +308,7 @@ local function ask(kind, i, ok)
     end
     clientBusy = true
     log[#log + 1] = kind .. " " .. i
-    trace[#trace + 1] = kind .. " " .. i
+    traced(kind .. " " .. i)
     requests[#requests + 1] = { kind, m, texts = textsAsked() }
 end
 function TakeInboxMoney(i) ask("money", i) end
@@ -313,6 +322,7 @@ function CheckInbox()
     if clientBusy or not mailboxOpen then return end
     if fetchedAt and GetTime() < fetchedAt + 60 then return fire("MAIL_INBOX_UPDATE") end
     fetches, fetchedAt, clientBusy = fetches + 1, GetTime(), true
+    onWire("list")
     requests[#requests + 1] = { "list", texts = textsAsked() }
 end
 -- After a take the client deletes some mail itself: an auction mail or a C.O.D.
@@ -361,7 +371,7 @@ local function respond(r)
         if i and (kind == "money" or kind == "item") and autoDeletes(kind, m) then
             requests[#requests + 1] = { "auto", m }
             log[#log + 1] = "auto " .. i
-            trace[#trace + 1] = "auto " .. i
+            traced("auto " .. i)
             fire("CLOSE_INBOX_ITEM", i)
         end
         fire("MAIL_INBOX_UPDATE")
@@ -376,7 +386,40 @@ function answer()
     respond(r)
     step(0)
 end
-function answerAll() for _ = 1, 500 do if #requests == 0 then return end; answer() end end
+-- Mail sends each read, request and letter PACE after the last mail message: the
+-- clock runs on to the next timer due within it (a stale wait that moved runs out
+-- to nothing, so stepping to it is harmless).
+PACE = 0.5
+local function nextTimer()
+    local soon
+    for _, t in ipairs(timers) do
+        if not (t.cancelled or t.box and t.box.cancelled) and t.at <= now + PACE + 0.05 and (not soon or t.at < soon) then
+            soon = t.at
+        end
+    end
+    return soon
+end
+function paceOn()
+    local due = nextTimer()
+    if not due then return end
+    step(math.max(0, due - now) + 0.000001)
+    return true
+end
+-- The clock runs on to the client's next mail message, while Mail waits for the
+-- pace: true when one went. (A wait set inside an event can end a little short by
+-- GetTime(), eventLag: Mail waits the rest, a second timer.)
+function nextMessage()
+    local n = #wire
+    for _ = 1, 10 do
+        if #wire > n then return true end
+        if not paceOn() then return false end
+    end
+end
+function answerAll()
+    for _ = 1, 2000 do
+        if #requests > 0 then answer() elseif not paceOn() then return end
+    end
+end
 function mail(m) server[#server + 1] = m; if not m.read then unread = unread + 1 end; return m end
 -- New mail goes on top, as the server keeps it.
 local function onTop(m)
@@ -477,6 +520,7 @@ function SendMail(to, subject, body)
     if clientBusy or not mailboxOpen then droppedLetters = droppedLetters + 1; return end
     clientBusy, letterOut = true, true
     sent[#sent + 1] = { to = to, subject = subject, body = body, item = GetSendMailItem(), money = sendMoney, cod = sendCOD }
+    onWire("letter")
     sendMoney, sendCOD = nil, nil
 end
 -- The letter's answer: MAIL_SEND_SUCCESS, then the client is free (MAIL_FAILED).
@@ -497,7 +541,11 @@ function refuse(err)
     fire("MAIL_FAILED")
     step(0)
 end
-function deliverAll() for _ = 1, 30 do if not letterOut then return end; deliver() end end
+function deliverAll()
+    for _ = 1, 300 do
+        if letterOut then deliver() elseif not paceOn() then return end
+    end
+end
 
 -- ClassicAPI's name completion ("## AutoComplete"): the text before the cursor
 -- starts the name, the text after it comes later in the name (cursor < 0: the end).
@@ -535,7 +583,7 @@ end
 
 def load(saved="", setup="", login=True, show=True):
     """Mail loaded over `saved` (Lua that sets MailDB); with `login` the
-    player has logged in; with `show` a mailbox is open."""
+    player has logged in; with `show` a mailbox is open, its list a second old."""
     lua = wowkit.runtime()
     lua.execute(MOCK)
     lua.execute(setup)
@@ -543,7 +591,7 @@ def load(saved="", setup="", login=True, show=True):
     if login:
         lua.execute('fire("PLAYER_LOGIN"); askUnread()')
     if show:
-        lua.execute('fire("MAIL_SHOW"); answerAll()')
+        lua.execute('fire("MAIL_SHOW"); answerAll(); step(1)')
     return lua
 
 

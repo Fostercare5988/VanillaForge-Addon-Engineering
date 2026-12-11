@@ -21,9 +21,10 @@ class Garbage(unittest.TestCase):
         lua = self.lua
         waiting(lua)
         # The server's record of a letter is not addon Lua: the last subject only.
+        # Each answer, then the pace (Inbox.lua's header) and the next letter.
         lua.execute("function SendMail(to, subject) lastSubject = subject; letterOut = true end "
-                    "click(SendMailMailButton) deliver()")
-        made = lua.eval("garbage(function() deliver() end, 5)")
+                    "click(SendMailMailButton) deliver() step(0.6)")
+        made = lua.eval("garbage(function() deliver(); step(0.6) end, 5)")
         # PickupContainerItem takes a bag and a slot: one location table a letter
         # (### C_Item.GetItemLocation), and the letter's numbered subject.
         location = lua.eval("(function() local g = bags[1][5].guid "
