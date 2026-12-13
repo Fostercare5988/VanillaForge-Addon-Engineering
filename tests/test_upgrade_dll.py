@@ -98,25 +98,13 @@ class Gaps(unittest.TestCase):
         self.assertEqual(hits, [dict(self.GAPS[0], names=["GetDefaultNamePlateSize"])])
 
     def test_the_report_puts_the_hits_first_and_lists_every_code_gap(self):
-        planned = [{"where": "WISHLIST.md:9", "text": "| `C_Timer` swallows errors | !ErrorLog | `TimerGuard` |"}]
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            upgrade.report_gaps(self.GAPS, planned, {"GetDefaultNamePlateSize", "TimerGuard"})
+            upgrade.report_gaps(self.GAPS, {"GetDefaultNamePlateSize"})
         lines = out.getvalue().splitlines()
-        self.assertEqual(lines[1], "Gaps that name an API the newer docs add (2; read these first):")
-        self.assertEqual(lines[2:4], ["  Nameplates Core.lua:202: GetDefaultNamePlateSize",
-                                      "  WISHLIST.md:9: TimerGuard"])
-        self.assertEqual(lines[5], "Every gap in the maintained addons (2; does the release do one of them?):")
-        self.assertEqual(len(lines), 8)
-
-    def test_the_wishlists_table_rows_without_the_separators(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "WISHLIST.md"
-            path.write_text("# Wishlist\n\n| Gap | Addon |\n| --- | --- |\n| No `UnequipItem` | GearRack |\n"
-                            "- not a row\n", encoding="utf-8")
-            self.assertEqual(upgrade.wishlist_gaps(path), [
-                {"where": "WISHLIST.md:3", "text": "| Gap | Addon |"},
-                {"where": "WISHLIST.md:5", "text": "| No `UnequipItem` | GearRack |"}])
-            self.assertEqual(upgrade.wishlist_gaps(Path(tmp) / "missing.md"), [])
+        self.assertEqual(lines[1], "Gaps that name an API the newer docs add (1; read these first):")
+        self.assertEqual(lines[2], "  Nameplates Core.lua:202: GetDefaultNamePlateSize")
+        self.assertEqual(lines[4], "Every gap in the maintained addons (2; does the release do one of them?):")
+        self.assertEqual(len(lines), 7)
 
 
 if __name__ == "__main__":

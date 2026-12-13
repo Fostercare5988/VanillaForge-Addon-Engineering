@@ -228,8 +228,9 @@ below, in this order, and write the answers in `.private/audit-<Addon>-<date>.md
    Our own version of it goes, and so does a cache of a value that can be read.
    Add each new find to [tools/replacements.json](tools/replacements.json). Ask
    it of every `-- GAP:` the hole finder lists: a gap a DLL now covers is deleted;
-   one still open has a request drafted in `.private/rebuild/GAP-DRAFTS.md`, and
-   the report names the drafts not yet posted (posting is the user's call).
+   one still open stays marked until a release covers it (`upgrade_dll.py` names
+   it). We write no requests or issues to the DLL maintainers (user's order,
+   2026-12-13).
 4. **What reaches into another addon?** Globals read across addons, aliases,
    shared tables. Make each connection visible and narrow, or remove it.
 5. **What is old or stale?** Code for other clients or missing libraries,
@@ -320,6 +321,8 @@ take away something players rely on.
 ## 7. Keeping VanillaForge lean
 
 - One fact lives in one place. Improve an existing entry before adding one.
+- Local working files do not pile up: an addon's audit replaces its last one,
+  and a finished spec's lasting decisions move into the addon's `CLAUDE.md`.
 - DLL versions live only in UPSTREAM_VERSIONS.json, always the latest release.
   Addons check that a DLL is loaded in code (a guard file), never its version,
   and their TOC (no `## Dependencies: !!!ClassicAPI`: the tooltip shows it), README
@@ -334,19 +337,22 @@ take away something players rely on.
 - Facts about one server belong in its profile. A new server starts from
   [servers/TEMPLATE.md](servers/TEMPLATE.md).
 
-## 8. A rebuild from scratch
+## 8. A new addon
 
-The maintained addons were written new, one at a time, from 2026-11-15; the
-last was released on 2026-11-30. A new addon follows these rules too.
-The plan, its status board and each addon's handoff are local, in
-`.private/rebuild/`. Sections 1 and 2 stay in force; these rules are added, and
-win where they disagree:
+The maintained addons were written new, one at a time, from 2026-11-15 to
+2026-11-30. What lasts of that work (the user's answers, what was dropped and
+why, the server facts) is in each addon's `CLAUDE.md`; the plan and the
+handoffs are archived in `.private/archive/rebuild-2026-12-13.zip`. A new addon,
+or one written again from scratch, follows these rules. Sections 1 and 2 stay
+in force; these rules are added, and win where they disagree:
 
 1. **Empty folder.** The old code is read for what the addon does and for the
-   server facts it found. No line is copied; a modern reference addon informs
-   the design the same way.
+   server facts it found; no line of it is copied. A modern addon that does the
+   job is the design to build towards, and its code may be ported (§2).
 2. **Spec before code.** Nothing is built until the kept and dropped lists are
-   approved. Only what is turned on in the saved settings is kept.
+   approved. Only what is turned on in the saved settings is kept. The spec is
+   a local file in `.private/`; at the release its lasting decisions move into
+   the addon's `CLAUDE.md`, and the spec goes.
 3. **A DLL first, with proof.** The spec maps every job to a DLL call or event
    and names its doc heading.
 4. **A job no DLL does** is dropped, or is one small function marked
@@ -358,8 +364,8 @@ win where they disagree:
    narrow public functions.
 6. **The import is part of the spec.** The spec lists everything the player
    built or placed that the new addon carries over, and how; the one-off import
-   script is written and tested with the build and run with `--dry-run` on a
-   copy of the real saved files. Nothing the player placed by hand is left out
+   script is written with the build and run with `--dry-run` on a copy of the
+   real saved files. Nothing the player placed by hand is left out
    without asking.
 7. **Switch-over:** back up `WTF\Account`, copy a folder's git-ignored files
    (CLAUDE.md) before removing it or its worktree (`git worktree remove` deletes

@@ -12,12 +12,13 @@ removed, and what it means for the maintained addons:
   answer differently under an unchanged heading: NamPower 5.0 did that to about
   25 of them (2026-12-04);
 - the gaps it may close: every `-- GAP:` (a job we do because no DLL did it), the
-  ones that name an API the release adds first, and the planned gaps of the
-  rebuild's wishlist (.private/rebuild/WISHLIST.md) the same way. A gap a release
-  covers is deleted (VANILLAFORGE.md section 8 rule 4);
+  ones that name an API the release adds first. A gap a release covers is
+  deleted (VANILLAFORGE.md section 8 rule 4);
 - the replacement-rule leads.
 
-The full doc diff goes to .private/upgrade-<component>-<old>-<new>.diff.
+The full doc diff goes to .private/upgrade-<component>.diff (--next:
+upgrade-<component>-next.diff), in place of the last one: the header of the
+report says which versions it compares.
 
 --pin also writes the release into UPSTREAM_VERSIONS.json, the only file that
 names a DLL version. What remains is the real work: the reference, the rules in
@@ -147,15 +148,6 @@ def addon_uses(addons, names):
 
 # What the addons want ------------------------------------------------------------
 
-def wishlist_gaps(path=PRIVATE / "rebuild" / "WISHLIST.md"):
-    """The wishlist's table rows (planned gaps too), when the file is there."""
-    if not path.is_file():
-        return []
-    return [{"where": f"{path.name}:{number}", "text": line.strip()}
-            for number, line in enumerate(path.read_text("utf-8").splitlines(), 1)
-            if line.startswith("| ") and not re.match(r"^\|[\s|:-]+\|$", line.strip())]
-
-
 def gap_hits(gaps, added):
     """The gaps whose text names something the release adds."""
     hits = []
@@ -166,10 +158,10 @@ def gap_hits(gaps, added):
     return hits
 
 
-def report_gaps(gaps, planned, added):
+def report_gaps(gaps, added):
     """The gaps against what the newer docs add: the ones that name an added API
     first, then every gap in the code, to read beside the new headings."""
-    hits = gap_hits(gaps + planned, added)
+    hits = gap_hits(gaps, added)
     print(f"\nGaps that name an API the newer docs add ({len(hits)}; read these first):")
     for hit in hits:
         print(f"  {hit['where']}: {', '.join(hit['names'])}")
@@ -187,8 +179,7 @@ def report_addons(folders, changed, added):
     for name, addon, where in uses:
         print(f"  {name}: {addon} {', '.join(where[:3])}{' ...' if len(where) > 3 else ''}")
     if added:
-        report_gaps([dict(gap, where=f"{a.name} {gap['where']}") for a in addons for gap in gaps(a)],
-                    wishlist_gaps(), added)
+        report_gaps([dict(gap, where=f"{a.name} {gap['where']}") for a in addons for gap in gaps(a)], added)
     leads = {}
     for addon in addons:
         for hit in replacements(addon):
@@ -260,7 +251,7 @@ def main(argv=None):
                       git(folder, "log", "--format=%h %s", f"{entry['commit']}..{commit}")).strip())
         PRIVATE.mkdir(exist_ok=True)
         changed, added = report_docs(args.component, folder, entry["commit"], commit, notes,
-                                     PRIVATE / f"upgrade-{args.component}-{entry['version']}-{label}.diff")
+                                     PRIVATE / f"upgrade-{args.component}{'-next' if args.next else ''}.diff")
     if args.pin and is_new(entry, release):
         entry.update(version=release["version"], commit=commit, sha256=release["sha256"])
         CONFIG.write_text(json.dumps(config, indent=2) + "\n", "utf-8")
