@@ -219,6 +219,13 @@
       "source": "ClassicAPI docs/api/Frame.md (SetModernScriptArgs)"
     },
     {
+      "id": "this-global",
+      "pattern": "(?m)(?<![\\w.:])this\\b(?=\\s*(?:[.:][A-Za-z_]|[)\\];]|[=~]=|$))",
+      "finding": "A handler reads the 1.12 global this: a global read each time, and the 2006 form of what modern code names self.",
+      "better": "Positional arguments: function(self, event, ...) for OnEvent and function(self, ...) for the rest, in Lua and in XML bodies; ClassicAPI turns them on by default. Move a file at a time; this stays only where a stock 1.12 function reads it (MoneyFrame_SetType).",
+      "source": "ClassicAPI docs/api/Frame.md#setmodernscriptargsenable--getmodernscriptargs (Default ON); VANILLAFORGE.md section 1"
+    },
+    {
       "id": "superwow-spellinfo",
       "pattern": "(?<![\\w.])SpellInfo\\s*\\(",
       "finding": "SuperWoW's SpellInfo(spellID).",

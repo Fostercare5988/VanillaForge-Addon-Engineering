@@ -596,5 +596,37 @@ class AnsweredLeads2026_12_05(unittest.TestCase):
         self.assertEqual(leads["visibility-polled"], ["Look.lua:1"])
 
 
+class RuleShapes2026_12_13(unittest.TestCase):
+    """VanillaForge's audit, 2026-12-13: ClassicAPI passes positional handler
+    arguments by default, and the rebuilt addons still read the 1.12 global
+    `this` (257 reads in 16 addons). Prose that says "this" is no lead."""
+
+    def leads(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\n" + "\n".join(files) + "\n"}))
+            return {x["id"]: x for x in HOLES.replacements(HOLES.Addon(root / "Toy"))}
+
+    def test_quiet_on_self_and_on_prose(self):
+        leads = self.leads({"Page.lua":
+            'b:SetScript("OnClick", function(self, button) self:Hide() end)\n'
+            'Check(row, "Show this bar.")\n'
+            'Slider(row, "Power gained, smaller than this, does not show.")\n'
+            'local thisFrame = f\n'
+            'local v = t.this\n'
+            '-- this:Hide() in a comment\n'})
+        self.assertNotIn("this-global", leads)
+
+    def test_reads_of_the_global_hit(self):
+        leads = self.leads({"Old.lua":
+            'b:SetScript("OnClick", function() this:Hide() end)\n'
+            'local v = this.value\n'
+            'local b = this\n'
+            'if this == f then end\n'
+            'Tip(this)\n'})
+        self.assertEqual(leads["this-global"]["hits"], 5)
+        self.assertEqual(leads["this-global"]["where"], ["Old.lua:1", "Old.lua:2", "Old.lua:3"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -88,15 +88,26 @@ Lua is 5.0 with ClassicAPI's 5.1 backports: `#t`, `...`, `select`, `%`,
 `string.match`/`gmatch`, string methods, `table.wipe`. Write them, never the 5.0
 forms they replace: `%` not `mod`, `gmatch` not `gfind`, `#s` not `string.len`,
 `...` not `unpack(arg)` (linter rule A4). `#` is not `table.getn`; leave
-`table.getn` where code relies on it. Handlers always get `this`, `event` and
-`arg1`...; positional `(self, event, ...)` arguments usually work too. Follow
-the addon's existing convention. Details: ClassicAPI's `docs/api/Lua.md`.
+`table.getn` where code relies on it. Handlers get positional arguments,
+`(self, event, ...)` for OnEvent and `(self, ...)` for the rest, in Lua and in
+XML bodies: ClassicAPI turns them on by default (`docs/api/Frame.md`,
+`SetModernScriptArgs`; no installed addon turns them off, 2026-12-13). The
+`this` and `arg1`... globals are the 1.12 forms they replace: new code reads
+`self` and named arguments, and an addon still on `this` moves a file at a
+time (hole finder `this-global`). `this` stays only where a stock 1.12
+function reads it (`MoneyFrame_SetType`). Details: ClassicAPI's
+`docs/api/Lua.md`.
 
 ## 2. How the addons are written
 
 - **Use the DLLs.** Structured events, GUIDs and the `C_` APIs beat tooltip
   scraping, combat-log text parsing, name matching, target swapping and polling.
-  Pick the provider by verified behaviour and cost, not by habit.
+  Pick the provider by verified behaviour and cost, not by habit. ClassicAPI's
+  always-loaded Lua library counts as the DLL too: retail's `Mixin`, frame and
+  object pools, `ScrollBox` and `DataProvider`, `MenuUtil`, `EventRegistry`,
+  `CallbackRegistryMixin` and `FormattingUtil` (its README, "Bundled addon";
+  the code is `src/embed/AddOns/!!!ClassicAPI/` in its checkout). A hand-made
+  pool, list or menu is a question, as a hand-made API call is.
 - **Start from a modern addon, not the 2006 one.** ClassicAPI aims to run
   Classic Era addons "with little or no change" (its README), so a modern addon
   that does the job is the design to build towards, and its code may be ported
@@ -212,11 +223,13 @@ below, in this order, and write the answers in `.private/audit-<Addon>-<date>.md
    ranks of one spell)?
 2. **What is unused?** Files, functions, images, options no character turns on,
    saved settings no code reads.
-3. **What does a DLL, or the game itself, do or keep now?** Search the docs and the
-   FrameXML for the job, not just the name. Our own version of it goes, and so
-   does a cache of a value that can be read.
+3. **What does a DLL, or the game itself, do or keep now?** Search the docs, the
+   FrameXML and ClassicAPI's Lua library (§2) for the job, not just the name.
+   Our own version of it goes, and so does a cache of a value that can be read.
    Add each new find to [tools/replacements.json](tools/replacements.json). Ask
-   it of every `-- GAP:` the hole finder lists: a gap a DLL now covers is deleted.
+   it of every `-- GAP:` the hole finder lists: a gap a DLL now covers is deleted;
+   one still open has a request drafted in `.private/rebuild/GAP-DRAFTS.md`, and
+   the report names the drafts not yet posted (posting is the user's call).
 4. **What reaches into another addon?** Globals read across addons, aliases,
    shared tables. Make each connection visible and narrow, or remove it.
 5. **What is old or stale?** Code for other clients or missing libraries,
@@ -325,7 +338,8 @@ take away something players rely on.
 
 ## 8. A rebuild from scratch
 
-The maintained addons are being written new, one at a time (since 2026-11-15).
+The maintained addons were written new, one at a time, from 2026-11-15; the
+last was released on 2026-11-30. A new addon follows these rules too.
 The plan, its status board and each addon's handoff are local, in
 `.private/rebuild/`. Sections 1 and 2 stay in force; these rules are added, and
 win where they disagree:
@@ -367,5 +381,5 @@ win where they disagree:
 
 Measured at the first checkpoint (2026-11-17): Tweaks' four rebuilds
 are 3,750 lines against 7,844 and make 1.27 KB/s of garbage against 5.66
-(0.39 ms/s of CPU against 1.59). The rebuild goes on, in the order of `/lag`'s
+(0.39 ms/s of CPU against 1.59). The rest followed in the order of `/lag`'s
 costs.
