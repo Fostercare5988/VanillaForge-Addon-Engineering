@@ -289,6 +289,16 @@ class Finding(unittest.TestCase):
         self.assertEqual(lua.eval("cvars.targetNearestDistance"), "41")  # your own Tab is unchanged
         self.assertIsNone(lua.eval("targetGUID"))
 
+    def test_the_unitxp_cycle_looks_as_far_as_the_plates_and_tab(self):
+        """UnitXP 94 gave its cycle a range; without one it stops at 41 yards and an
+        enemy in sight at 60 waited for the Tab look."""
+        lua = load(SAVED, setup="partySize = 1; cvars.targetNearestDistance = '41'")
+        lua.execute(f"unit('{MATE}', {{ name = 'Mate', player = true, inGroup = true }}); enter('Blood Ring', true);"
+                    f" enemy('{FOE}', {{ name = 'Hunt', yards = 60 }}); step(1)")
+        self.assertEqual(lua.eval("__addon_ns.Track.list[1].name"), "Hunt")
+        self.assertIn("id Hunt via cycle", lua.eval("table.concat(AutoPVPDB.arenaLog[1].log, '|')"))
+        self.assertEqual(lua.eval("cycleRanges[1]"), 80)
+
     def test_a_player_whose_name_has_not_arrived_is_looked_at_again(self):
         """2026-11-30: a teammate saw a paladin AutoArena never listed. A plate or an
         event can name a player before the client has his name ("Unknown"); he

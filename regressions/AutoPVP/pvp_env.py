@@ -203,8 +203,12 @@ function UnitIsFeignDeath(u) local x = d(u); return x and x.feign and true or fa
 function UnitIsGhost(u) local x = d(u); if x and x.ghost then return 1 end end
 function UnitIsVisible(u) local x = d(u); if x and x.visible then return 1 end end
 function UnitIsAFK() return afk end
-function UnitInRaid(u) local x = d(u); if x and x.inGroup and x ~= me and raid then return 1 end end
-function UnitInParty(u) local x = d(u); if x and x.inGroup and x ~= me then return 1 end end
+-- ClassicAPI PartyInfo.md "UnitInAnyGroup": your party or raid; you are in it while you have a group.
+function UnitInAnyGroup(u)
+    local x = d(u)
+    if x == me then return IsInGroup() end
+    return x ~= nil and x.inGroup == true
+end
 function UnitTokenFromName(name)
     for g, x in pairs(units) do
         if x.name == name and (x.visible or x.inGroup) then
@@ -304,12 +308,18 @@ end
 targetGUID, focusGUID = nil, nil
 function setTarget(g) targetGUID = g; tokens.target = g; fire("PLAYER_TARGET_CHANGED") end
 -- UnitXP (README ### Units): "inSight" answers false for a unit marked blocked; the
--- enemy cycle moves your target.
+-- enemy cycle moves your target, within the range it is given (### Targeting:
+-- UXP_TargetFarRange, 41 yards, without one). cycleRanges lists the range of each call.
+cycleRanges = {}
 function UnitXP(u, what, other)
     if u == "inSight" then local x = d(other); if x then return not x.blocked end return nil end
     assert(u == "target" and what == "nextEnemyInCycle")
+    local range = other or 41
+    cycleRanges[#cycleRanges + 1] = range
     for g, x in pairs(units) do
-        if x.enemy and x.player and x.visible and not x.cycled and not x.gated then x.cycled = true; setTarget(g); return true end
+        if x.enemy and x.player and x.visible and not x.cycled and not x.gated and (x.yards or 20) <= range then
+            x.cycled = true; setTarget(g); return true
+        end
     end
     return false
 end
