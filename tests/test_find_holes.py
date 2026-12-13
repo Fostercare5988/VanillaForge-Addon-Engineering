@@ -100,6 +100,21 @@ class FindHoles(unittest.TestCase):
         names = [l["name"] for l in HOLES.leaks(self.owner, set())]
         self.assertEqual(names, ["_tick", "leak"])
 
+    def test_a_dll_function_the_addon_replaces_is_no_leak(self):
+        """ErrorLog's profiler replaces ClassicAPI's hooksecurefunc on purpose."""
+        docs = self.root / "upstream"
+        write(docs, {"Hooks.md": "## `hooksecurefunc(name, callback)` / `hooksecurefunc(table, name, callback)`\n\n"
+                                 "Text that shows `leak(x)`.\n"})
+        old, HOLES.UPSTREAM = HOLES.UPSTREAM, docs
+        try:
+            names = HOLES.documented_globals()
+        finally:
+            HOLES.UPSTREAM = old
+        self.assertEqual(names, {"hooksecurefunc"})
+        write(self.root / "Owner", {"Owner.lua": "hooksecurefunc = function() end\nleak = 1\n"})
+        owner = HOLES.Addon(self.root / "Owner")
+        self.assertEqual([l["name"] for l in HOLES.leaks(owner, names)], ["leak"])
+
     def test_unused_files(self):
         found = {f["file"]: f["why"] for f in HOLES.unused_files(self.owner)}
         self.assertIn("Unloaded.lua", found)

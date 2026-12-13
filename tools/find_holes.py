@@ -418,6 +418,22 @@ def connections(addon, everyone, game):
     return links
 
 
+# A DLL's own global function has a doc heading: "## `hooksecurefunc(name, callback)`".
+HEADING_FUNCTION = re.compile(r"`([A-Za-z_]\w*)\(")
+
+
+def documented_globals():
+    """The global functions the DLL docs give a heading: the DLLs' own, as the
+    game's are. An addon that sets one replaces it (ErrorLog's profiler times
+    every hooksecurefunc hook, Hooks.md); that is no leak."""
+    names = set()
+    for path in UPSTREAM.rglob("*.md"):
+        for line in path.read_text("utf-8", "replace").splitlines():
+            if line.startswith("#"):
+                names |= set(HEADING_FUNCTION.findall(line))
+    return names
+
+
 def leaks(addon, game):
     """Lowercase globals the addon creates by assigning without 'local'. Any
     other addon can overwrite them, and they overwrite other addons' too."""
@@ -920,7 +936,7 @@ def main(argv=None):
         "replacements": replacements(addon),
         "gaps": gaps(addon),
         "connections": connections(addon, everyone, game),
-        "leaks": leaks(addon, game),
+        "leaks": leaks(addon, game | documented_globals()),
         "ghosts": ghosts(addon, everyone, game, docs, wotlk),
         "stale_notes": stale_notes(addon, doc_text()),
         "version_drift": version_drift(addon),
