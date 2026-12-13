@@ -107,5 +107,20 @@ class Gaps(unittest.TestCase):
         self.assertEqual(len(lines), 7)
 
 
+class DocDiff(unittest.TestCase):
+    def test_a_new_diff_replaces_the_last_one_of_its_kind(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name in ("upgrade-classicapi-1.24.5-1.25.2.diff", "upgrade-classicapi-1.25.2-next.diff",
+                         "upgrade-nampower-5.0.1-5.0.2.diff"):
+                (folder / name).write_text("", "utf-8")
+            path = upgrade.diff_file(folder, "classicapi", "1.25.2", "1.25.5")
+            self.assertEqual(path, folder / "upgrade-classicapi-1.25.2-1.25.5.diff")
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), [
+                "upgrade-classicapi-1.25.2-next.diff", "upgrade-nampower-5.0.1-5.0.2.diff"])
+            upgrade.diff_file(folder, "classicapi", "1.25.2", "next")
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["upgrade-nampower-5.0.1-5.0.2.diff"])
+
+
 if __name__ == "__main__":
     unittest.main()

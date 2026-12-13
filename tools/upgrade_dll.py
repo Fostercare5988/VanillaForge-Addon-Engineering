@@ -16,9 +16,8 @@ removed, and what it means for the maintained addons:
   deleted (VANILLAFORGE.md section 8 rule 4);
 - the replacement-rule leads.
 
-The full doc diff goes to .private/upgrade-<component>.diff (--next:
-upgrade-<component>-next.diff), in place of the last one: the header of the
-report says which versions it compares.
+The full doc diff goes to .private/upgrade-<component>-<old>-<new>.diff, in
+place of the component's last one (--next keeps its own, <old>-next).
 
 --pin also writes the release into UPSTREAM_VERSIONS.json, the only file that
 names a DLL version. What remains is the real work: the reference, the rules in
@@ -189,6 +188,15 @@ def report_addons(folders, changed, added):
         print("\n    ".join(["  " + rule] + hits))
 
 
+def diff_file(folder, component, old, label):
+    """Where the doc diff goes. It replaces the component's last one of its kind
+    (a release's, or --next's), so the diffs do not pile up."""
+    for path in folder.glob(f"upgrade-{component}-*.diff"):
+        if path.name.endswith("-next.diff") == (label == "next"):
+            path.unlink()
+    return folder / f"upgrade-{component}-{old}-{label}.diff"
+
+
 def report_docs(name, folder, old, new, notes, diff_path):
     """Print what the docs changed; (changed, added) names for the addons. The changed
     pages are read as one text, so a section that moved to another page is no change."""
@@ -251,7 +259,7 @@ def main(argv=None):
                       git(folder, "log", "--format=%h %s", f"{entry['commit']}..{commit}")).strip())
         PRIVATE.mkdir(exist_ok=True)
         changed, added = report_docs(args.component, folder, entry["commit"], commit, notes,
-                                     PRIVATE / f"upgrade-{args.component}{'-next' if args.next else ''}.diff")
+                                     diff_file(PRIVATE, args.component, entry["version"], label))
     if args.pin and is_new(entry, release):
         entry.update(version=release["version"], commit=commit, sha256=release["sha256"])
         CONFIG.write_text(json.dumps(config, indent=2) + "\n", "utf-8")
