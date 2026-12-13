@@ -72,6 +72,14 @@ class Attach(unittest.TestCase):
         self.lua.execute("for _, w in ipairs(widgets) do if w.parent == SendMailFrame and w.id == 5 then run(w, 'OnReceiveDrag') end end")
         self.assertTrue(slots(self.lua).startswith("icon:Copper Ore,icon:Linen Cloth,"))
 
+    def test_an_item_picked_up_before_the_mailbox_opened_is_attached(self):
+        """Mail 1.0.0: the last bag pick-up was kept only while the mailbox was
+        open, so an item already on the cursor was dropped instead."""
+        self.lua.execute("fire('MAIL_CLOSED'); PickupContainerItem(0, 2); fire('MAIL_SHOW'); "
+                         "MailFrameTab_OnClick(2); run(SendMailScrollChildFrame, 'OnMouseUp')")
+        self.assertTrue(slots(self.lua).startswith("icon:Copper Ore,"))
+        self.assertEqual(self.lua.eval("cursor"), None)
+
     def test_a_right_click_on_a_slot_takes_the_item_off_whatever_the_cursor_holds(self):
         """Seen in play 2026-11-17: right-clicking an attached item did nothing."""
         self.lua.execute("rightClickBag(0, 1); rightClickBag(0, 2); give(3, 1, 'Held', 1); PickupContainerItem(3, 1)")

@@ -52,8 +52,8 @@ Mail 1.0.0 (2026-11-17), built from scratch. It is loaded from its TOC with
 * Bags of items with GUIDs, as ClassicAPI documents C_Item (GetItemGUID,
   GetItemLocation, IsItemGUIDInInventory, GetItemID, GetItemIcon,
   GetStackCount, LockItem, UnlockItem, IsLocked, IsBound, GetItemData); a locked item cannot
-  be picked up; GetCursorInfo gives "item", itemID. The client's one send
-  slot refuses a soulbound item.
+  be picked up; GetCursorInfo gives "item", itemID, and C_Cursor.GetCursorItem
+  the item's bag and slot. The client's one send slot refuses a soulbound item.
 * `hooksecurefunc` runs the hook after the original ("## Hooks").
 
 Not modelled: drawing and layout (the slot rows and the letter are seen in
@@ -460,6 +460,12 @@ end
 function ClearCursor() if cursor then locks[cursor] = nil; cursor = nil end end
 function CursorHasItem() return cursor and 1 or nil end
 function GetCursorInfo() local it = cursor and itemAt(cursor); if it then return "item", it.id, "link" end end
+-- An ItemLocation for an item picked up from a bag (ClassicAPI Cursor.md, "C_Cursor.GetCursorItem()").
+C_Cursor = { GetCursorItem = function()
+    if not cursor then return end
+    local _, b, s = itemAt(cursor)
+    if b then return { bagID = b, slotIndex = s, IsBagAndSlot = function() return true end } end
+end }
 used = {}
 function UseContainerItem(b, s) used[#used + 1] = b .. ":" .. s end
 function ContainerFrameItemButton_OnClick(button)
