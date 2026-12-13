@@ -22,15 +22,12 @@
 A spell's name, icon and tooltip in game (`GetSpellInfo`, auras, the combat log) come
 from the client's own tables, `DBFilesClient\Spell.dbc` and the rest. OctoWoW ships its
 own in patch-4 and patch-5 (2026.12.04: 30,790 spells), and a later patch archive with
-the same table replaces it whole (ENGINE_REFERENCE, Data archives).
-2026-12-13: this client's patch-O.mpq is "Twow Raid Visuals" 1.4.18 (its Patch.toc), a
-Turtle WoW visuals mod built on Turtle's 1.18.0 tables, not named on octowow.st's home
-page or change list. It replaces Spell.dbc, SpellIcon.dbc, three spell-visual tables,
-CreatureModelData.dbc and SoundEntries.dbc, so the client lacks OctoWoW's spells
-70000-72734, all 2,735 of them (creature, item and effect spells: no talent, spellbook
-line or enchantment uses one), and has Turtle's data for a few more (War Stomp 20549 can
-be used in druid forms by OctoWoW's table, not by Turtle's; 96 descriptions). While it
-is installed, a `/run` that finds no spell for an ID proves nothing: check the database.
+the same table replaces it whole (ENGINE_REFERENCE, Data archives). Until 2026-12-13 a
+patch-O.mpq did: "Twow Raid Visuals" 1.4.18, a Turtle WoW visuals mod built on Turtle's
+1.18.0 tables (its Patch.toc). It hid OctoWoW's spells 70000-72734, all 2,735 of them,
+and gave a few others Turtle's data (War Stomp 20549 not in druid forms). The player
+deleted it that day. While a mod with its own Spell.dbc is installed, a `/run` that finds
+no spell for an ID proves nothing: check the database.
 
 Do not trust for this server:
 
