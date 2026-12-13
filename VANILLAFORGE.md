@@ -76,10 +76,12 @@ Rules, in order of importance:
    that is in no DLL doc, not in the client and not the addon's own is an
    error (rules K1 and K2, `tools/known_api.py`). It proves the name, not the
    arguments.
-5. **Treat the DLLs as installed.** Do not inspect, hash or verify them or the
-   client installation; the user says when one changes. Extracting FrameXML is
-   fine, and so is reading config and log files when the user asks for help
-   with performance or graphics.
+5. **Treat the DLLs as installed.** Do not inspect, hash or verify them, nor
+   verify the client installation; the user says when one changes. Reading the
+   client is fine: extracting FrameXML, reading WoW.exe for what the engine
+   does (read only, never patched; the user's word, 2026-12-13), and reading
+   config and log files when the user asks for help with performance or
+   graphics.
 
 The client and the server are English only: no localization, locale tables or
 `GetLocale()` branches. Modernizing an addon removes its locale layer.
