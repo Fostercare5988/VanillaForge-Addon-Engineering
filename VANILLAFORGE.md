@@ -319,6 +319,7 @@ take away something players rely on.
 | DLL versions; is there a newer release? | [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json), `python -B tools/upgrade_dll.py --check` |
 | Patch addon files safely | [tools/addon_edit.py](tools/addon_edit.py) |
 | Take a new DLL release | `python -B tools/upgrade_dll.py [component] [--pin]`: what changed, where the addons use it, the pin, leads in every addon, and every `-- GAP:` beside the new headings (first the ones that name an API the release adds). `--next` reads the unreleased branch: what the next release brings, before a spec counts on a gap |
+| Take a new client revision | `python -B tools/extract_framexml.py --client "<client>" --all` names the FrameXML files the revision added, changed and dropped, and brings the linter's copy up to date; the revision, WoW.exe's build label and the facts that changed go in the server profile |
 
 ## 7. Keeping VanillaForge lean
 

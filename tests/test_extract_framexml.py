@@ -65,6 +65,37 @@ class ExtractFrameXMLTests(unittest.TestCase):
         self.assertEqual(record["files"][UNIT]["archive"], "patch-4.mpq")
         self.assertNotIn("sha256", json.dumps(record))
 
+    def test_archives_follow_the_clients_priority(self):
+        # ENGINE_REFERENCE, Data archives: every patch-?.MPQ, by name with case
+        # ignored, over patch.MPQ and the base archives; base.MPQ is never opened.
+        only_base = "Interface\\FrameXML\\OnlyInBase.lua"
+        with self.archives({"base.MPQ": {only_base: b"unread"}, "interface.MPQ": {UNIT: b"base", BUFF: b"base"},
+                            "patch.MPQ": {UNIT: b"patch"}, "patch-9.mpq": {UNIT: b"nine", BUFF: b"nine"},
+                            "patch-a.mpq": {UNIT: b"a"}, "patch-B.MPQ": {UNIT: b"B"}}):
+            code, _, _ = self.run_main("--file", UNIT, "--file", BUFF, "--file", only_base)
+        self.assertEqual(code, 1)
+        record = json.loads((self.output / "sources.json").read_text("utf-8"))
+        self.assertEqual(record["files"][UNIT]["archive"], "patch-B.MPQ")
+        self.assertEqual(record["files"][BUFF]["archive"], "patch-9.mpq")
+        self.assertEqual(record["missing"], [only_base])
+
+    def test_a_new_extraction_names_its_changes_and_drops_what_the_client_lost(self):
+        toc, added = "Interface\\FrameXML\\FrameXML.toc", "Interface\\FrameXML\\New.lua"
+        with self.archives({"interface.MPQ": {toc: b"UnitFrame.lua\nBuffFrame.lua\n", UNIT: b"old", BUFF: b"x"}}):
+            self.run_main("--all")
+        with self.archives({"interface.MPQ": {toc: b"UnitFrame.lua\nNew.lua\n", UNIT: b"new", added: b"x"}}):
+            code, out, _ = self.run_main("--all")
+        self.assertEqual(code, 0)
+        record = json.loads((self.output / "sources.json").read_text("utf-8"))
+        self.assertEqual(record["changes"], {"new": [added], "changed": [toc, UNIT], "removed": [BUFF]})
+        self.assertFalse((self.output / "Interface" / "FrameXML" / "BuffFrame.lua").exists())
+        self.assertIn("removed: " + BUFF, out)
+        # An archive that cannot be read hides what the client loads: nothing is deleted.
+        with self.archives({"interface.MPQ": {toc: b"New.lua\n", added: b"x"}, "patch.MPQ": None}):
+            code, _, _ = self.run_main("--all")
+        self.assertEqual(code, 1)
+        self.assertTrue((self.output / "Interface" / "FrameXML" / "UnitFrame.lua").exists())
+
     def test_missing_files_and_damaged_archives_fail_but_keep_other_archives(self):
         with self.archives({"interface.MPQ": {UNIT: b"x"}, "patch.MPQ": None}):
             code, out, _ = self.run_main("--file", UNIT, "--file", "Interface/FrameXML/BuffFrame.lua")

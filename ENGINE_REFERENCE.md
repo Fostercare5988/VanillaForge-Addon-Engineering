@@ -52,6 +52,13 @@ Blizzard's own code answers most questions:
 `python -B tools/extract_framexml.py --client "<client>" --all`, then search
 `.private/framexml/`.
 
+- **Data archives** (WoW.exe 1.12.1, 0x403740, read 2026-12-13): the client ranks its
+  archives, lowest first: `dbc`, `speech`, `fonts`, `interface`, `misc`, `sound`, `wmo`,
+  `terrain`, `texture` and `model.MPQ`, then `patch.MPQ`, then every `patch-?.MPQ` in
+  `Data` by name with case ignored. A file is read from the highest-ranked archive that
+  has it, so a later patch replaces a whole file of an earlier one, a FrameXML file or a
+  client table (`DBFilesClient\Spell.dbc`) alike. `base.MPQ` and `backup.MPQ` are never
+  opened. `tools/extract_framexml.py` reads them in this order.
 - **Cooldown sweeps of the 1.12 Model:** `CooldownFrame_SetTimer` restarts the animation
   on every call, also with the same times. Call it when the spell or its times change,
   not on every aura event. Its disabled path only hides the Model; a 1.12 Model has no

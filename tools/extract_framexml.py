@@ -21,13 +21,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Data archive load order; a later archive overrides an earlier one.
-MPQ_ORDER = [
-    'base.MPQ', 'dbc.MPQ', 'fonts.MPQ', 'interface.MPQ', 'misc.MPQ',
-    'model.MPQ', 'sound.MPQ', 'speech.MPQ', 'terrain.MPQ', 'texture.MPQ', 'wmo.MPQ',
-    'patch.MPQ', 'patch-1.mpq', 'patch-2.mpq', 'patch-3.mpq', 'patch-4.mpq',
-    'patch-5.mpq', 'patch-O.mpq', 'patch-Y.MPQ'
-]
+# The base archives the client opens, lowest priority first (ENGINE_REFERENCE,
+# Data archives); archive_order() puts the patches above them.
+BASE_ARCHIVES = ['dbc.MPQ', 'speech.MPQ', 'fonts.MPQ', 'interface.MPQ', 'misc.MPQ',
+                 'sound.MPQ', 'wmo.MPQ', 'terrain.MPQ', 'texture.MPQ', 'model.MPQ']
 
 class MPQArchive:
     """Self-contained standard-library MPQ reader for WoW 1.12.1 archives."""
@@ -221,6 +218,18 @@ def client_file(root: Path, filename: str) -> Path:
     return next((path for path in root.iterdir() if path.name.casefold() == filename.casefold()), expected)
 
 
+def archive_order(data_dir: Path) -> list[Path]:
+    """The archives the client opens, lowest priority first, so a later one
+    overrides an earlier one: the base archives, patch.MPQ, then every
+    patch-?.MPQ by name with case ignored (ENGINE_REFERENCE, Data archives)."""
+    if not data_dir.is_dir():
+        return []
+    patches = sorted((path for path in data_dir.iterdir() if re.fullmatch(r"patch-.\.mpq", path.name, re.I)),
+                     key=lambda path: path.name.lower())
+    named = [client_file(data_dir, name) for name in BASE_ARCHIVES + ["patch.MPQ"]]
+    return [path for path in named + patches if path.is_file()]
+
+
 DEFAULT_OUTPUT = ROOT / ".private" / "framexml"
 
 
@@ -237,15 +246,14 @@ def checked_output(output: Path, client: Path) -> Path:
     return output
 
 
-def extract(client: Path, names: list[str], output: Path) -> dict:
-    """Read each name from the archives in load order; the last archive wins."""
-    data_dir = client / "Data"
+def extract(client: Path, names: list[str], output: Path, prune: bool = False) -> dict:
+    """Read each name from the archives in load order; the last archive wins.
+    The record names what is new, changed and, with prune, removed since the
+    last extraction into this folder: prune deletes the files the client no
+    longer loads, unless an archive could not be read."""
     found: dict[str, tuple[str, bytes]] = {}
     errors = []
-    for archive_name in MPQ_ORDER:
-        path = client_file(data_dir, archive_name)
-        if not path.is_file():
-            continue
+    for path in archive_order(client / "Data"):
         archive = None
         try:
             archive = MPQArchive(path)
@@ -258,14 +266,26 @@ def extract(client: Path, names: list[str], output: Path) -> dict:
         finally:
             if archive is not None:
                 archive.close()
+    sources = output / "sources.json"
+    before = list(json.loads(sources.read_text("utf-8"))["files"]) if sources.is_file() else []
+    changes = {"new": [], "changed": [], "removed": []}
     files = {}
     for name, (archive_name, blob) in sorted(found.items()):
         destination = output / Path(*name.split("\\"))
+        if destination.is_file():
+            if destination.read_bytes() != blob:
+                changes["changed"].append(name)
+        elif before:
+            changes["new"].append(name)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(blob)
         files[name] = {"archive": archive_name, "bytes": len(blob)}
+    if prune and not errors:
+        for name in sorted(set(before) - set(found)):
+            (output / Path(*name.split("\\"))).unlink(missing_ok=True)
+            changes["removed"].append(name)
     record = {"client": str(client.resolve()), "files": files,
-              "missing": sorted(set(names) - set(found)), "archive_errors": errors,
+              "missing": sorted(set(names) - set(found)), "archive_errors": errors, "changes": changes,
               "note": "Blizzard code for local tests only; never commit these files."}
     output.mkdir(parents=True, exist_ok=True)
     (output / "sources.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
@@ -275,13 +295,11 @@ def extract(client: Path, names: list[str], output: Path) -> dict:
 def all_framexml(client: Path) -> list[str]:
     """Every file FrameXML.toc loads, following XML Script and Include files."""
     archives = []
-    for archive_name in MPQ_ORDER:
-        path = client_file(client / "Data", archive_name)
-        if path.is_file():
-            try:
-                archives.append(MPQArchive(path))
-            except Exception:  # A damaged archive must not hide the others.
-                pass
+    for path in archive_order(client / "Data"):
+        try:
+            archives.append(MPQArchive(path))
+        except Exception:  # A damaged archive must not hide the others.
+            pass
 
     def read_latest(name):
         blob = None
@@ -334,7 +352,8 @@ def main(argv=None) -> int:
     parser.add_argument("--file", action="append", default=[], metavar="NAME",
                         help="Extra archive path, e.g. Interface\\FrameXML\\BuffFrame.lua (repeatable)")
     parser.add_argument("--all", action="store_true",
-                        help="Every file FrameXML.toc loads; find_holes.py reads them for Blizzard's globals")
+                        help="Every file FrameXML.toc loads; find_holes.py reads them for Blizzard's globals. "
+                             "Files of the last extraction that the client no longer loads are deleted")
     args = parser.parse_args(argv)
     try:
         if not (args.client / "Data").is_dir():
@@ -344,12 +363,15 @@ def main(argv=None) -> int:
                                    + (all_framexml(args.client) if args.all else [])))
         if not names:
             raise ValueError("nothing to extract: give --all, or --file")
-        record = extract(args.client, names, output)
+        record = extract(args.client, names, output, prune=args.all)
     except (OSError, ValueError) as error:
         print(f"FrameXML extraction failed: {error}", file=sys.stderr)
         return 2
     print(f"FrameXML: {len(record['files'])} extracted, {len(record['missing'])} missing, "
           f"{len(record['archive_errors'])} archive errors -> {output}")
+    for kind, changed in record["changes"].items():
+        for name in changed:
+            print(f"  {kind}: {name}")
     return int(bool(record["missing"] or record["archive_errors"]))
 
 
