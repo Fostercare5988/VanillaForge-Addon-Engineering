@@ -341,10 +341,9 @@ take away something players rely on.
 
 The maintained addons were written new, one at a time, from 2026-11-15 to
 2026-11-30. What lasts of that work (the user's answers, what was dropped and
-why, the server facts) is in each addon's `CLAUDE.md`; the plan and the
-handoffs are archived in `.private/archive/rebuild-2026-12-13.zip`. A new addon,
-or one written again from scratch, follows these rules. Sections 1 and 2 stay
-in force; these rules are added, and win where they disagree:
+why, the server facts) is in each addon's `CLAUDE.md`. A new addon, or one
+written again from scratch, follows these rules. Sections 1 and 2 stay in
+force; these rules are added, and win where they disagree:
 
 1. **Empty folder.** The old code is read for what the addon does and for the
    server facts it found; no line of it is copied. A modern addon that does the
