@@ -600,6 +600,13 @@
       "finding": "Hooks the pick-up functions to remember which bag or equipment slot the cursor's item came from.",
       "better": "C_Cursor.GetCursorItem(): an ItemLocation for the item on the cursor, picked up from the bags or the equipment (nothing for anything else); C_Item.GetItemGUID(location) names the exact copy.",
       "source": "ClassicAPI docs/api/Cursor.md#c_cursorgetcursoritem (1.25.2)"
+    },
+    {
+      "id": "item-id-from-link-text",
+      "pattern": "item:\\(%d\\+\\)",
+      "finding": "Parses an item's ID out of its link text.",
+      "better": "Read the ID: GetInventoryItemID(unit, slot) for a worn item, C_Item.GetItemID(location) for a copy in the bags or worn, a Get*ItemID companion for loot, merchant, quest, trade, mail and the rest, and C_Item.GetItemInfoInstant(link) (its first return) where only the link is at hand.",
+      "source": "ClassicAPI docs/api/Item.md#getinventoryitemidunit-slot, #c_itemgetitemiditemlocation, #getitemid--companions-to-the-engines-getitemlink-family, #c_itemgetiteminfoinstantitem (1.25.2)"
     }
   ]
 }

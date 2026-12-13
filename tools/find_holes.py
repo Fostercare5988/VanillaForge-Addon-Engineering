@@ -330,16 +330,21 @@ ENGINE_CATALOGS = ("BlizzardScriptAPI.md", "TurtleScriptAPI.md")
 
 
 def known_names():
-    """(game, docs, wotlk, files): the game's own globals (engine catalog and
-    FrameXML), every word in the DLL docs, and the WotLK catalog's names."""
+    """(game, docs, wotlk, files): the game's own globals (engine catalog,
+    FrameXML and ClassicAPI's always-loaded Lua library), every word in the DLL
+    docs, and the WotLK catalog's names. A library function an addon replaces is
+    called by the library (GearRack's EquipmentManager_EquipSet, 2026-12-13)."""
     game, docs, sources = set(), set(), []
     for path in UPSTREAM.rglob("*"):
         if path.is_file() and path.suffix.lower() in (".md", ".cpp", ".h", ".hpp", ".lua") and path != WOTLK_CATALOG:
-            words = set(IDENT.findall(path.read_text("utf-8", "replace")))
+            text = path.read_text("utf-8", "replace")
+            words = set(IDENT.findall(text))
             if path.name in ENGINE_CATALOGS:
                 game |= words
             else:
                 docs |= words
+            if path.suffix.lower() == ".lua" and "embed" in path.relative_to(UPSTREAM).parts:
+                game |= global_defs(strip_lua(text, True))
             sources.append(path)
     for path in FRAMEXML.rglob("*"):
         if path.suffix.lower() == ".lua":

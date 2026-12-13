@@ -610,5 +610,45 @@ class RuleShapes2026_12_13(unittest.TestCase):
         self.assertEqual(leads["this-global"]["where"], ["Old.lua:1", "Old.lua:2", "Old.lua:3"])
 
 
+class GearRack2026_12_13(unittest.TestCase):
+    """GearRack's audit, 2026-12-13: item IDs parsed out of link text (four places),
+    and its replacement of ClassicAPI's EquipmentManager_EquipSet called unused."""
+
+    def leads(self, files):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "Toy", dict(files, **{"Toy.toc": "## Title: Toy\n" + "\n".join(files) + "\n"}))
+            return {x["id"]: x for x in HOLES.replacements(HOLES.Addon(root / "Toy"))}
+
+    def test_an_id_read_from_link_text_hits(self):
+        leads = self.leads({"Old.lua":
+            'local id = tonumber(string.match(GetInventoryItemLink("player", 13) or "", "item:(%d+)"))\n'
+            "local _, _, id2 = string.find(link, 'item:(%d+):')\n"})
+        self.assertEqual(leads["item-id-from-link-text"]["hits"], 2)
+
+    def test_an_id_read_from_the_dll_is_quiet(self):
+        leads = self.leads({"New.lua":
+            'local id = GetInventoryItemID("player", 13)\n'
+            "local link = 'item:' .. id\n"
+            "local id2 = C_Item.GetItemInfoInstant(link)\n"})
+        self.assertNotIn("item-id-from-link-text", leads)
+
+    def test_a_function_of_classicapis_library_is_the_games(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "up" / "classicapi" / "src" / "embed" / "AddOns" / "Lib" / "Util", {
+                "EquipmentManager.lua": "function EquipmentManager_EquipSet(setID)\nend\n"})
+            write(root / "up" / "classicapi" / "docs", {"Notes.md": "# Notes\nfunction DocOnly_Name() end\n"})
+            saved = HOLES.UPSTREAM, HOLES.FRAMEXML, HOLES.WOTLK_CATALOG
+            HOLES.UPSTREAM, HOLES.FRAMEXML, HOLES.WOTLK_CATALOG = root / "up", root / "fx", root / "none.md"
+            try:
+                game, docs, _, _ = HOLES.known_names()
+            finally:
+                HOLES.UPSTREAM, HOLES.FRAMEXML, HOLES.WOTLK_CATALOG = saved
+            self.assertIn("EquipmentManager_EquipSet", game)
+            self.assertNotIn("DocOnly_Name", game)
+            self.assertIn("DocOnly_Name", docs)
+
+
 if __name__ == "__main__":
     unittest.main()
