@@ -294,6 +294,13 @@ function answer()
 end
 function promotions() return count("^promote:") end
 function GetNumPartyMembers() return partySize or 0 end
+-- ClassicAPI State.md: IsInRaid, IsInGroup, GetNumGroupMembers (you included; 0 solo).
+function IsInRaid() return GetNumRaidMembers() > 0 end
+function IsInGroup() return GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0 end
+function GetNumGroupMembers()
+    if GetNumRaidMembers() > 0 then return GetNumRaidMembers() end
+    return GetNumPartyMembers() > 0 and GetNumPartyMembers() + 1 or 0
+end
 targetGUID, focusGUID = nil, nil
 function setTarget(g) targetGUID = g; tokens.target = g; fire("PLAYER_TARGET_CHANGED") end
 -- UnitXP (README ### Units): "inSight" answers false for a unit marked blocked; the

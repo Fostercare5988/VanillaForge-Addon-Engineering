@@ -142,6 +142,13 @@ SettingsPanel = CreateFrame('Frame', 'SettingsPanel'); SettingsPanel:Hide()
 party, raid = {}, {}
 function GetNumPartyMembers() return #party end
 function GetNumRaidMembers() return #raid end
+-- ClassicAPI State.md: IsInRaid, IsInGroup, GetNumGroupMembers (you included; 0 solo).
+function IsInRaid() return GetNumRaidMembers() > 0 end
+function IsInGroup() return GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0 end
+function GetNumGroupMembers()
+    if GetNumRaidMembers() > 0 then return GetNumRaidMembers() end
+    return GetNumPartyMembers() > 0 and GetNumPartyMembers() + 1 or 0
+end
 function GetRaidRosterInfo(i)
     local r = raid[i]; local x = members['raid' .. i]
     return x.name, r.rank or 0, r.group, 60, x.class, x.class, 'Zone', x.online and 1 or nil

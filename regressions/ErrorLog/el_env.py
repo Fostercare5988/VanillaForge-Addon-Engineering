@@ -158,6 +158,13 @@ zone, raid, party, combat = "Orgrimmar", 0, 0, nil
 function GetRealZoneText() return zone end
 function GetNumRaidMembers() return raid end
 function GetNumPartyMembers() return party end
+-- ClassicAPI State.md: IsInRaid, IsInGroup, GetNumGroupMembers (you included; 0 solo).
+function IsInRaid() return GetNumRaidMembers() > 0 end
+function IsInGroup() return GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0 end
+function GetNumGroupMembers()
+    if GetNumRaidMembers() > 0 then return GetNumRaidMembers() end
+    return GetNumPartyMembers() > 0 and GetNumPartyMembers() + 1 or 0
+end
 function UnitAffectingCombat() return combat end
 reloads = 0
 function ReloadUI() reloads = reloads + 1 end
