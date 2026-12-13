@@ -579,6 +579,20 @@
       "finding": "Rewrites each chat line to colour the sender's name by class.",
       "better": "SetChatColorNameByClass(chatType, true) for each chat type (CHANNEL1 to CHANNEL10 too): the chat frame colours the [Name] link itself, saved with the character's chat colours. It colours only a sender whose class the client knows: compare coverage before dropping our lookup.",
       "source": "ClassicAPI docs/api/Chat.md#setchatcolornamebyclasschattype-colornamebyclass (1.23.1)"
+    },
+    {
+      "id": "group-state-by-count",
+      "pattern": "\\bGetNum(?:Raid|Party)Members\\s*\\(\\s*\\)\\s*(?:>\\s*0|\\+\\s*1)",
+      "finding": "Tells raid, party and solo apart, or counts the group with the player in it, from GetNumRaidMembers and GetNumPartyMembers.",
+      "better": "IsInRaid() and IsInGroup() for the state, GetNumGroupMembers() for the count with you in it (0 solo). Keep the two counts where a loop walks raidN or partyN.",
+      "source": "ClassicAPI docs/api/State.md#isingroup, #isinraid, #getnumgroupmembersgrouptype (1.25.2)"
+    },
+    {
+      "id": "cursor-item-by-pickup-hook",
+      "pattern": "hooksecurefunc\\s*\\(\\s*\\\"Pickup(?:Container|Inventory)Item\\\"",
+      "finding": "Hooks the pick-up functions to remember which bag or equipment slot the cursor's item came from.",
+      "better": "C_Cursor.GetCursorItem(): an ItemLocation for the item on the cursor, picked up from the bags or the equipment (nothing for anything else); C_Item.GetItemGUID(location) names the exact copy.",
+      "source": "ClassicAPI docs/api/Cursor.md#c_cursorgetcursoritem (1.25.2)"
     }
   ]
 }
