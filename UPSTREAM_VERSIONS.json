@@ -13,14 +13,14 @@
   },
   "nampower": {
     "repository": "brues-code/nampower",
-    "version": "5.0.1",
-    "commit": "adb52c48e6fa67491d2a97d84c4d06099731f144",
-    "sha256": "50780282435b908385babebfc1721d692b32287c3ed6dfff8e16725e5d1a8e79"
+    "version": "5.0.2",
+    "commit": "98c49ec96a8e6ef65b1fa7a6d182daaf1b69f999",
+    "sha256": "d27c2de1ea0010b14e123e32c75e5fc2952a0a5de89417885a0c6b4f6c21a933"
   },
   "unitxp_sp3": {
     "repository": "brues-code/UnitXP_SP3",
-    "version": "93",
-    "commit": "4f746e2d522d283798eccf6626b8b9c211ab3640",
-    "sha256": "72900f2fadcfaab310de82fb48724766b5d064c54891e485128c402c74bbe44a"
+    "version": "94",
+    "commit": "5fd626f69d5e6daacc6a51a2155dc1ed2367d4b8",
+    "sha256": "8b6d454125f77e4cd77a1d7fb46226b29a6a3cabead25833fddf82b671275f35"
   }
 }
