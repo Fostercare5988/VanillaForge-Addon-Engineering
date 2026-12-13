@@ -274,6 +274,31 @@ Widget.SetSwipeColor = colorRecorder("swipe")
 function Widget:SetDrawBling(on) self.bling = on end
 function Widget:SetHideCountdownNumbers(on) self.hideNumbers = on end
 function Widget:SetNormalTexture(path) self.normalPath = path end
+-- Animation groups (ClassicAPI Animation.md): whether one plays and loops, and its
+-- steps; steps(g) lists them as order:from>to duration.
+ATTACK_BUTTON_FLASH_TIME = 0.4 -- FrameXML ActionButton.lua
+function Widget:CreateAnimationGroup()
+    local g = { playing = false, parts = {} }
+    function g:SetLooping(kind) self.looping = kind end
+    function g:Play() self.playing = true end
+    function g:Stop() self.playing = false end
+    function g:IsPlaying() return self.playing end
+    function g:CreateAnimation(kind)
+        local a = { kind = kind }
+        function a:SetFromAlpha(v) self.from = v end
+        function a:SetToAlpha(v) self.to = v end
+        function a:SetDuration(v) self.duration = v end
+        function a:SetOrder(v) self.order = v end
+        self.parts[#self.parts + 1] = a
+        return a
+    end
+    return g
+end
+function steps(g)
+    local out = {}
+    for _, a in ipairs(g.parts) do out[#out + 1] = a.order .. ':' .. a.from .. '>' .. a.to .. ' ' .. a.duration end
+    return table.concat(out, ',')
+end
 local kitCreate = CreateFrame
 local PARTS = { Icon = 'Texture', Flash = 'Texture', HotKey = 'FontString', Count = 'FontString',
     Name = 'FontString', Border = 'Texture', NormalTexture = 'Texture', Cooldown = 'Model' }

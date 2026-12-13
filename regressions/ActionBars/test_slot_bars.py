@@ -120,24 +120,26 @@ class SlotBars(unittest.TestCase):
         lua.execute("cooldowns[1] = nil fire('ACTIONBAR_UPDATE_COOLDOWN')")
         self.assertIsNone(lua.eval("button('main', 1).cooldown.cd"))
 
-    def test_the_flash_timer_runs_only_while_a_slot_flashes(self):
+    def test_the_engine_blinks_a_slot_while_it_flashes_and_no_timer_runs(self):
+        """ActionBars 1.x blinked every flashing button from a 0.4 s ticker."""
         lua = load(setup="bars[7] = { kind = 'spell', id = 75 }")
-        self.assertEqual(lua.eval("timerCount()"), 0)
         lua.execute("autoRepeat[7] = 1 fire('START_AUTOREPEAT_SPELL')")
-        self.assertEqual(lua.eval("timerCount()"), 1)
-        lua.execute("step(0.4)")
-        self.assertTrue(lua.eval("button('main', 7).flash:IsShown()"))
-        lua.execute("autoRepeat[7] = nil fire('STOP_AUTOREPEAT_SPELL')")
         self.assertEqual(lua.eval("timerCount()"), 0)
+        self.assertTrue(lua.eval("button('main', 7).flash:IsShown()"))
+        self.assertTrue(lua.eval("button('main', 7).blink:IsPlaying()"))
+        self.assertEqual(lua.eval("button('main', 7).blink.looping"), "REPEAT")
+        self.assertEqual(lua.eval("steps(button('main', 7).blink)"), "1:1>1 0.4,2:0>0 0.4")
+        lua.execute("autoRepeat[7] = nil fire('STOP_AUTOREPEAT_SPELL')")
+        self.assertFalse(lua.eval("button('main', 7).blink:IsPlaying()"))
         self.assertFalse(lua.eval("button('main', 7).flash:IsShown()"))
 
     def test_auto_attack_flashes_in_combat(self):
         lua = load(setup="bars[1] = { kind = 'spell', id = 6603 } attackSlots[1] = 1")
         lua.execute("current[1] = 1 fire('PLAYER_ENTER_COMBAT')")
-        self.assertEqual(lua.eval("timerCount()"), 1)
+        self.assertTrue(lua.eval("button('main', 1).blink:IsPlaying()"))
         self.assertTrue(lua.eval("button('main', 1):GetChecked()"))
         lua.execute("current[1] = nil fire('PLAYER_LEAVE_COMBAT')")
-        self.assertEqual(lua.eval("timerCount()"), 0)
+        self.assertFalse(lua.eval("button('main', 1).blink:IsPlaying()"))
 
     def test_the_stock_keys_press_our_buttons(self):
         lua = load(setup="keys.ACTIONBUTTON3 = { '3' } keys.MULTIACTIONBAR3BUTTON1 = { 'F', 'G' } "
