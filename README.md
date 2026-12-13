@@ -20,8 +20,7 @@ does not only guard against mistakes; it hunts for what can be done better.
 | [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md) | Where to look in ClassicAPI's docs, what they leave out, and its Settings window |
 | [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md) | The same for SuperWoW, NamPower, UnitXP and the native UI |
 | [KNOWN_PATTERNS.md](KNOWN_PATTERNS.md) | Recurring hazards and their fixes |
-| [regressions/](regressions/README.md) | Behaviour tests for the maintained addons |
-| `tools/` | Hole finder (with every `-- GAP:` to ask of each release), linter (with the check that every function and event exists), suite runner, DLL release taker, FrameXML extractor, upstream doc fetcher, byte-safe addon editor |
+| `tools/` | Hole finder (with every `-- GAP:` to ask of each release), linter (with the check that every function and event exists), DLL release taker, FrameXML extractor, upstream doc fetcher, byte-safe addon editor |
 | `tools/replacements.json` | Old ways a DLL now does better; grows with every audit |
 
 ## Commands
@@ -30,8 +29,8 @@ Run from this folder. Python 3 and `lupa`.
 
 ```text
 python -B tools/find_holes.py "<addon folder>"
-python -B tools/run_suite.py <Addon> [test_file.py] [--old <commit>]
-python -B tools/run_suite.py --all
+python -B tools/lint.py <Addon>
+python -B tools/lint.py --all
 python -B tools/upgrade_dll.py [component] [--pin | --next]
 python -B tools/extract_framexml.py --client "<client folder>" --all
 python -B tools/fetch_upstream_docs.py

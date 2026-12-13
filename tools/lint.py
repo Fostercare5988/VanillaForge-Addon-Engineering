@@ -1,16 +1,26 @@
+#!/usr/bin/env python3
 """The linter: what is wrong in an addon's files without running them.
 
-tools/run_suite.py runs it before the tests. Errors are Lua that does not compile,
-a TOC or XML the client cannot load, and a function or event that nothing knows
-(rules K1 and K2, known_api.py). Warnings are hints: read them, then the code.
-`-- vanillaforge-ignore: <rule>` on a line silences a rule there.
+    python -B tools/lint.py Tweaks            # an installed addon
+    python -B tools/lint.py --all             # every maintained addon, one line each
+    python -B tools/lint.py --folder <path>   # an addon folder that is not installed
+
+Errors are Lua that does not compile, a TOC or XML the client cannot load, and a
+function or event that nothing knows (rules K1 and K2, known_api.py). Warnings
+are hints: read them, then the code. `-- vanillaforge-ignore: <rule>` on a line
+silences a rule there. The exit code is 1 when there is an error.
 """
+import sys
+sys.dont_write_bytecode = True
+import argparse
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from known_api import KnownAPI, addon_files, check_addon, lua_parts, suppressed
-from lua_source import TOKEN, strip_lua, syntax_error
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from known_api import KnownAPI, addon_files, check_addon, lua_parts, suppressed  # noqa: E402
+from lua_source import TOKEN, strip_lua, syntax_error  # noqa: E402
+from workspace import addons_folder, installed, maintained  # noqa: E402
 
 LOCALE = r"(?:enUS|enGB|deDE|frFR|esES|esMX|ruRU|zhCN|zhTW|koKR|ptBR|itIT)"
 LOCALE_FILE = re.compile(r"(?:^|/)(?:Locales?|Localization)/|(?:^|[/._-])%s\.(?:lua|xml)$" % LOCALE, re.I)
@@ -141,3 +151,50 @@ def lint(folder, known=None):
     found += check_addon(folder, known or KnownAPI())
     texts = [("%s:%d %s: %s" % finding, finding[2] in ERRORS) for finding in found]
     return [text for text, error in texts if error], [text for text, error in texts if not error]
+
+
+def summary(errors, warnings, known):
+    return "%d errors, %d warnings%s" % (len(errors), len(warnings),
+                                         "" if known.loaded else ", API names not checked (no doc copies)")
+
+
+def lint_all(addons_dir, known):
+    """One line for every maintained addon; 1 when one has an error."""
+    folders = maintained(addons_dir)
+    width = max((len(folder.name) for folder in folders), default=0)
+    bad = []
+    for folder in folders:
+        errors, warnings = lint(folder, known)
+        print("%-*s  %s" % (width, folder.name, summary(errors, warnings, known)))
+        if errors:
+            bad.append(folder.name)
+    print("%d addons, %s." % (len(folders), "no errors" if not bad else "errors in " + ", ".join(bad)))
+    return 1 if bad else 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("addon", nargs="?", help="an installed addon's folder name")
+    parser.add_argument("--all", action="store_true", help="every maintained addon, one line each")
+    parser.add_argument("--folder", type=Path, help="an addon folder that is not installed")
+    args = parser.parse_args(argv)
+    if args.all and (args.addon or args.folder):
+        parser.error("--all takes no addon or folder")
+    if not (args.all or args.addon or args.folder):
+        parser.error("name an addon, or give --folder or --all")
+    addons = None if args.folder else addons_folder()
+    if addons is None and not args.folder:
+        raise SystemExit("No AddOns folder: write .private/workspace.json or pass --folder")
+    known = KnownAPI()
+    if args.all:
+        return lint_all(addons, known)
+    folder = args.folder or installed(args.addon, addons)
+    if folder is None or not folder.is_dir():
+        raise SystemExit("No addon folder for %s" % (args.addon or args.folder))
+    errors, warnings = lint(folder, known)
+    print("\n".join(errors + warnings + ["%s: %s" % (folder.name, summary(errors, warnings, known))]))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

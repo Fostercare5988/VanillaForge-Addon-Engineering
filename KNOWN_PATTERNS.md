@@ -21,7 +21,7 @@ polling.
   control, look for the setting that already does it.
 - **KP-62 Optional controls move fixed text.** A title anchored to the sort button jumped
   when the button was switched off (Bagnon). Anchor fixed text to what is always there,
-  shown or not, and test every combination of the options.
+  shown or not, so every combination of the options holds.
 
 ## Events and state
 
@@ -35,7 +35,7 @@ polling.
 - **KP-47 Work that takes several events has an owner.** Each event is checked against the
   current request, so a late or double one cannot move a newer request on. What the player
   asked last wins. Check that your own calls cannot fire the event that cancels you (Mail,
-  `MAIL_FAILED`), and test A, then B, then A.
+  `MAIL_FAILED`), and walk through A, then B, then A.
 - **KP-63 Errors caught before the error handler** never reach `/err` with their stack. Use
   `xpcall(func, geterrorhandler())`. A `C_Timer` callback needs no guard. `pcall` with a
   chat line only for code the player wrote.
@@ -46,14 +46,13 @@ polling.
   nil, and keep keys, events and layout as separate steps so one error does not stop the
   others. Make every movable named frame while the addon loads, or its place is never saved;
   a frame the client still loses saves its own place (`SetDontSavePosition`; AutoBG's queue
-  bars, 2026-11-23). Tests fill the kit's `layoutCache`.
+  bars, 2026-11-23).
 - **KP-67 A timer that finds itself a little early gives up.** GetTime() reads the clock
   live (ClassicAPI docs/api/Time.md "GetTimeCached()"), so a timer set from an event late in a frame
   can run a few ms short by GetTime(). A callback that checks the clock and returns leaves
   no timer behind: ThreatMeter stopped asking, UnitFrames' buffs stopped flashing and a
   missed cast stop left the bar up (2026-12-05). Know a timer by its request (a count, a
   token, one cancellable handle), not by the clock, and when it is short, wait the rest.
-  The kit reads `eventLag` (20 ms) late during events and runs each timer at its own time.
 
 ## Cost
 
@@ -69,11 +68,10 @@ polling.
   or a frame. The hidden one: the client's Lua makes a table for every call of a function
   that reads its `...` (ClassicAPI `docs/api/Lua.md`; one that only declares it makes
   none). Nameplates' OnUpdate wrapper made 320 KB/s with 40 plates (2026-10-26). Hot
-  handlers and hooks take fixed parameters. Lupa runs 5.1, which does not make it;
-  wowlua's `garbage(fn)` counts it. A Lua function given to `C_Timer` makes a container
-  per call: pass one made once (`C_FunctionContainers.CreateCallback`).
+  handlers and hooks take fixed parameters. A Lua function given to `C_Timer` makes a
+  container per call: pass one made once (`C_FunctionContainers.CreateCallback`).
 - **KP-51 Say what was measured.** Fewer calls, less garbage and less time are three
-  different things, and a test with mocks measures none of the game's.
+  different things, and only the game measures them (`/lag`).
 - **KP-57 Searching all frames on a click** makes the click wait, and a timer only moves the
   wait. Search at load, keep a list, let the click read the list.
 
@@ -81,7 +79,7 @@ polling.
 
 - **KP-24 Drawn under the bar's own fill.** A texture on `ARTWORK` of a stock StatusBar
   shares the layer of its fill: UnitFrames' energy line showed only on the empty part
-  (2026-11-30, now `OVERLAY`). Read the frame's XML first; the tests draw nothing.
+  (2026-11-30, now `OVERLAY`). Read the frame's XML first.
 - **KP-32 The client recolours its own nameplate bar** on its own updates. A class colour
   goes on a bar of ours above it.
 - **KP-56 Two addons, one tooltip.** Post-hook, keep your marks on the tooltip under your

@@ -13,7 +13,7 @@ material: search it for the question at hand, never read it whole.
 
 We audit, clean, refactor, improve, develop and maintain. The work is not done
 when the code runs; it is done when nothing in it can be done better. An audit
-does not end with a list: it ends with the fixes made, tested and pushed.
+does not end with a list: it ends with the fixes made, checked and pushed.
 
 - **Every line earns its place.** Deleting is the best fix. Code nobody uses,
   code for things that do not exist, and options nobody turns on are holes.
@@ -38,8 +38,8 @@ does not end with a list: it ends with the fixes made, tested and pushed.
   how its files split the work.
 - **Wonder.** Read the players' settings, the error log and the stutter report.
   The best findings come from asking what is really used and what really costs.
-- **Evidence beats memory.** Docs, measurements and tests decide; a guess is
-  marked as one until the game confirms it.
+- **Evidence beats memory.** The docs and the game's own record (`/err`,
+  `/lag`) decide; a guess is marked as one until the game confirms it.
 
 ## 1. Know the target before writing code
 
@@ -264,35 +264,35 @@ take away something players rely on.
 
 ## 5. Before calling it done
 
-1. From the VanillaForge folder, lint the addon and run its regression tests (one
-   without a suite is only linted):
+1. From the VanillaForge folder, lint the addon:
 
    ```text
-   python -B tools/run_suite.py <Addon>
+   python -B tools/lint.py <Addon>
    ```
 
    Lint warnings are hints, not orders, but read them all (A5 catches string escapes
    Lua 5.0 drops). Errors are orders, rules K1 and K2 too: an unknown function or
    event is fixed, or the line that calls into another addon is marked
    `-- vanillaforge-ignore: K1`.
-   A change to VanillaForge itself (a tool, the kit in `regressions/`) runs its
-   own tests and every suite: `python -B -m unittest discover -s tests -p "test_*.py"`
-   and `python -B tools/run_suite.py --all`. A tool change that skipped them left
+2. **The game is the test.** Nothing here copies how the game or a DLL behaves
+   to run an addon against: that copy went stale with every release, took 82 %
+   of VanillaForge's changes, and passed while Mail's Open All stuck in play
+   (the suites and their game model were deleted, user's order, 2026-12-13).
+   Before a change the docs decide: walk it through the events in their order,
+   A then B then A, and the odd cases (an aura with no icon, a missing saved
+   key, empty bags, no target, a first login rather than a `/reload`). After it
+   the game decides: `/err`, `/lag` and what the player reports (§3).
+3. A change to VanillaForge itself (a tool) runs the tools' tests and lints
+   every maintained addon: `python -B -m unittest discover -s tests -p "test_*.py"`
+   and `python -B tools/lint.py --all`. A tool change that skipped its tests left
    CI red for three days (2026-11-22 to 11-25).
-2. When behaviour changes on purpose, update the test that encoded the old
-   behaviour. For a bug fix, add a test that fails on the old code where
-   practical, and prove it: `python -B tools/run_suite.py <Addon> <test file>
-   --old <commit>` runs it against the addon at that commit (unpacked, never
-   stashed) and gives each failure's first error line, so a test that only
-   fails in its own setup shows. Without `--old` it runs one file or the suite.
-   Suites and their commands: [regressions/README.md](regressions/README.md).
-3. Keep each file's line endings (several addons use CRLF). Patch addon files with
+4. Keep each file's line endings (several addons use CRLF). Patch addon files with
    [tools/addon_edit.py](tools/addon_edit.py): it keeps the endings and the
    backslashes of Lua paths (the `@@` placeholder writes two, KNOWN_PATTERNS KP-60;
    `@/` writes one, for a TOC line or an XML file path).
-4. Report what changed, the test results and what players will notice. Tests
-   are not in-game proof: say so when a change rests on a guess.
-5. Git: run `git status` before editing. Commit each coherent step after its
+5. Report what changed, the checks and what players will notice; say so when a
+   change rests on a guess.
+6. Git: run `git status` before editing. Commit each coherent step after its
    checks pass. Name the files you commit (`git add <paths>`), never `git add -A`
    or `.`: another session may be working in the same folder (an AutoLazy
    session's tests went into a ActionBars commit, 2026-11-18). A rejected
@@ -311,10 +311,8 @@ take away something players rely on.
 | A recurring bug or performance hazard | [KNOWN_PATTERNS.md](KNOWN_PATTERNS.md) |
 | Old ways a DLL now does better | [tools/replacements.json](tools/replacements.json), read by `tools/find_holes.py` |
 | Server facts and data sources | [servers/](servers/) |
-| An addon's regression tests | [regressions/README.md](regressions/README.md); one file, or on an old commit: `tools/run_suite.py` |
-| The game's Lua and engine model for tests | `regressions/wowlua.py`, `regressions/wowkit.py` |
 | The settings style | The Settings window: [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md#settings-window). |
-| Whether a function or event exists | `python -B tools/run_suite.py <Addon>` (linter rules K1, K2) |
+| Whether a function or event exists | `python -B tools/lint.py <Addon>` (rules K1, K2) |
 | DLL versions; is there a newer release? | [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json), `python -B tools/upgrade_dll.py --check` |
 | Patch addon files safely | [tools/addon_edit.py](tools/addon_edit.py) |
 | Take a new DLL release | `python -B tools/upgrade_dll.py [component] [--pin]`: what changed, where the addons use it, the pin, leads in every addon, and every `-- GAP:` beside the new headings (first the ones that name an API the release adds). `--next` reads the unreleased branch: what the next release brings, before a spec counts on a gap |
@@ -331,8 +329,8 @@ take away something players rely on.
 - Facts about one addon belong in that addon's `CLAUDE.md`, not here. That file
   stays local: every repo, this one too, ignores `CLAUDE.md`, `AGENTS.md` and
   `.claude/`.
-- "Maintained" means one thing in every tool: an installed addon with a suite
-  in `regressions/`.
+- "Maintained" means one thing in every tool: an installed addon with its own
+  `CLAUDE.md` (`tools/workspace.py`).
 - Facts about one server belong in its profile. A new server starts from
   [servers/TEMPLATE.md](servers/TEMPLATE.md).
 
@@ -358,22 +356,16 @@ win where they disagree:
    `upgrade_dll.py` flags a gap whose named API a release adds.
 5. **Each addon stands alone.** No shared library addon; addons talk through
    narrow public functions.
-6. **Tests come from the spec.** A new, smaller suite replaces the old one
-   at the switch-over: `regressions/<Addon>_rebuild` takes the addon's name and
-   the old suite is deleted in the same commit. They play a first login, not a reload: an
-   addon whose frames the client saves fills the kit's `layoutCache` (KNOWN_PATTERNS
-   KP-66), and the data includes the game's odd cases (an aura with no icon, a
-   missing saved key, empty bags, no target).
-7. **The import is part of the spec.** The spec lists everything the player
+6. **The import is part of the spec.** The spec lists everything the player
    built or placed that the new addon carries over, and how; the one-off import
    script is written and tested with the build and run with `--dry-run` on a
    copy of the real saved files. Nothing the player placed by hand is left out
    without asking.
-8. **Switch-over:** back up `WTF\Account`, copy a folder's git-ignored files
+7. **Switch-over:** back up `WTF\Account`, copy a folder's git-ignored files
    (CLAUDE.md) before removing it or its worktree (`git worktree remove` deletes
    them), and make a fresh login with nothing touched the first check: a first
    login differs from a `/reload`.
-9. **Release:** a README with the features, the DLLs it really calls and the
+8. **Release:** a README with the features, the DLLs it really calls and the
    installation; the release workflow (`.github/workflows/release.yml`, one zip per
    TOC version). A forced push does not start the workflow: run it by hand
    (`gh workflow run release.yml`). When the user restarts the version on a fresh

@@ -16,6 +16,7 @@ EXTRACT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(EXTRACT)
 
 UNIT = "Interface\\FrameXML\\UnitFrame.lua"
+BUFF = "Interface\\FrameXML\\BuffFrame.lua"
 
 
 class FakeArchive:
@@ -54,11 +55,11 @@ class ExtractFrameXMLTests(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_later_archive_wins_and_sources_are_recorded_without_hashes(self):
-        everything = {name: b"base " + name.encode() for name in EXTRACT.REQUIRED}
+        everything = {name: b"base " + name.encode() for name in (UNIT, BUFF)}
         with self.archives({"interface.MPQ": everything, "patch-4.mpq": {UNIT: b"patched"}}):
-            code, out, _ = self.run_main()
+            code, out, _ = self.run_main("--file", UNIT, "--file", BUFF)
         self.assertEqual(code, 0)
-        self.assertTrue(out.startswith("FrameXML: 7 extracted, 0 missing, 0 archive errors"))
+        self.assertTrue(out.startswith("FrameXML: 2 extracted, 0 missing, 0 archive errors"))
         self.assertEqual((self.output / "Interface" / "FrameXML" / "UnitFrame.lua").read_bytes(), b"patched")
         record = json.loads((self.output / "sources.json").read_text("utf-8"))
         self.assertEqual(record["files"][UNIT]["archive"], "patch-4.mpq")
@@ -66,7 +67,7 @@ class ExtractFrameXMLTests(unittest.TestCase):
 
     def test_missing_files_and_damaged_archives_fail_but_keep_other_archives(self):
         with self.archives({"interface.MPQ": {UNIT: b"x"}, "patch.MPQ": None}):
-            code, out, _ = self.run_main("--file", "Interface/FrameXML/BuffFrame.lua")
+            code, out, _ = self.run_main("--file", UNIT, "--file", "Interface/FrameXML/BuffFrame.lua")
         self.assertEqual(code, 1)
         record = json.loads((self.output / "sources.json").read_text("utf-8"))
         self.assertIn("Interface\\FrameXML\\BuffFrame.lua", record["missing"])
@@ -84,7 +85,6 @@ class ExtractFrameXMLTests(unittest.TestCase):
             "Interface\\AddOns\\Blizzard_RaidUI\\Blizzard_RaidUI.toc": b"Blizzard_RaidUI.lua\n",
             "Interface\\AddOns\\Blizzard_RaidUI\\Blizzard_RaidUI.lua": b"z = 3",
         }
-        files.update({name: b"x" for name in EXTRACT.REQUIRED})
         with self.archives({"interface.MPQ": files}):
             code, out, _ = self.run_main("--all")
         self.assertEqual(code, 0)
@@ -93,7 +93,7 @@ class ExtractFrameXMLTests(unittest.TestCase):
             self.assertTrue((self.output / "Interface" / Path(rel)).is_file(), rel)
 
     def test_output_cannot_enter_repository_outside_private_or_the_client(self):
-        for destination in (EXTRACT.ROOT / "regressions" / "framexml", self.client / "extracted"):
+        for destination in (EXTRACT.ROOT / "tools" / "framexml", self.client / "extracted"):
             with self.subTest(destination=destination):
                 self.output = destination
                 code, _, err = self.run_main()

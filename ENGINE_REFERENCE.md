@@ -93,8 +93,3 @@ Blizzard's own code answers most questions:
   `DeleteInboxItem` asks again for a mail whose delete is on its way. How fast a
   server takes them is the server's (servers/).
 - **Battleground chat** is `BATTLEGROUND`, not `RAID`.
-
-## Mocks in tests
-
-A mock has the methods its widget has and no others, and a post-hook runs the original
-first. A mock that answers every call hides the error the test is for.

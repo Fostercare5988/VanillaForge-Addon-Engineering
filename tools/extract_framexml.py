@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Extract the native FrameXML files that regressions need into .private.
+"""Extract the client's FrameXML into .private: the hole finder and the linter
+read the game's own names in it.
 
 FrameXML is Blizzard's code: it is written only under the repository's ignored
 .private directory (or another folder outside the repository and the client),
@@ -221,16 +222,6 @@ def client_file(root: Path, filename: str) -> Path:
 
 
 DEFAULT_OUTPUT = ROOT / ".private" / "framexml"
-# Files read by the installed-addon regressions (see regressions/README.md).
-REQUIRED = [
-    "Interface\\FrameXML\\UnitFrame.lua",
-    "Interface\\FrameXML\\PlayerFrame.lua",
-    "Interface\\FrameXML\\PlayerFrame.xml",
-    "Interface\\FrameXML\\TargetFrame.lua",
-    "Interface\\FrameXML\\TargetFrame.xml",
-    "Interface\\FrameXML\\ComboFrame.lua",
-    "Interface\\FrameXML\\ComboFrame.xml",
-]
 
 
 def inside(path: Path, root: Path) -> bool:
@@ -349,8 +340,10 @@ def main(argv=None) -> int:
         if not (args.client / "Data").is_dir():
             raise ValueError(f"No Data directory under {args.client}")
         output = checked_output(args.output, args.client)
-        names = list(dict.fromkeys(REQUIRED + [name.replace("/", "\\") for name in args.file]
+        names = list(dict.fromkeys([name.replace("/", "\\") for name in args.file]
                                    + (all_framexml(args.client) if args.all else [])))
+        if not names:
+            raise ValueError("nothing to extract: give --all, or --file")
         record = extract(args.client, names, output)
     except (OSError, ValueError) as error:
         print(f"FrameXML extraction failed: {error}", file=sys.stderr)

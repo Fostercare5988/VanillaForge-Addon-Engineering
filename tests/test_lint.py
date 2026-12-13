@@ -1,4 +1,6 @@
 """lint.py finds each kind of fault where it is planted, and nothing in code without one."""
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -6,8 +8,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from known_api import KnownAPI  # noqa: E402
-from lint import lint  # noqa: E402
+from lint import lint, lint_all, main  # noqa: E402
 from lua_source import strip_lua  # noqa: E402
+from workspace import installed, maintained  # noqa: E402
 
 NOWHERE = Path(__file__).parent / "none"
 NO_DOCS = KnownAPI(NOWHERE, NOWHERE)
@@ -102,6 +105,52 @@ class LintTests(unittest.TestCase):
             self.assertNotIn("note", kept)
         self.assertIn("x -- y", strip_lua(source, True))
         self.assertNotIn("x -- y", strip_lua(source))
+
+
+class Command(unittest.TestCase):
+    """The one check of an addon (VANILLAFORGE.md section 5): every maintained
+    addon, or one folder, with an exit code that fails on an error."""
+
+    def addons(self, root, cores, notes):
+        for name, core in cores.items():
+            folder = root / name
+            folder.mkdir()
+            (folder / (name + ".toc")).write_text(TOC, "utf-8")
+            (folder / "Core.lua").write_text(core, "utf-8")
+            if name in notes:
+                (folder / "CLAUDE.md").write_text("notes", "utf-8")
+
+    def test_a_maintained_addon_keeps_its_own_claude_md(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.addons(root, {"!ErrorLog": "", "Bags": "", "BigWigs": ""}, {"!ErrorLog", "Bags"})
+            self.assertEqual([d.name for d in maintained(root)], ["Bags", "!ErrorLog"])
+            self.assertEqual(installed("ErrorLog", root).name, "!ErrorLog")
+            self.assertIsNone(installed("Gone", root))
+
+    def test_all_gives_one_line_per_maintained_addon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.addons(root, {"Good": "local a = 1\n", "Bad": "local b = )\n", "Other": "local b = )\n"},
+                        {"Good", "Bad"})
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = lint_all(root, NO_DOCS)
+        self.assertEqual(code, 1)
+        self.assertEqual(out.getvalue().splitlines(), [
+            "Bad   1 errors, 0 warnings, API names not checked (no doc copies)",
+            "Good  0 errors, 0 warnings, API names not checked (no doc copies)",
+            "2 addons, errors in Bad."])
+
+    def test_one_folder_prints_what_is_wrong_then_one_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.addons(root, {"Demo": "local b = )\n"}, set())
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = main(["--folder", str(root / "Demo")])
+        lines = out.getvalue().splitlines()
+        self.assertEqual(code, 1)
+        self.assertTrue(lines[0].startswith("Core.lua:1 SYNTAX: "), lines[0])
+        self.assertTrue(lines[-1].startswith("Demo: 1 errors, 0 warnings"), lines[-1])
 
 
 if __name__ == "__main__":

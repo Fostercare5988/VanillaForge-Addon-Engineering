@@ -30,8 +30,8 @@ releases.
 --check prints one line for each DLL with a newer release than the pinned one
 (the weekly GitHub check).
 
-Maintained addons are the installed ones with a suite in regressions/. The AddOns
-folder comes from --addons or .private/workspace.json.
+Maintained addons are the installed ones with their own CLAUDE.md (workspace.py).
+The AddOns folder comes from --addons or .private/workspace.json.
 """
 from __future__ import annotations
 
@@ -46,15 +46,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from fetch_upstream_docs import CONFIG, DOCS, clone, git, main as fetch  # noqa: E402
+from workspace import addons_folder, maintained  # noqa: E402
 
 PRIVATE = ROOT / ".private"
-REGRESSIONS = ROOT / "regressions"
-
-
-def maintained(addons_dir, regressions=REGRESSIONS):
-    """Installed folders of the addons that have a regression suite."""
-    suites = {p.name.lower() for p in regressions.iterdir() if p.is_dir() and any(p.glob("test_*.py"))}
-    return sorted(d for d in Path(addons_dir).iterdir() if d.is_dir() and d.name.lstrip("!").lower() in suites)
 
 
 # Releases ----------------------------------------------------------------------
@@ -273,8 +267,7 @@ def main(argv=None):
         fetch([args.component])
         print(f"Pinned in {CONFIG.name}. Next: the reference, new rules, the refactors below.")
 
-    workspace = PRIVATE / "workspace.json"
-    addons = args.addons or (json.loads(workspace.read_text("utf-8")).get("addons") if workspace.is_file() else None)
+    addons = args.addons or addons_folder()
     if addons:
         report_addons(maintained(addons), changed, added)
     else:
