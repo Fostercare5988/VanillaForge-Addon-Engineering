@@ -5,9 +5,12 @@
 - Realmlist: `play.octowow.st` (realms C'Thun, N'Zoth, Y'Shaarj)
 - Website: https://octowow.st/
 - Server patch: custom 1.18.1 content on the 1.12.1 client (build 5875, Interface 11200)
-- Client distribution: revision 2026.10.31 (patch-4, patch-5 and patch-O dated
-  2026-10-31; the previous revision was 2026.10.10, listed on 15 October 2026),
-  started through `VanillaFixes.exe` with DXVK
+- Client distribution: revision 2026.12.04 (octowow.st, read 2026-12-13; patch-4, patch-5
+  and WoW.exe dated 2026-12-04; earlier revisions 2026.10.31 and 2026.10.10), started
+  through `VanillaFixes.exe` with DXVK. WoW.exe names its build after its image: "OCTOWOW
+  CLIENT BUILD gen=6 date=2026-11-10", changes horizon-nearclamp, transmog-durability,
+  coalesce, herb-track-quest, autoloot-off, shadowform-tint and mailbox-ghost-use. The
+  source-verified client facts below were read again in this revision on 2026-12-13.
 - Language: English (enUS) only
 
 ## Where game data comes from
@@ -15,6 +18,19 @@
 1. In game: `/run` checks against the live client and server.
 2. The OctoWoW database: https://octowow.st/db/ (items, spells, NPCs, quests).
 3. The official client change list: https://octowow.st/client-interface-improvements
+
+A spell's name, icon and tooltip in game (`GetSpellInfo`, auras, the combat log) come
+from the client's own tables, `DBFilesClient\Spell.dbc` and the rest. OctoWoW ships its
+own in patch-4 and patch-5 (2026.12.04: 30,790 spells), and a later patch archive with
+the same table replaces it whole (ENGINE_REFERENCE, Data archives).
+2026-12-13: this client's patch-O.mpq is "Twow Raid Visuals" 1.4.18 (its Patch.toc), a
+Turtle WoW visuals mod built on Turtle's 1.18.0 tables, not named on octowow.st's home
+page or change list. It replaces Spell.dbc, SpellIcon.dbc, three spell-visual tables,
+CreatureModelData.dbc and SoundEntries.dbc, so the client lacks OctoWoW's spells
+70000-72734, all 2,735 of them (creature, item and effect spells: no talent, spellbook
+line or enchantment uses one), and has Turtle's data for a few more (War Stomp 20549 can
+be used in druid forms by OctoWoW's table, not by Turtle's; 96 descriptions). While it
+is installed, a `/run` that finds no spell for an ID proves nothing: check the database.
 
 Do not trust for this server:
 
@@ -36,6 +52,24 @@ Do not trust for this server:
   minimize and maximize buttons call `WorldMapFrame_Minimize`/`_Maximize`
   (detail scale 0.7, draggable, Escape closes), and the choice is saved per
   account as `WORLDMAP_WINDOWED` (`RegisterForSave`).
+- Read 2026-12-13 in WoW.exe (build gen=6): it patches the Lua functions `UnitBuff`,
+  `UnitDebuff`, `UnitExists`, `UnitMana`, `UnitManaMax`, `CreateMacro`, `EditMacro`,
+  `GetAuctionSellItemInfo`, `CheckInteractDistance`, `GetItemQualityColor` and
+  `GetLootMethod`, and adds `GetSelectedChallengeModes` and `SetSelectedChallengeModes`
+  (Turtle's challenge modes). What each patch changes was not read: a lead when one of
+  them behaves unlike its doc.
+- Since WoW.exe gen 6 a ghost can use a mailbox: its right-click fires `MAIL_SHOW`
+  (source-verified 2026-12-13, OctoGhostMail.lua). On the hardcore realm the stock window
+  opens read-only; on the others the client's own Lua shuts it on the next frame with the
+  stock refusal, so an addon sees `MAIL_SHOW`, then `MAIL_CLOSED`. Unverified: whether the
+  server answers the `CheckInbox` that the stock `MAIL_SHOW` handler sends for a ghost
+  there (MailFrame.lua:43); if not, the client waits for it until a `/reload`
+  (ENGINE_REFERENCE, Mail requests).
+- Source-verified 2026-12-13 (client 2026.12.04): a GM-flagged chat line names its badge
+  in the alpha byte of the colour code that starts its text (10 GM, 11 CM, 12 DJ, 13 DEV;
+  `OctoStaffChatFlag`, ChatFrame.lua), and `ITEM_REQ_REPUTATION` has a UTF-8 em dash
+  (E2 80 94) between faction and standing where it had "--": a tooltip pattern built
+  from it must allow that.
 
 ## Facts learned while building addons
 
@@ -125,3 +159,12 @@ Do not trust for this server:
   client's delete is answered (ENGINE_REFERENCE, Mail requests), and was fast here.
   Unverified: the server's rule. Mail asks only while nothing else is out, the
   client's own deletes included, as each answer comes.
+- Source-verified 2026-12-13 (client 2026.12.04, OctoRaidLockNotice.lua): entering a raid
+  your group is saved to, without a save of your own, does not save you at once. The
+  server gives a grace (its setting, 60 s by default) to leave unsaved, and a boss kill
+  saves you at once. The client counts it down from the addon message `TW_RAIDLOCK`
+  (`S2C_NOTICE;<seconds>[;<bosses killed>]`, `S2C_CLOSE`; Acknowledge sends `C2S_ACK`).
+- Source-verified 2026-12-13 (client 2026.12.04, OctoHardcoreReleaseHold.lua): on the
+  hardcore realm (C'Thun) the server makes a dead character a ghost by itself after 3 s,
+  outside battlegrounds, and the client wraps `StaticPopup_Show` to hold the Release
+  Spirit dialog (`DEATH`) back for up to 6 s meanwhile.
