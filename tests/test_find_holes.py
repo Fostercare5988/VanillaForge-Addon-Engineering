@@ -599,7 +599,7 @@ class AnsweredLeads2026_12_05(unittest.TestCase):
 class RuleShapes2026_12_13(unittest.TestCase):
     """VanillaForge's audit, 2026-12-13: ClassicAPI passes positional handler
     arguments by default, and the rebuilt addons still read the 1.12 global
-    `this` (257 reads in 16 addons). Prose that says "this" is no lead."""
+    `this` (223 reads in 15 addons). Prose that says "this" is no lead."""
 
     def leads(self, files):
         with tempfile.TemporaryDirectory() as tmp:
