@@ -145,6 +145,11 @@ Do not trust for this server:
   is 11340. A rogue poison counts as an enchant, so ClassicAPI's enchant
   targeting (`C_Item.DoesItemMatchTargetEnchantingSpell`, the two events) covers
   poisons too (Bags and GearRack 1.3.0 light the weapons it fits).
+- Read 2026-12-13 in the client's own tables (patch-5.mpq): `SpellItemEnchantment.dbc`
+  names the rogue poisons Instant, Deadly, Crippling, Wound, Corrosive, Dissolvent
+  and Agitating ("Agitating Poison I"), and Mind-numbing three ways: "Mind Numbing
+  Poison", "Mind-numbing Poison II", "Mind-Numbing Poison III". `Spell.dbc` names 59
+  spells "Food" and 15 "Drink" (no "Refreshment" aura).
 - 2026-12-11, seen in play (Mail's Open All, on an alt): with each mail read and
   then emptied, each next read and take sent from inside the answer before it,
   while the client's own delete of the emptied auction mail was still on its way,
