@@ -423,9 +423,23 @@
       "id": "power-polled",
       "pattern": "UnitManaMax\\(\\s*(?![\"']player[\"'])",
       "finding": "Reads another unit's mana, rage or energy. A lead when it is read on a ticker to keep a bar current.",
-      "better": "NamPower UNIT_MANA_GUID, UNIT_RAGE_GUID and UNIT_ENERGY_GUID fire once per change for every unit, by GUID.",
-      "source": "NamPower EVENTS.md (Unit GUID Events)",
-      "unless": "UNIT_(MANA|RAGE|ENERGY)_GUID"
+      "better": "UNIT_POWER_UPDATE through frame:RegisterUnitEvent(event, token) for a unit a token names (target, targettarget, nameplateN), frame:RegisterGUIDEvent(event, guid) for one none does.",
+      "source": "ClassicAPI docs/api/Frame.md#frameregisterguideventevent-guids, NamePlate.md (Unit events and tokens)",
+      "unless": "UNIT_POWER_UPDATE"
+    },
+    {
+      "id": "nampower-guid-broadcast",
+      "pattern": "RegisterEvent\\(\\s*[\"']UNIT_[A-Z_]+_GUID[\"']|[\"']UNIT_(?:HEALTH|MANA|RAGE|ENERGY|AURA|NAME_UPDATE|PORTRAIT_UPDATE)_GUID[\"']",
+      "finding": "Hears NamPower's GUID copy of a unit event, which fires for every unit around you, raids and battlegrounds included, to follow a few of them (UnitFrames' target of target, 2026-12-16).",
+      "better": "frame:RegisterUnitEvent(event, token) where a token names the unit (targettarget and nameplateN too), frame:RegisterGUIDEvent(event, guid) where none does: the engine drops everyone else's.",
+      "source": "ClassicAPI docs/api/Frame.md#frameregisterguideventevent-guids, NamePlate.md (Unit events and tokens)"
+    },
+    {
+      "id": "character-read-at-logout",
+      "pattern": "(?<![=~]=\\s)[\"'](?:PLAYER_LOGOUT|PLAYER_LEAVING_WORLD|ADDONS_UNLOADING)[\"']|\\b(?:PLAYER_LOGOUT|PLAYER_LEAVING_WORLD|ADDONS_UNLOADING)\\s*=\\s*\\w",
+      "finding": "Runs code as the UI or the world goes. At a logout your character is freed first: UnitName, GetMoney, the bags, the gear and the auras answer nil, 0 or empty there, and a record written from them is wiped (Bags, 2026-12-16). A /reload hides it. Not one: saving what the UI itself holds (chat lines, frame places, the addon's own tables).",
+      "better": "Save what is the character's as it changes, only while IsPlayerInWorld().",
+      "source": "ENGINE_REFERENCE.md, Leaving the world"
     },
     {
       "id": "countdown-text-per-frame",
@@ -568,8 +582,8 @@
       "pattern": "\"PARTY_MEMBERS_CHANGED\"|\"RAID_ROSTER_UPDATE\"",
       "unless": "\"GROUP_ROSTER_UPDATE\"",
       "finding": "Listens to PARTY_MEMBERS_CHANGED and RAID_ROSTER_UPDATE (many per frame while a raid fills), or to only one of them and misses the other kind of group.",
-      "better": "GROUP_ROSTER_UPDATE: no payload, once per frame in which the members changed, for party and raid, also on join and leave. GROUP_JOINED / GROUP_LEFT for the moment itself; neither fires on a reload (read IsInGroup).",
-      "source": "ClassicAPI docs/api/Events.md#group_roster_update-event, #group_joined--group_formed--group_left-events (1.23.1)"
+      "better": "GROUP_ROSTER_UPDATE: no payload, once per frame after any of the two, for party and raid: members, ranks, subgroups and who is online. GROUP_JOINED / GROUP_LEFT for the moment itself; neither fires on a reload (read IsInGroup).",
+      "source": "ClassicAPI docs/api/Events.md#group_roster_update-event, #group_joined--group_formed--group_left-events (1.23.1); src/group/RosterUpdate.cpp"
     },
     {
       "id": "combat-state-event-pair",

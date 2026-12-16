@@ -11,6 +11,7 @@ holds only what they lack; a copy of them here went stale (until 2026-12-04 it w
 | An event's arguments | `docs/Events.md`, then `docs/api/Events.md` |
 | What the 1.12 client itself has | `docs/BlizzardScriptAPI.md`, `docs/raw_globals.txt`, `docs/raw_methods.txt` |
 | How a helper library or the Settings window works | its Lua: `src/embed/AddOns/!!!ClassicAPI/` |
+| What a page leaves open: when an event fires, what counts as what | its C++ source at the pinned release, `src/` ([brues-code/ClassicAPI](https://github.com/brues-code/ClassicAPI), read only) |
 | What upstream still wants to build | `TODO.md` (a wish, not an API) |
 | In game | `/classicapi`, `/dump`, `/etrace`, `/fstack`, `/tinspect` |
 
@@ -25,6 +26,12 @@ Each is in `docs/api/` under the name given; the rest are ours.
   `C_UnitAuras.UnitAura` returns no rank, and makes no table.
 - **`UNIT_AURA_DELTA`** reuses its tables, and says nothing when a token (`target`,
   `nameplate3`) gets another unit: read all auras then.
+- **The `CROWD_CONTROL` aura filter** counts slows. For what takes control ask the spell's
+  effects for one of its ten aura codes: 2, 5, 6, 7, 12, 25, 26, 27, 60, 67
+  (`src/spell/CrowdControl.cpp`; KNOWN_PATTERNS KP-68).
+- **`GROUP_ROSTER_UPDATE`** follows every `PARTY_MEMBERS_CHANGED` and `RAID_ROSTER_UPDATE`,
+  once a frame: ranks, subgroups and who is online too, not only members
+  (`src/group/RosterUpdate.cpp`).
 - **`C_Timer.NewTimer` and `NewTicker`** pass their handle to the callback, `After`
   passes nothing.
 - **`string.gsub`** with a function: `nil` removes the match (5.1 keeps it).

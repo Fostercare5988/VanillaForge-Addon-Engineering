@@ -59,6 +59,26 @@ Blizzard's own code answers most questions:
   has it, so a later patch replaces a whole file of an earlier one, a FrameXML file or a
   client table (`DBFilesClient\Spell.dbc`) alike. `base.MPQ` and `backup.MPQ` are never
   opened. `tools/extract_framexml.py` reads them in this order.
+- **Entering the world** (WoW.exe 1.12.1, 0x4908C0, read 2026-12-16), at a login, a
+  `/reload` and every loading screen: one full garbage collection, `PLAYER_LOGIN` the
+  first time, `PLAYER_ENTERING_WORLD`, then a `BAG_UPDATE` for each bag you wear and none
+  for the backpack (0x4F8CC0).
+- **Leaving the world** (the same reading): at a logout, a quit, a disconnect or a far
+  teleport your character is freed first (0x467800). Only then come `PLAYER_LEAVING_WORLD`
+  (0x490A80, after clean-ups of which one can still fire `PLAYER_MONEY`) and, when the UI
+  goes too, `PLAYER_LOGOUT`, `ADDONS_UNLOADING` and the writing of the saved variables
+  (0x490BD0). There `UnitName`, `GetMoney`, the bags, the gear and the auras answer nil, 0
+  or empty. A `/reload` goes straight to 0x490BD0 with the character still there, so it
+  hides the fault: Bags wrote every character down with 0 gold and no bags at each logout
+  for three weeks. Save what is the character's as it changes, and only while
+  `IsPlayerInWorld()`. What the UI itself holds (its tables, chat lines, frame places) can
+  be saved there.
+- **Garbage in play** (the same reading): Lua collects in one full pass when its memory
+  passes what the last pass left by a quarter (0x6FAE00). With the `scriptMemory` CVar
+  above 0 it also does so each time memory is over it (0x495590). An addon needs no
+  collection of its own at a loading screen: the client runs one.
+- **Bag events:** `BAG_CLOSED` fires before the bag is gone: it still answers. A worn
+  item's durability and a weapon's poison charge fire `BAG_UPDATE` for bag 0.
 - **Cooldown sweeps of the 1.12 Model:** `CooldownFrame_SetTimer` restarts the animation
   on every call, also with the same times. Call it when the spell or its times change,
   not on every aura event. Its disabled path only hides the Model; a 1.12 Model has no

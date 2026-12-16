@@ -106,8 +106,20 @@ polling.
 - **KP-64 Saved keys cleared one line each** are forgotten: eight characters still held one
   five days after its line was removed (Tweaks, 2026-11-13). One sweep at load clears every
   key nothing owns. A migration that moves data stays until no saved file has the old form.
-- **KP-65 `#` lists shrunk with `table.remove`.** `table.insert` and `remove` count with a
-  stored size that `t[#t + 1] = v` never raises. When it reaches 0, `table.remove` removes
-  nothing and says nothing: taken-off items stayed in Mail's list (2026-11-17). Use one form
-  per list: `#` and assignment (to remove: `for j = i, #t do t[j] = t[j + 1] end`), or only
-  the `table` functions. `table.wipe` goes with both.
+- **KP-65 One list counted two ways.** `table.insert` and `table.remove` count with a stored
+  length that `t[#t + 1] = v` never raises; ClassicAPI mends one that is too long, never one
+  too short (`src/table/Length.cpp`). `table.remove` then removes nothing, or another entry:
+  taken-off items stayed in Mail's list (2026-11-17), a deleted trigger of BattleText took
+  the last one with it (2026-12-16). `table.insert` writes over the last entry: Bags took
+  the place of AutoLazy's tray in the game's `UISpecialFrames` and AtlasLoot those of two
+  more windows, so Escape could not close them (read, 2026-12-16). Use one form per list: `#` and
+  assignment (to remove: `for j = i, #t do t[j] = t[j + 1] end`), or only the `table`
+  functions, and always those for a list that is not yours. `table.wipe` goes with both.
+  Linter rule A7.
+- **KP-68 A rule about spells, tried on a few of them.** RaidFrames called every buff that
+  lowers damage taken a big defensive (Shadowform 15 %, Dampen Magic 3 %) and every slow with
+  a second effect crowd control (Chilled, Mind Flay). Nameplates showed the first
+  `CROWD_CONTROL` aura, often a slow over a Polymorph. AutoPVP took Freezing Trap for a root.
+  Flash of Light heals by a script effect, so its heal never showed on its way (all found in
+  the table, 2026-12-16). Name what the rule wants, not what it leaves out, and run it on the server's
+  whole table before trusting it: `python -B tools/spells.py --aura 87 --class`.

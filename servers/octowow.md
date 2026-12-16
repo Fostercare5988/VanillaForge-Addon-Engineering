@@ -20,7 +20,8 @@
 3. The official client change list: https://octowow.st/client-interface-improvements
 
 A spell's name, icon and tooltip in game (`GetSpellInfo`, auras, the combat log) come
-from the client's own tables, `DBFilesClient\Spell.dbc` and the rest. OctoWoW ships its
+from the client's own tables, `DBFilesClient\Spell.dbc` (read it with
+`python -B tools/spells.py`) and the rest. OctoWoW ships its
 own in patch-4 and patch-5 (2026.12.04: 30,790 spells), and a later patch archive with
 the same table replaces it whole (ENGINE_REFERENCE, Data archives). Until 2026-12-13 a
 patch-O.mpq did: "Twow Raid Visuals" 1.4.18, a Turtle WoW visuals mod built on Turtle's
@@ -110,13 +111,12 @@ Do not trust for this server:
   24171 Resurrection Impact Visual, 2584 Waiting to Resurrect, 23333 Warsong
   Flag and 23335 Silverwing Flag (the auras a Warsong Gulch carrier wears:
   the Horde and the Alliance flag).
-- Unverified: one spirit healer wave every 30 seconds for the whole
-  battleground (as on MaNGOS cores, whose wave clock starts when the
-  battleground is made). 2026-11-23, seen in play: Spirit Heal (22012) cast by
-  the spirit guides does not mark the wave; timed from it, the bar was 16 s off
-  the server's own countdown (the death popup), so each guide keeps a rhythm of
-  its own. The countdown while dead at a healer (`GetAreaSpiritHealerTime`) is
-  the only exact source AutoPVP uses.
+- The spirit healers' wave comes every 30 s: two readings of the server's countdown in one
+  match lay 29.5, 30.0 and 60.1 s apart (AutoPVP's saved data, 12 readings of 9 matches,
+  2026-12-11 to 12-13). Where in the half minute it falls differs from match to match and
+  fits no clock, and Spirit Heal (22012) cast by the spirit guides does not mark it: timed
+  from that, the bar was 16 s off (2026-11-23). So the countdown while dead at a healer
+  (`GetAreaSpiritHealerTime`, whole seconds rounded down) is the only exact source.
 - Unverified: Arathi Basin resource ticks. AutoPVP learns what each base count
   earns from the score in play (`AutoPVPDB.ticks`) and uses the vanilla
   ticks, marked `~`, until then.
@@ -136,6 +136,10 @@ Do not trust for this server:
   (`S2C_SCOREBOARD`) names your own team only; both name the whole other team
   the moment the gates open (61 s after the loading screen). After the end the
   arena group is gone while the scoreboard still lists both teams.
+- 2026-12-16, from AutoPVP's match log (8 arena matches): the gates opened about a minute
+  after the loading screen in seven and after 20 s in one. Before they opened neither the
+  nameplates nor changing the target nor Tab found an enemy in any of them. An enemy who
+  stealths in your view is gone from it within 0.1 s (10 of 10).
 - 2026-11-29, seen in AutoArena's match log (three matches): the loading screen
   out comes 1.5 to 4 s after the end, and there the zone still reads the arena's
   name and `GetBattlefieldWinner()` still names the winner. A score request then

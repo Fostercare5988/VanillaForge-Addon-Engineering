@@ -62,7 +62,8 @@ Rules, in order of importance:
    Wowhead, other private servers (Turtle WoW and the like) or memory. Servers
    change spells, items and rules; a matching name or icon proves nothing. If
    the profile's sources do not have it, write `-- UNVERIFIED: test in game`
-   and give a one-line check, such as `/run print(GetSpellInfo(12345))`.
+   and give a one-line check, such as `/run print(GetSpellInfo(12345))`. What a
+   spell is and does is in the client's own table: `tools/spells.py` reads it.
 3. **Prefer reading data at runtime over hardcoding it.** Ask the client and DLLs
    for names, IDs and durations where an API gives them (spell info, aura data,
    NamPower spell events with IDs). When a table is unavoidable, cite its source
@@ -223,7 +224,9 @@ below, in this order, and write the answers in `.private/audit-<Addon>-<date>.md
    its files split the work, what players can do with it. Every gap is a
    finding, and so is anything ours does that it does not need. Of each saved
    record: does it tell apart what the player can (two copies of one item, two
-   ranks of one spell)?
+   ranks of one spell), and is it true? Hold the characters' saved files against
+   what the characters have: Bags' code read well while it saved every one of them
+   with 0 gold and no bags (2026-12-16).
 2. **What is unused?** Files, functions, images, options no character turns on,
    saved settings no code reads.
 3. **What does a DLL, or the game itself, do or keep now?** Search the docs, the
@@ -235,7 +238,8 @@ below, in this order, and write the answers in `.private/audit-<Addon>-<date>.md
    it). We write no requests or issues to the DLL maintainers (user's order,
    2026-12-13).
 4. **What reaches into another addon?** Globals read across addons, aliases,
-   shared tables. Make each connection visible and narrow, or remove it.
+   shared tables, the game's own lists (`UISpecialFrames`, KNOWN_PATTERNS KP-65).
+   Make each connection visible and narrow, or remove it.
 5. **What is old or stale?** Code for other clients or missing libraries,
    "unverified" notes the docs now cover, old migrations, version drift.
 6. **What runs while nothing changes?** Every repeating timer and OnUpdate (the
@@ -255,7 +259,10 @@ below, in this order, and write the answers in `.private/audit-<Addon>-<date>.md
    work repeated per slot or per event, tables built per call, a settings window
    of the addon's own (its options move to ClassicAPI's Settings window).
 9. **Of each finding: is it a kind?** Search the whole addon by pattern for the
-   rest of that kind (§2).
+   rest of that kind (§2). And of each rule that sorts spells: run it on the
+   server's whole table (`tools/spells.py`, KNOWN_PATTERNS KP-68). Each
+   `UNVERIFIED` note is asked again too: the client's tables, ClassicAPI's source
+   and WoW.exe answer many without a game.
 
 Each fix uncovers more: ask questions 2, 3 and 8 again after the fixes, until a pass
 finds nothing.
@@ -315,6 +322,7 @@ take away something players rely on.
 | A recurring bug or performance hazard | [KNOWN_PATTERNS.md](KNOWN_PATTERNS.md) |
 | Old ways a DLL now does better | [tools/replacements.json](tools/replacements.json), read by `tools/find_holes.py` |
 | Server facts and data sources | [servers/](servers/) |
+| What a spell is on the server: effects, aura codes, mechanic, cooldown; or every spell with a code | `python -B tools/spells.py <ID or name>`, `--aura 87 --class` |
 | The settings style | The Settings window: [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md#settings-window). |
 | Whether a function or event exists | `python -B tools/lint.py <Addon>` (rules K1, K2) |
 | DLL versions; is there a newer release? | [UPSTREAM_VERSIONS.json](UPSTREAM_VERSIONS.json), `python -B tools/upgrade_dll.py --check` |
