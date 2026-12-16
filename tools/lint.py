@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from known_api import KnownAPI, addon_files, check_addon, lua_parts, suppressed  # noqa: E402
+from known_api import LUA, KnownAPI, addon_files, addon_names, check_addon, lua_parts, suppressed  # noqa: E402
 from lua_source import TOKEN, strip_lua, syntax_error  # noqa: E402
 from workspace import addons_folder, installed, maintained  # noqa: E402
 
@@ -38,6 +38,9 @@ LINES = [(rule, re.compile(pattern), message) for rule, pattern, message in (
 # A5: Lua 5.0 drops the backslash of an unknown escape, so "Interface\Icons\X" names
 # "InterfaceIconsX" (KNOWN_PATTERNS KP-60). Only letters: "\." in a pattern is harmless.
 DROPPED = re.compile(r"(?<!\\)(?:\\\\)*\\([c-eg-mo-qsuw-zA-Z])")
+# A7: t[#t + 1] = v, and the calls that count with a stored length it never raises.
+GROWN = re.compile(r"([\w.]+)\s*\[\s*#\s*\1\s*\+\s*1\s*\]\s*=(?!=)")
+COUNTED = re.compile(r"\b(?:table\.(?:insert|remove)|tinsert|tremove)\s*\(\s*([\w.]+)\s*[,)]")
 # D2: a function named for a busy path.
 BUSY = re.compile(r"(\s*)(?:(?:local\s+)?function\s+([\w.:]*?(?:Update|OnEvent|OnUpdate|Refresh|Handler))\s*\("
                   r"|.*SetScript\(\s*[\"'](On(?:Update|Event))[\"']\s*,\s*function\b)", re.I)
@@ -74,6 +77,21 @@ def early_calls(code):
         call = re.search(r"(?<![\w.:])%s\s*\(" % name, above)
         if call:
             yield above.count("\n", 0, call.start()) + 1, name
+
+
+def mixed_lists(parts, own):
+    """(part, line, list) of each t[#t + 1] = v on a list that table.insert or remove
+    changes too (KNOWN_PATTERNS KP-65): in the same file, in any of them when it is a
+    field (db.triggers), or anywhere when the addon does not define it. Such a list is
+    the game's, as UISpecialFrames is, and everyone else counts it their way."""
+    codes = [strip_lua(part[2]) for part in parts]
+    counted = [set(COUNTED.findall(code)) for code in codes]
+    fields = {name for names in counted for name in names if "." in name}
+    for part, code, names in zip(parts, codes, counted):
+        for grown in GROWN.finditer(code):
+            name = grown.group(1)
+            if name in names | fields or name.split(".")[0] not in own | LUA:
+                yield part, code.count("\n", 0, grown.start()) + 1, name
 
 
 def lint_lua(text):
@@ -138,16 +156,22 @@ def lint(folder, known=None):
         found.append((folder.name, 1, "TOC", "no .toc file"))
     for toc in tocs:
         found += [(toc.name, *finding) for finding in lint_toc(folder, toc)]
+    parts = []
     for path in addon_files(folder):
         name = path.relative_to(folder).as_posix()
         if LOCALE_FILE.search(name):
             found.append((name, 1, "L1", ENGLISH))
         if path.suffix.lower() == ".xml":
             found += [(name, *finding) for finding in lint_xml(folder, path)]
-        for offset, text in lua_parts(path):
-            lines = text.split("\n")
-            found += [(name, offset + line, rule, message) for line, rule, message in lint_lua(text)
-                      if not suppressed(lines[min(line, len(lines)) - 1], rule)]
+        parts += [(name, offset, text) for offset, text in lua_parts(path)]
+    marks = [(part, *finding) for part in parts for finding in lint_lua(part[2])]
+    marks += [(part, line, "A7", "%s grows by assignment here and by table.insert or remove elsewhere, which "
+                                 "count apart: use one form" % name)
+              for part, line, name in mixed_lists(parts, addon_names(folder))]
+    for (name, offset, text), line, rule, message in marks:
+        lines = text.split("\n")
+        if not suppressed(lines[min(line, len(lines)) - 1], rule):
+            found.append((name, offset + line, rule, message))
     found += check_addon(folder, known or KnownAPI())
     texts = [("%s:%d %s: %s" % finding, finding[2] in ERRORS) for finding in found]
     return [text for text, error in texts if error], [text for text, error in texts if not error]

@@ -20,7 +20,7 @@ does not only guard against mistakes; it hunts for what can be done better.
 | [CLASSICAPI_MASTER_REFERENCE.md](CLASSICAPI_MASTER_REFERENCE.md) | Where to look in ClassicAPI's docs, what they leave out, and its Settings window |
 | [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md) | The same for SuperWoW, NamPower, UnitXP and the native UI |
 | [KNOWN_PATTERNS.md](KNOWN_PATTERNS.md) | Recurring hazards and their fixes |
-| `tools/` | Hole finder (with every `-- GAP:` to ask of each release), linter (with the check that every function and event exists), DLL release taker, FrameXML extractor, upstream doc fetcher, byte-safe addon editor |
+| `tools/` | Hole finder (with every `-- GAP:` to ask of each release), linter (with the check that every function and event exists), reader of the client's spell table, DLL release taker, FrameXML extractor, upstream doc fetcher, byte-safe addon editor |
 | `tools/replacements.json` | Old ways a DLL now does better; grows with every audit |
 
 ## Commands
@@ -31,6 +31,7 @@ Run from this folder. Python 3 and `lupa`.
 python -B tools/find_holes.py "<addon folder>"
 python -B tools/lint.py <Addon>
 python -B tools/lint.py --all
+python -B tools/spells.py <ID or name> | --aura <code> [--class]
 python -B tools/upgrade_dll.py [component] [--pin | --next]
 python -B tools/extract_framexml.py --client "<client folder>" --all
 python -B tools/fetch_upstream_docs.py

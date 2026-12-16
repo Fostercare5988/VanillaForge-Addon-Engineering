@@ -65,6 +65,20 @@ class LintTests(unittest.TestCase):
         self.assertClean("local B\nlocal function A()\n    B(1)\nend\nfunction B(x)\nend\n",
                          "local function A()\n    t.B(1); t:B(2)\nend\nlocal function B(x)\nend\n")
 
+    def test_a_list_counted_two_ways(self):
+        # BattleText 2026-12-16: one Delete and one New, and the next Delete took another trigger.
+        self.assertFinds("2 A7", "local list = {}\nlist[#list + 1] = 1\ntable.remove(list, 1)\n",
+                         "local db = DemoDB\ndb.rows[ # db.rows+1 ]=1\ntinsert(db.rows, 2)\n")
+        # UISpecialFrames, the same day: the next addon's table.insert took the window's place.
+        self.assertFinds("1 A7", 'UISpecialFrames[#UISpecialFrames + 1] = "Demo"\n')
+        self.assertClean("local list = {}\nlist[#list + 1] = 1\nlist[#list] = nil\n",
+                         "local list = {}\ntable.insert(list, 1)\ntable.remove(list, #list)\n",
+                         "function M:Add(x) self.rows[#self.rows + 1] = x end\n",
+                         "UISpecialFrames[#UISpecialFrames + 1] = 1 -- vanillaforge-ignore: A7\n")
+        grown = "local _, A = ...\nA.rows[#A.rows + 1] = 1\nlocal list = {}\nlist[#list + 1] = 1\n"
+        self.assertEqual(self.lint(grown, Other__lua="local _, A = ...\ntable.remove(A.rows)\n"), [[], ["2 A7"]])
+        self.assertEqual(self.lint(grown, Other__lua="local list = {}\ntable.remove(list)\n"), [[], []])
+
     def test_a_table_per_call(self):
         self.assertFinds("1 D1", "local all = { frame:GetRegions() }\n", "local all = { frame:GetChildren() }\n")
         self.assertFinds("2 D2", "function W.Update(unit)\n    local found = {}\nend\n",
