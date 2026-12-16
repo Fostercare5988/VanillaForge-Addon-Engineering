@@ -94,10 +94,11 @@ forms they replace: `%` not `mod`, `gmatch` not `gfind`, `#s` not `string.len`,
 `(self, event, ...)` for OnEvent and `(self, ...)` for the rest, in Lua and in
 XML bodies: ClassicAPI turns them on by default (`docs/api/Frame.md`,
 `SetModernScriptArgs`; no installed addon turns them off, 2026-12-13). The
-`this` and `arg1`... globals are the 1.12 forms they replace: new code reads
-`self` and named arguments, and an addon still on `this` moves a file at a
-time (hole finder `this-global`). `this` stays only where a stock 1.12
-function reads it (`MoneyFrame_SetType`). Details: ClassicAPI's
+`this` and `arg1`... globals are the 1.12 forms they replace: code reads
+`self` and named arguments (every maintained addon does, 2026-12-16; hole finder
+`this-global`). `this` stays only where stock 1.12 code reads it or passes no
+`self` (ENGINE_REFERENCE, "What still gets no `self`"), marked
+`-- vanillaforge-ignore: this-global (why)`. Details: ClassicAPI's
 `docs/api/Lua.md`.
 
 ## 2. How the addons are written

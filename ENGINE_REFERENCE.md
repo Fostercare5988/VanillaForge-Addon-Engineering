@@ -74,6 +74,12 @@ Blizzard's own code answers most questions:
   and leave its scripts alone. Remember its anchors, size, alpha, strata, level, mouse
   and own shown state before taking it, follow what its owner asks for meanwhile, and put
   a wrapped method back only where your wrapper still is.
+- **What still gets no `self`:** a StaticPopup's `OnShow`, `OnAccept` and edit box
+  handlers are called by FrameXML with the popup's `data` alone (`StaticPopup.lua`
+  1925, 1950), and a `hooksecurefunc` hook gets only what the stock function got: both
+  read `this`. `OnTooltipSetItem` does get `(self, itemGUID)`; ClassicAPI's
+  `GameTooltip.md` says it has no `self`, its source passes one (`SetEvents.cpp`
+  `FireItem`, 1.26.0).
 - **An event fired inside a handler:** a call such as `CheckInbox` or `GetInboxText`
   fires its event at once, and that event's handlers run there and then. The client
   saves `event` before it signals and puts it back after (WoW.exe 1.12.1, 0x703E50,
