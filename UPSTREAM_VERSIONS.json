@@ -19,8 +19,8 @@
   },
   "unitxp_sp3": {
     "repository": "brues-code/UnitXP_SP3",
-    "version": "94",
-    "commit": "5fd626f69d5e6daacc6a51a2155dc1ed2367d4b8",
-    "sha256": "8b6d454125f77e4cd77a1d7fb46226b29a6a3cabead25833fddf82b671275f35"
+    "version": "95",
+    "commit": "12ab37beb82258e128da83c84a53ada1a514e27a",
+    "sha256": "a9ad691c120d9358a20844766f9336f45f568c42fd31fbaae5c456d3ac7d8484"
   }
 }

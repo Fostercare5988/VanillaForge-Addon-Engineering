@@ -5,12 +5,15 @@
 - Realmlist: `play.octowow.st` (realms C'Thun, N'Zoth, Y'Shaarj)
 - Website: https://octowow.st/
 - Server patch: custom 1.18.1 content on the 1.12.1 client (build 5875, Interface 11200)
-- Client distribution: revision 2026.12.04 (octowow.st, read 2026-12-13; patch-4, patch-5
-  and WoW.exe dated 2026-12-04; earlier revisions 2026.10.31 and 2026.10.10), started
-  through `VanillaFixes.exe` with DXVK. WoW.exe names its build after its image: "OCTOWOW
-  CLIENT BUILD gen=6 date=2026-11-10", changes horizon-nearclamp, transmog-durability,
-  coalesce, herb-track-quest, autoloot-off, shadowform-tint and mailbox-ghost-use. The
-  source-verified client facts below were read again in this revision on 2026-12-13.
+- Client distribution: revision 2026.12.15 (the player's word, 2026-12-18; earlier revisions
+  2026.12.04, 2026.10.31 and 2026.10.10), started with DXVK through our own
+  [VanillaFixes](https://github.com/Fostercare5988/VanillaFixes). WoW.exe names its build
+  after its image: "OCTOWOW CLIENT BUILD gen=8 date=2026-12-16", changes
+  horizon-nearclamp, transmog-durability, coalesce, herb-track-quest, autoloot-off,
+  shadowform-tint, mailbox-ghost-use, questlog40 and machprint. The FrameXML files behind
+  the source-verified facts below are the same as in 2026.12.04.
+- An update through Octolauncher takes DLLs out of `dlls.txt` (the player's word,
+  2026-12-18). When every addon fails right after a client update, look there first.
 - Language: English (enUS) only
 
 ## Where game data comes from
@@ -22,7 +25,7 @@
 A spell's name, icon and tooltip in game (`GetSpellInfo`, auras, the combat log) come
 from the client's own tables, `DBFilesClient\Spell.dbc` (read it with
 `python -B tools/spells.py`) and the rest. OctoWoW ships its
-own in patch-4 and patch-5 (2026.12.04: 30,790 spells), and a later patch archive with
+own in patch-4 and patch-5 (2026.12.15: 30,790 spells), and a later patch archive with
 the same table replaces it whole (ENGINE_REFERENCE, Data archives). Until 2026-12-13 a
 patch-O.mpq did: "Twow Raid Visuals" 1.4.18, a Turtle WoW visuals mod built on Turtle's
 1.18.0 tables (its Patch.toc). It hid OctoWoW's spells 70000-72734, all 2,735 of them,
@@ -40,7 +43,7 @@ Do not trust for this server:
 
 ## Known differences from stock 1.12
 
-- The client adds a larger quest log, a calendar, a profession UI and a group
+- The client adds a larger quest log (below), a calendar, a profession UI and a group
   finder, among other changes (official change list). These show which UI
   surfaces exist, not their function names or signatures. **Unverified** beyond that.
 - Battleground rules, spells, items and talents may differ from vanilla 1.12.
@@ -56,6 +59,17 @@ Do not trust for this server:
   `GetLootMethod`, and adds `GetSelectedChallengeModes` and `SetSelectedChallengeModes`
   (Turtle's challenge modes). What each patch changes was not read: a lead when one of
   them behaves unlike its doc.
+- Source-verified 2026-12-18 (client 2026.12.15, QuestLogFrame.lua): the quest log holds up
+  to 40 quests. `GetNumQuestLogEntries()` returns a third value, the slots WoW.exe can show
+  (40). The realm decides the cap: the client asks at each loading screen and the answer
+  (addon message `OCTOQL`) sets `MAX_QUESTLOG_QUESTS`, 25 until then, so read that global
+  when it is needed and never keep or hardcode it. Slots 21-40 sit on other update fields,
+  for which the client fires no quest-log change of its own. Unverified: whether
+  ClassicAPI's `C_QuestLog` sees them.
+- Source-verified 2026-12-18 (client 2026.12.15, OctoStatistics.lua): the character window
+  has a Stats tab, the last `CharacterFrameTab<n>` (6 with the pet tab counted), its frame
+  `OctoStatisticsFrame` in `CHARACTERFRAME_SUBFRAMES`. While the window is open the client
+  resizes the row of tabs to fit.
 - Since WoW.exe gen 6 a ghost can use a mailbox: its right-click fires `MAIL_SHOW`
   (source-verified 2026-12-13, OctoGhostMail.lua). On the hardcore realm the stock window
   opens read-only; on the others the client's own Lua shuts it on the next frame with the
