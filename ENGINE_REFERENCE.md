@@ -77,6 +77,10 @@ Blizzard's own code answers most questions:
   passes what the last pass left by a quarter (0x6FAE00). With the `scriptMemory` CVar
   above 0 it also does so each time memory is over it (0x495590). An addon needs no
   collection of its own at a loading screen: the client runs one.
+- **A window that is not `gxResolution`'s shape stretches the UI:** in a 1920x1009 window
+  at 1920x1080 a unit is 1.125 pixels across and 1.051 down (on the player's screenshot,
+  2026-12-18, a raid frame of 55.2 by 42 units drew 62 by 44). Sizes read off a screenshot
+  need both numbers; letters have the wider one both ways.
 - **Bag events:** `BAG_CLOSED` fires before the bag is gone: it still answers. A worn
   item's durability and a weapon's poison charge fire `BAG_UPDATE` for bag 0.
 - **Cooldown sweeps of the 1.12 Model:** `CooldownFrame_SetTimer` restarts the animation
