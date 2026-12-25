@@ -401,6 +401,19 @@ class RuleShapes2026_12_02(unittest.TestCase):
         self.assertEqual(leads["visibility-polled"], ["Poll.lua:1"])
         self.assertEqual(leads["nampower-deprecated-toggle"], ["Go.lua:1"])
 
+    def test_nampower_unit_event_cvars_without_effect(self):
+        # 5.0.3 retired four; the GUID ones still work.
+        leads = self.leads({"Raid.lua": 'SetCVar("NP_EnableUnitEventsRaid", "0")\n',
+                            "Guid.lua": 'SetCVar("NP_EnableUnitEventsGuid", "0")\n'})
+        self.assertEqual(leads["nampower-deprecated-toggle"], ["Raid.lua:1"])
+
+    def test_a_saved_macro_run_by_its_text(self):
+        # ActionBars' Free.lua (2026-12-25); text that is no saved macro's is no lead.
+        leads = self.leads({"Free.lua": "local _, _, body = GetMacroInfo(a.name)\n"
+                                        "if body then RunMacroText(body) end\n",
+                            "Own.lua": 'RunMacroText("/cast Renew")\n'})
+        self.assertEqual(leads["saved-macro-by-its-text"], ["Free.lua:1"])
+
 
 class RuleShapesGearRack(unittest.TestCase):
     """GearRack's audit, 2026-12-02: four rules hit code their findings do not

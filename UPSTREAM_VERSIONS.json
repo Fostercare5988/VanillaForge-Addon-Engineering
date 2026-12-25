@@ -1,9 +1,9 @@
 {
   "classicapi": {
     "repository": "brues-code/ClassicAPI",
-    "version": "1.26.0",
-    "commit": "fcd9c8a440d8bab5e74448ac02cb305a30aa6148",
-    "sha256": "29af6ddef0ea86be1023c8f73752d413d5262a74ce6629de36d0dc06cb6f900b"
+    "version": "1.26.2",
+    "commit": "9a14e3929598469b001e00f016f6513334d23225",
+    "sha256": "f1deaa663a1fd67a4efaa10afdaefe40c9bcbe34a82d1d43219dd624fd7cf5ca"
   },
   "superwow": {
     "repository": "balakethelock/SuperWoW",
@@ -13,14 +13,14 @@
   },
   "nampower": {
     "repository": "brues-code/nampower",
-    "version": "5.0.2",
-    "commit": "98c49ec96a8e6ef65b1fa7a6d182daaf1b69f999",
-    "sha256": "d27c2de1ea0010b14e123e32c75e5fc2952a0a5de89417885a0c6b4f6c21a933"
+    "version": "5.0.3",
+    "commit": "a3ebd83fd7aa760f919dddf227366c4101441461",
+    "sha256": "5c996fe805567e81da542429d86beb7c12758f49a1d52dc999204a3ad8a4d531"
   },
   "unitxp_sp3": {
     "repository": "brues-code/UnitXP_SP3",
-    "version": "95",
-    "commit": "12ab37beb82258e128da83c84a53ada1a514e27a",
-    "sha256": "a9ad691c120d9358a20844766f9336f45f568c42fd31fbaae5c456d3ac7d8484"
+    "version": "96",
+    "commit": "f5c1bca98232e7578cecbe2da8535723f6a99577",
+    "sha256": "4590ae6d5d649f9e9fae5b2f13551922e3b9f47f1cf782443602781e9a4b77d2"
   }
 }

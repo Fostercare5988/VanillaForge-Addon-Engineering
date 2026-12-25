@@ -36,8 +36,9 @@ Each is in `docs/api/` under the name given; the rest are ours.
   passes nothing.
 - **`string.gsub`** with a function: `nil` removes the match (5.1 keeps it).
 - **`IsSpellInRange`, `IsItemInRange`:** `nil` is "no answer", not "out of range".
-- **Combat log filters, `SetModernScriptArgs`, soft targeting and the `nameplate*Alpha`
-  cvars** belong to the player or to every addon: read them, do not set them.
+- **Combat log filters, `SetModernScriptArgs`, soft targeting and the `nameplate*` cvars**
+  (alpha, distance, stacking) belong to the player or to every addon: read them, do not
+  set them.
 - **`UnitGUID`** is a `0x...` string. `UnitPosition`: see
   [ENGINE_REFERENCE.md](ENGINE_REFERENCE.md#superwow-superwowwikifeaturesmd).
 - **A unit button's `OnClick`** (a frame with a `type*` attribute) runs with no arguments

@@ -565,10 +565,17 @@
     },
     {
       "id": "nampower-deprecated-toggle",
-      "pattern": "[\"']NP_Enable(SpellGo|SpellStart|AuraCast|AutoAttack|SpellHeal|SpellEnergize)Events[\"']",
-      "finding": "Turns on a NamPower event family by its CVar. NamPower 5.0 removed these CVars: GetCVar and SetCVar raise an error.",
-      "better": "Register the event: that enables it.",
-      "source": "NamPower CHANGELOG.md v5.0.0 (Removed)"
+      "pattern": "[\"']NP_Enable(?:(?:SpellGo|SpellStart|AuraCast|AutoAttack|SpellHeal|SpellEnergize)Events|UnitEvents(?:Pet|Party|Raid|Mouseover))[\"']",
+      "finding": "Reads or sets a NamPower event CVar that does nothing: the event families since 5.0, the pet, party, raid and mouseover unit events since 5.0.3. They stay registered only so that GetCVar and SetCVar raise no error.",
+      "better": "Register the event: that enables it. The client's unit events fire for every unit token; frame:RegisterUnitEvent(event, units...) keeps the ones you want.",
+      "source": "NamPower CHANGELOG.md v5.0.3 (Unit events, and the event CVars registered again)"
+    },
+    {
+      "id": "saved-macro-by-its-text",
+      "pattern": "\\b(?:GetMacroInfo|GetMacroBody)\\s*\\([^()]*\\)[\\s\\S]{0,200}?\\bRunMacroText\\s*\\(",
+      "finding": "Reads a saved macro's text and runs that. While it runs, GetRunningMacro() does not know which macro it is.",
+      "better": "RunMacro(macro [, button]): the saved macro itself, by index or name; an unknown one does nothing. A name made of digits counts as an index: pass GetMacroIndexByName(name) where the player chose the name.",
+      "source": "ClassicAPI docs/api/Macros.md#runmacromacro--button (1.26.1)"
     },
     {
       "id": "nampower-false-is-nil",
