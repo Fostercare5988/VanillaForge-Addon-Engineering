@@ -578,6 +578,14 @@
       "source": "ClassicAPI docs/api/Macros.md#runmacromacro--button (1.26.1)"
     },
     {
+      "id": "reagent-count-by-hand",
+      "pattern": "\\bC_Spell\\.GetSpellCastCount\\s*\\(",
+      "requires": "\\bIsConsumableSpell\\s*\\(",
+      "finding": "Tests a spell for reagents, counts its casts and caps the number by hand for a button's count text.",
+      "better": "C_Spell.GetSpellDisplayCount(spell [, most, over]): the finished text, \"\" for a spell without reagents, \"*\" over the most (9999 unless given).",
+      "source": "ClassicAPI docs/api/Spell.md, C_Spell.GetSpellDisplayCount"
+    },
+    {
       "id": "nampower-false-is-nil",
       "pattern": "\\b(isOn\\w*Cooldown|itemHasActiveSpell)\\s*[=~]=\\s*0|\\b(IsSpellUsable|CancelPlayerAura\\w+|UseItemIdOrName|UseTrinket|CustomFileExists)\\s*\\([^()]*\\)\\s*[=~]=\\s*(0|-1)",
       "finding": "Compares a NamPower truth value with 0. It is 1 or nil since 5.0, so the comparison never matches.",

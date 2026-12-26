@@ -74,9 +74,8 @@ Blizzard's own code answers most questions:
   `IsPlayerInWorld()`. What the UI itself holds (its tables, chat lines, frame places) can
   be saved there.
 - **Garbage in play** (the same reading): Lua collects in one full pass when its memory
-  passes what the last pass left by a quarter (0x6FAE00). With the `scriptMemory` CVar
-  above 0 it also does so each time memory is over it (0x495590). An addon needs no
-  collection of its own at a loading screen: the client runs one.
+  passes what the last pass left by a quarter (0x6FAE00). An addon needs no collection of
+  its own at a loading screen: the client runs one.
 - **A window that is not `gxResolution`'s shape stretches the UI:** in a 1920x1009 window
   at 1920x1080 a unit is 1.125 pixels across and 1.051 down (on the player's screenshot,
   2026-12-18, a raid frame of 55.2 by 42 units drew 62 by 44). Sizes read off a screenshot
@@ -117,10 +116,9 @@ Blizzard's own code answers most questions:
   nothing after it (0x4AD050), so a request made inside `MAIL_FAILED` goes out as one
   made a frame later would, only sooner. Any answer frees the client, also the answer
   to a request it did not wait on, while another may still be out. A list comes as
-  `MAIL_INBOX_UPDATE` alone. The wait clears only at
-  an answer or as the UI reloads or the player logs out (the routine that fires
-  `PLAYER_LOGOUT` resets the mail state), so a request never answered blocks the game's
-  own mail buttons too until a `/reload`. Not waited on: a read (`GetInboxText` sends
+  `MAIL_INBOX_UPDATE` alone. A request never answered blocks the game's own mail buttons
+  too, until the mailbox closes (ClassicAPI clears the wait there; `C_Mail.IsCommandPending`
+  reads it) or the UI reloads. Not waited on: a read (`GetInboxText` sends
   the mark-as-read), and the client's own delete of a mail emptied of its money or
   item (auction mail, a C.O.D. payment), sent at that answer before
   `CLOSE_INBOX_ITEM`. That mail stays in the list until its delete is answered

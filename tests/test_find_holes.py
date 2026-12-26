@@ -414,6 +414,12 @@ class RuleShapes2026_12_02(unittest.TestCase):
                             "Own.lua": 'RunMacroText("/cast Renew")\n'})
         self.assertEqual(leads["saved-macro-by-its-text"], ["Free.lua:1"])
 
+    def test_a_reagent_count_made_by_hand(self):
+        # ActionBars' Free.lua and Slots.lua (2026-12-26); a count used as a number is no lead.
+        leads = self.leads({"Count.lua": "if IsConsumableSpell(s) then n = C_Spell.GetSpellCastCount(s) end\n"})
+        self.assertEqual(leads["reagent-count-by-hand"], ["Count.lua:1"])
+        self.assertNotIn("reagent-count-by-hand", self.leads({"Low.lua": "low = C_Spell.GetSpellCastCount(s) < 5\n"}))
+
 
 class RuleShapesGearRack(unittest.TestCase):
     """GearRack's audit, 2026-12-02: four rules hit code their findings do not

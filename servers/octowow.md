@@ -75,7 +75,7 @@ Do not trust for this server:
   opens read-only; on the others the client's own Lua shuts it on the next frame with the
   stock refusal, so an addon sees `MAIL_SHOW`, then `MAIL_CLOSED`. Unverified: whether the
   server answers the `CheckInbox` that the stock `MAIL_SHOW` handler sends for a ghost
-  there (MailFrame.lua:43); if not, the client waits for it until a `/reload`
+  there (MailFrame.lua:43); if not, the client waits for it until the mailbox closes
   (ENGINE_REFERENCE, Mail requests).
 - Source-verified 2026-12-13 (client 2026.12.04): a GM-flagged chat line names its badge
   in the alpha byte of the colour code that starts its text (10 GM, 11 CM, 12 DJ, 13 DEV;
