@@ -1,9 +1,9 @@
 {
   "classicapi": {
     "repository": "brues-code/ClassicAPI",
-    "version": "1.27.4",
-    "commit": "59a80cbb8ffe0ffb1bc7d276c89af7920679b1d3",
-    "sha256": "771a767f48bbd519ee659daa9bfde76f025577ae025f5c2cf664660f6e958c8d"
+    "version": "1.27.5",
+    "commit": "d071a54160c7725c2d247d510bf7a8a386595a6c",
+    "sha256": "a3b1d368a068f608c8381a94c06f0f62bfbf8eb2c5d7be4bf0ebb9f7a35d9325"
   },
   "superwow": {
     "repository": "balakethelock/SuperWoW",
