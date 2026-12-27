@@ -586,6 +586,28 @@
       "source": "ClassicAPI docs/api/Spell.md, C_Spell.GetSpellDisplayCount"
     },
     {
+      "id": "player-guid-by-its-text",
+      "pattern": "[\"']\\^?0x0{8}[\"']",
+      "finding": "Tells a player's GUID by its first digits.",
+      "better": "C_PlayerInfo.GUIDIsPlayer(guid); GUIDIsCreature, GUIDIsPet and GUIDIsGameObject for the others.",
+      "source": "ClassicAPI docs/api/PlayerInfo.md, C_PlayerInfo.GUIDIsPlayer"
+    },
+    {
+      "id": "base-cooldown-from-fields",
+      "pattern": "GetSpellRecField\\s*\\([^)]*[\"'](?:recoveryTime|categoryRecoveryTime)[\"']",
+      "finding": "Works out a spell's base cooldown from its two record fields.",
+      "better": "GetSpellBaseCooldown(spellID): the larger of the two, in milliseconds; nil for a spell with neither.",
+      "source": "ClassicAPI docs/api/Spell.md, GetSpellBaseCooldown"
+    },
+    {
+      "id": "inbox-minute-by-hand",
+      "pattern": "\\+\\s*60(?:\\.\\d+)?\\s*-\\s*GetTime\\s*\\(",
+      "requires": "\\bCheckInbox\\s*\\(",
+      "finding": "Keeps its own clock for when CheckInbox may ask the server again.",
+      "better": "C_Mail.CanCheckInbox(): whether it can now, and the seconds left by the client's clock; C_Mail.IsCommandPending() says whether a list was asked for.",
+      "source": "ClassicAPI docs/api/Mail.md, C_Mail.CanCheckInbox"
+    },
+    {
       "id": "nampower-false-is-nil",
       "pattern": "\\b(isOn\\w*Cooldown|itemHasActiveSpell)\\s*[=~]=\\s*0|\\b(IsSpellUsable|CancelPlayerAura\\w+|UseItemIdOrName|UseTrinket|CustomFileExists)\\s*\\([^()]*\\)\\s*[=~]=\\s*(0|-1)",
       "finding": "Compares a NamPower truth value with 0. It is 1 or nil since 5.0, so the comparison never matches.",

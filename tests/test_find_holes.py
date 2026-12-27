@@ -414,6 +414,16 @@ class RuleShapes2026_12_02(unittest.TestCase):
                             "Own.lua": 'RunMacroText("/cast Renew")\n'})
         self.assertEqual(leads["saved-macro-by-its-text"], ["Free.lua:1"])
 
+    def test_what_the_dll_tells_of_guids_cooldowns_and_the_inbox(self):
+        # AutoPVP and Mail (2026-12-27).
+        leads = self.leads({
+            "Guid.lua": 'if string.find(guid, "^0x00000000") then n = 1 end\n',
+            "Cool.lua": 'cd = GetSpellRecField(s, "recoveryTime")\nm = GetSpellRecField(s, "effectMechanic")\n',
+            "Inbox.lua": "wait = fetched + 60.5 - GetTime()\nCheckInbox()\n"})
+        self.assertEqual(leads["player-guid-by-its-text"], ["Guid.lua:1"])
+        self.assertEqual(leads["base-cooldown-from-fields"], ["Cool.lua:1"])
+        self.assertEqual(leads["inbox-minute-by-hand"], ["Inbox.lua:1"])
+
     def test_a_reagent_count_made_by_hand(self):
         # ActionBars' Free.lua and Slots.lua (2026-12-26); a count used as a number is no lead.
         leads = self.leads({"Count.lua": "if IsConsumableSpell(s) then n = C_Spell.GetSpellCastCount(s) end\n"})
