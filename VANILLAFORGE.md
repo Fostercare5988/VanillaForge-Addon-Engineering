@@ -78,7 +78,8 @@ Rules, in order of importance:
    error (rules K1 and K2, `tools/known_api.py`). It proves the name, not the
    arguments.
 5. **Treat the DLLs as installed.** Do not inspect, hash or verify them, nor
-   verify the client installation; the user says when one changes. Reading the
+   verify the client installation; the user says when one changes. Never remind
+   the user to update them: it is done before you hear of it (2026-12-27). Reading the
    client is fine: extracting FrameXML, reading WoW.exe for what the engine
    does (read only, never patched; the user's word, 2026-12-13), and reading
    config and log files when the user asks for help with performance or

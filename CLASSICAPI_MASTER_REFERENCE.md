@@ -67,10 +67,11 @@ own countdown calls `SetHideCountdownNumbers(true)`, or both show.
 
 ### Nameplate alpha
 
-Inside a nameplate the client's rule holds, not `GetEffectiveAlpha`'s: `plate:SetAlpha`
-copies its value to the child frames, except a child that has set its own, which keeps
-it. `GetAlpha()` there returns the drawn byte (n/255). A write of 1 or 0.5 to the plate
-itself becomes the player's `nameplateSelectedAlpha` or `nameplateNotSelectedAlpha`.
+Inside a nameplate the client's rule holds, not `GetEffectiveAlpha`'s (docs/api/Frame.md):
+a frame that never called `SetAlpha` fades with the plate, also one made while the plate is
+faded; one that did keeps its own. So do not call it on a part that must fade. How far a
+plate fades is the player's: a target (`nameplateNotSelectedAlpha`) and, if turned on, a
+unit out of sight (`nameplateOccludedAlphaMult`).
 
 ### Sorting bags
 
