@@ -5,8 +5,9 @@
 - Realmlist: `play.octowow.st` (realms C'Thun, N'Zoth, Y'Shaarj)
 - Website: https://octowow.st/
 - Server patch: custom 1.18.1 content on the 1.12.1 client (build 5875, Interface 11200)
-- Client distribution: revision 2026.12.15 (the player's word, 2026-12-18; earlier revisions
-  2026.12.04, 2026.10.31 and 2026.10.10), started with DXVK through our own
+- Client distribution: revision 2026.12.27.3 (2026-12-28; earlier revisions 2026.12.15,
+  2026.12.04, 2026.10.31 and 2026.10.10). The client names it itself now:
+  `/run print(OCTO_CONTENT_VERSION)` (OctoClientVersion.lua). Started with DXVK through our own
   [VanillaFixes](https://github.com/Fostercare5988/VanillaFixes). WoW.exe names its build
   after its image: "OCTOWOW CLIENT BUILD gen=8 date=2026-12-16", changes
   horizon-nearclamp, transmog-durability, coalesce, herb-track-quest, autoloot-off,
@@ -25,7 +26,7 @@
 A spell's name, icon and tooltip in game (`GetSpellInfo`, auras, the combat log) come
 from the client's own tables, `DBFilesClient\Spell.dbc` (read it with
 `python -B tools/spells.py`) and the rest. OctoWoW ships its
-own in patch-4 and patch-5 (2026.12.15: 30,790 spells), and a later patch archive with
+own in patch-4 and patch-5 (2026.12.27.3: 30,793 spells), and a later patch archive with
 the same table replaces it whole (ENGINE_REFERENCE, Data archives). Until 2026-12-13 a
 patch-O.mpq did: "Twow Raid Visuals" 1.4.18, a Turtle WoW visuals mod built on Turtle's
 1.18.0 tables (its Patch.toc). It hid OctoWoW's spells 70000-72734, all 2,735 of them,
@@ -70,6 +71,11 @@ Do not trust for this server:
   has a Stats tab, the last `CharacterFrameTab<n>` (6 with the pet tab counted), its frame
   `OctoStatisticsFrame` in `CHARACTERFRAME_SUBFRAMES`. While the window is open the client
   resizes the row of tabs to fit.
+- Source-verified 2026-12-28 (client 2026.12.27.3): at login, and 3 s after each later
+  loading screen, the client sends its revision to the realm as a SAY dot line
+  (`.owl ver <stamp>`, OctoClientVersion.lua). It never reaches the chat log, but a hook on
+  `SendChatMessage` sees it. The group finder keeps each character's roles
+  (`OCTO_LFT_ROLES`, LFT.lua).
 - Since WoW.exe gen 6 a ghost can use a mailbox: its right-click fires `MAIL_SHOW`
   (source-verified 2026-12-13, OctoGhostMail.lua). On the hardcore realm the stock window
   opens read-only; on the others the client's own Lua shuts it on the next frame with the

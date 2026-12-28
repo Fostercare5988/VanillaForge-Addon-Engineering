@@ -67,11 +67,10 @@ own countdown calls `SetHideCountdownNumbers(true)`, or both show.
 
 ### Nameplate alpha
 
-Inside a nameplate the client's rule holds, not `GetEffectiveAlpha`'s (docs/api/Frame.md):
-a frame that never called `SetAlpha` fades with the plate, also one made while the plate is
-faded; one that did keeps its own. So do not call it on a part that must fade. How far a
-plate fades is the player's: a target (`nameplateNotSelectedAlpha`) and, if turned on, a
-unit out of sight (`nameplateOccludedAlphaMult`).
+The docs hold the rule for a plate's parts (`docs/api/Frame.md`, `GetEffectiveAlpha`) and the
+player's cvars (`docs/api/NamePlate.md`). Not there: ClassicAPI sets a default plate's own
+alpha every frame, just before the plate's `OnUpdate` (`src/nameplate/Alpha.cpp`, read
+2026-12-28). A script that fades a whole plate has to do it in that `OnUpdate`.
 
 ### Sorting bags
 
