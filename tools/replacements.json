@@ -658,6 +658,20 @@
       "finding": "Parses an item's ID out of its link text.",
       "better": "Read the ID: GetInventoryItemID(unit, slot) for a worn item, C_Item.GetItemID(location) for a copy in the bags or worn, a Get*ItemID companion for loot, merchant, quest, trade, mail and the rest, and C_Item.GetItemInfoInstant(link) (its first return) where only the link is at hand.",
       "source": "ClassicAPI docs/api/Item.md#getinventoryitemidunit-slot, #c_itemgetitemiditemlocation, #getitemid--companions-to-the-engines-getitemlink-family, #c_itemgetiteminfoinstantitem (1.25.2)"
+    },
+    {
+      "id": "round-by-floor",
+      "pattern": "\\b(?:math\\.)?floor\\s*\\([^\\n]*?\\+\\s*0?\\.5\\s*\\)",
+      "finding": "Rounds a number by adding a half and cutting it off.",
+      "better": "math.round(x [, places]): math.round(x, 1) for math.floor(x * 10 + 0.5) / 10. A half goes away from zero: -2.5 gives -3. Beside it, math.clamp(x, least, most) keeps a number in bounds; it gives the most when the least is over it, so a list's scroll offset stays math.max(0, math.min(offset, #list - ROWS)).",
+      "source": "ClassicAPI docs/api/Lua.md#mathroundvalue--decimalplaces, #mathclampvalue-minimum-maximum"
+    },
+    {
+      "id": "value-in-list-loop",
+      "pattern": "\\bfor\\s+\\w+\\s*,\\s*(\\w+)\\s+in\\s+i?pairs\\s*\\([^()]*\\)\\s*do\\s+if\\s+(?:\\1\\s*==\\s*[\\w.]+|[\\w.]+\\s*==\\s*\\1)\\s+then\\s+return\\s+true\\b",
+      "finding": "Walks a list to tell whether a value is in it.",
+      "better": "table.contains(list, value).",
+      "source": "ClassicAPI docs/api/Lua.md#tablecontainstbl-value"
     }
   ]
 }

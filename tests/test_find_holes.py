@@ -430,6 +430,15 @@ class RuleShapes2026_12_02(unittest.TestCase):
         self.assertEqual(leads["reagent-count-by-hand"], ["Count.lua:1"])
         self.assertNotIn("reagent-count-by-hand", self.leads({"Low.lua": "low = C_Spell.GetSpellCastCount(s) < 5\n"}))
 
+    def test_rounding_and_looking_up_by_hand(self):
+        # 14 addons and Mail (2026-12-28); a plain floor, or a loop that does more, is no lead.
+        leads = self.leads({
+            "Round.lua": "x = math.floor(a * 10 + 0.5) / 10\ny = floor(b + .5)\nz = math.floor(c / 2)\n",
+            "List.lua": "for _, v in ipairs(t) do if v == x then return true end end\n"
+                        "for _, v in ipairs(t) do if v == x then n = n + 1 end end\n"})
+        self.assertEqual(leads["round-by-floor"], ["Round.lua:1", "Round.lua:2"])
+        self.assertEqual(leads["value-in-list-loop"], ["List.lua:1"])
+
 
 class RuleShapesGearRack(unittest.TestCase):
     """GearRack's audit, 2026-12-02: four rules hit code their findings do not

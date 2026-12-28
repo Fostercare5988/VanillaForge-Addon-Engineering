@@ -304,7 +304,9 @@ take away something players rely on.
    `@/` writes one, for a TOC line or an XML file path).
 5. Report what changed, the checks and what players will notice; say so when a
    change rests on a guess.
-6. Git: run `git status` before editing. Commit each coherent step after its
+6. Git: run `git fetch` and `git status` before editing: a session in the cloud pushes to
+   these repos too (2026-12-28: twelve addons were behind, and some fixes were made
+   twice). Commit each coherent step after its
    checks pass. Name the files you commit (`git add <paths>`), never `git add -A`
    or `.`: another session may be working in the same folder (an AutoLazy
    session's tests went into a ActionBars commit, 2026-11-18). A rejected
