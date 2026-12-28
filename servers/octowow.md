@@ -14,7 +14,9 @@
   shadowform-tint, mailbox-ghost-use, questlog40 and machprint. The FrameXML files behind
   the source-verified facts below are the same as in 2026.12.04.
 - An update through Octolauncher takes DLLs out of `dlls.txt` (the player's word,
-  2026-12-18). When every addon fails right after a client update, look there first.
+  2026-12-18). So the DLLs are listed in `dlls_extra.txt`, which our VanillaFixes reads too
+  and the launcher leaves alone; `dlls.txt` is empty (2026-12-28). When every addon fails
+  right after a client update, look at these two first.
 - Language: English (enUS) only
 
 ## Where game data comes from
