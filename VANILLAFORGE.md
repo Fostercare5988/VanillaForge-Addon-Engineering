@@ -110,7 +110,7 @@ XML bodies: ClassicAPI turns them on by default (`docs/api/Frame.md`,
   Pick the provider by verified behaviour and cost, not by habit. ClassicAPI's
   always-loaded Lua library counts as the DLL too: retail's `Mixin`, frame and
   object pools, `ScrollBox` and `DataProvider`, `MenuUtil`, `EventRegistry`,
-  `CallbackRegistryMixin` and `FormattingUtil` (its README, "Bundled addon";
+  `CallbackRegistryMixin` and `FormattingUtil` (`docs/BundledAddon.md`;
   the code is `src/embed/AddOns/!!!ClassicAPI/` in its checkout). A hand-made
   pool, list or menu is a question, as a hand-made API call is.
 - **Start from a modern addon, not the 2006 one.** ClassicAPI aims to run
