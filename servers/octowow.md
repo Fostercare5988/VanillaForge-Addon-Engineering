@@ -67,8 +67,15 @@ Do not trust for this server:
   (40). The realm decides the cap: the client asks at each loading screen and the answer
   (addon message `OCTOQL`) sets `MAX_QUESTLOG_QUESTS`, 25 until then, so read that global
   when it is needed and never keep or hardcode it. Slots 21-40 sit on other update fields,
-  for which the client fires no quest-log change of its own. Unverified: whether
-  ClassicAPI's `C_QuestLog` sees them.
+  for which the client fires no quest-log change of its own: a frame of its Lua calls
+  `GetNumQuestLogEntries()` five times a second, and that call rebuilds the log.
+- Read 2026-12-30 in WoW.exe (gen 8) and ClassicAPI's source: `C_QuestLog` sees all 40.
+  `IsOnQuest`, `GetLogIndexForQuestID` and `GetQuestIDForLogIndex` read the rows of that log
+  (0x4DE510), the quests under a collapsed header too: those come after the rows that
+  `GetNumQuestLogEntries` counts. Listen to `QUEST_LOG_UPDATE`, which every rebuild fires:
+  `QUEST_ACCEPTED` and `QUEST_REMOVED` come for slots 1-20 only (0x5DD96F), and
+  `C_QuestLog.IsUnitOnQuest` looks at those only (Bags and AutoLazy still wait for
+  `QUEST_ACCEPTED`).
 - Source-verified 2026-12-18 (client 2026.12.15, OctoStatistics.lua): the character window
   has a Stats tab, the last `CharacterFrameTab<n>` (6 with the pet tab counted), its frame
   `OctoStatisticsFrame` in `CHARACTERFRAME_SUBFRAMES`. While the window is open the client
