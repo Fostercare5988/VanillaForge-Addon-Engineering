@@ -5,12 +5,13 @@
     python -B tools/upgrade_dll.py --check
 
 For the component (default classicapi) it reports the pinned and the latest
-release, the release notes (or the commits), the doc headings that were added or
+release, its notes and every commit, the doc sections that were added, changed or
 removed, and what it means for the maintained addons:
 
 - what they use of the functions and events the release changed. A function can
   answer differently under an unchanged heading: NamPower 5.0 did that to about
-  25 of them (2026-12-04);
+  25 of them (2026-12-04). Some are named only in a commit's message, or in a new
+  line under another heading (TargetNearestEnemy, ClassicAPI 1.27.8);
 - the gaps it may close: every `-- GAP:` (a job we do because no DLL did it), the
   ones that name an API the release adds first. A gap a release covers is
   deleted (VANILLAFORGE.md section 8 rule 4);
@@ -88,11 +89,15 @@ CALLED = re.compile(r"[A-Za-z_][\w.:]*(?=\s*\()")
 NOTED = re.compile(r"`([A-Za-z_][\w.:]*(?:\([^`]*\))?)`")
 
 
-WORDS = {"AddOns", "ClassicAPI"}  # words of that shape
+WORDS = {"AddOns", "ClassicAPI", "FrameXML", "HoT", "PvP"}  # words of that shape
 
 
 def api_names(text):
     return set(API_NAME.findall(text)) - WORDS
+
+
+def full_names(text):
+    return set(FULL_NAME.findall(text)) - WORDS
 
 
 def sections(text):
@@ -115,34 +120,35 @@ def sections(text):
 def heading_names(heading):
     """What a doc section is about: the functions its heading calls (a method
     without its frame), or the events and functions it names."""
-    return {name.split(":")[-1] for name in CALLED.findall(heading) or FULL_NAME.findall(heading)
-            if re.search("[A-Z]", name)} - WORDS
+    called = [name for name in CALLED.findall(heading) if re.search("[A-Z]", name)]
+    return {name.split(":")[-1] for name in called or FULL_NAME.findall(heading)} - WORDS
 
 
 def changed_names(before, after, notes=""):
-    """Names whose section changed or went, names the docs no longer have, and the
-    ones the release notes name as code."""
+    """Names whose section changed or went, the ones on a line that a section got (the
+    heading "Scored Tab targeting" names none of its functions), names the docs no longer
+    have, and the ones the release notes name as code."""
     old, new = sections(before), sections(after)
     names = api_names(before) - api_names(after)
+    had = {line for text in old.values() for line in text.splitlines()}
     for heading, text in old.items():
         if new.get(heading) != text:
             names |= heading_names(heading)
+            names |= full_names("\n".join(line for line in new.get(heading, "").splitlines() if line not in had))
     for code in NOTED.findall(notes):
         names |= heading_names(code)
     return names
 
 
 def addon_uses(addons, names):
-    """[(name, addon, [file:line])] for the changed names an addon's code has."""
-    found = []
+    """{name: {addon: [file:line]}} for the names an addon's code has."""
+    found = {}
     for addon in addons:
-        places = {}
         for rel, code in addon.code().items():
             for number, line in enumerate(code.split("\n"), 1):
                 for name in set(re.findall(r"\bC_\w+\.\w+|[A-Za-z_]\w*", line)) & names:
-                    places.setdefault(name, []).append("%s:%d" % (rel, number))
-        found += [(name, addon.name, where) for name, where in places.items()]
-    return sorted(found)
+                    found.setdefault(name, {}).setdefault(addon.name, []).append("%s:%d" % (rel, number))
+    return found
 
 
 # What the addons want ------------------------------------------------------------
@@ -170,13 +176,24 @@ def report_gaps(gaps, added):
         print(f"  {gap['where']}: {text}")
 
 
-def report_addons(folders, changed, added):
+def first_three(items):
+    return ", ".join(items[:3]) + (" ..." if len(items) > 3 else "")
+
+
+def report_uses(uses, named):
+    """A line for each name: the commits whose messages have it, and where it is used, or
+    in how many addons when there are five or more (SetPoint): a grep finds those."""
+    print(f"\nWhat the maintained addons use of it ({len(uses)}; read each in the diff, or in the commit after it):")
+    for name, addons in sorted(uses.items()):
+        source = f" ({first_three(named[name])})" if name in named else ""
+        where = "; ".join(f"{addon} {first_three(places)}" for addon, places in addons.items())
+        print(f"  {name}{source}: {where if len(addons) < 5 else '%d addons' % len(addons)}")
+
+
+def report_addons(folders, changed, added, named):
     from find_holes import Addon, gaps, replacements
     addons = [Addon(folder) for folder in folders]
-    uses = addon_uses(addons, changed)
-    print(f"\nWhat the maintained addons use of it ({len(uses)}; read each in the diff):")
-    for name, addon, where in uses:
-        print(f"  {name}: {addon} {', '.join(where[:3])}{' ...' if len(where) > 3 else ''}")
+    report_uses(addon_uses(addons, changed | set(named)), named)
     if added:
         report_gaps([dict(gap, where=f"{a.name} {gap['where']}") for a in addons for gap in gaps(a)], added)
     leads = {}
@@ -195,6 +212,21 @@ def diff_file(folder, component, old, label):
         if path.name.endswith("-next.diff") == (label == "next"):
             path.unlink()
     return folder / f"upgrade-{component}-{old}-{label}.diff"
+
+
+def report_commits(folder, old, new):
+    """Print every commit; {name: [commits]} for the names in their messages. The notes
+    GitHub writes for a release list only its pull requests: in 25 of ClassicAPI's
+    releases they leave out 446 commits (2026-12-31)."""
+    messages = git(folder, "log", "--format=%x00%h %s%n%b", f"{old}..{new}").split("\0")[1:]
+    print(f"\nThe commits ({len(messages)}):")
+    named = {}
+    for message in messages:
+        subject = message.split("\n", 1)[0]
+        print("  " + subject[:120])
+        for name in full_names(message):
+            named.setdefault(name, []).append(subject.split(" ", 1)[0])
+    return named
 
 
 def report_docs(name, folder, old, new, notes, diff_path):
@@ -217,11 +249,11 @@ def report_docs(name, folder, old, new, notes, diff_path):
             shown = ", ".join(paths[:5]) + (f" and {len(paths) - 5} more" if len(paths) > 5 else "")
             print(f"\nPages {word} ({len(paths)}): {shown}")
     was, now = sections(before), sections(after)
-    print(f"\nThe docs ({len(moves)} pages changed): {sum(h in now and now[h] != was[h] for h in was)} sections changed")
-    for sign, these, others in (("+", now, was), ("-", was, now)):
-        for heading in these:
-            if heading and heading not in others:
-                print(f"  {sign} {heading}")
+    print(f"\nThe docs ({len(moves)} pages changed), sections added, changed and gone:")
+    for sign, headings in (("+", [h for h in now if h not in was]), ("~", [h for h in was if now.get(h, was[h]) != was[h]]),
+                           ("-", [h for h in was if h not in now])):
+        for heading in filter(None, headings):
+            print(f"  {sign} {heading}")
     print(f"\nFull doc diff: {diff_path}")
     return changed, added
 
@@ -251,12 +283,12 @@ def main(argv=None):
     commit = git(folder, "rev-parse", ref + "^{commit}").strip()
     label = "next" if args.next else release["version"]
     print(f"{args.component}: pinned {entry['version']}, {'unreleased work' if args.next else 'latest ' + label}")
-    changed, added = set(), set()
+    changed, added, named = set(), set(), {}
     if commit != entry["commit"]:
         notes = "" if args.next else release["notes"]
-        # ClassicAPI's notes are one link to the commits: those say it then.
-        print("\n" + (notes if len(notes.splitlines()) > 3 else
-                      git(folder, "log", "--format=%h %s", f"{entry['commit']}..{commit}")).strip())
+        if notes:
+            print("\n" + notes.strip())
+        named = report_commits(folder, entry["commit"], commit)
         PRIVATE.mkdir(exist_ok=True)
         changed, added = report_docs(args.component, folder, entry["commit"], commit, notes,
                                      diff_file(PRIVATE, args.component, entry["version"], label))
@@ -268,7 +300,7 @@ def main(argv=None):
 
     addons = args.addons or addons_folder()
     if addons:
-        report_addons(maintained(addons), changed, added)
+        report_addons(maintained(addons), changed, added, named)
     else:
         print("\nNo AddOns folder (--addons or .private/workspace.json): the addons were not read.")
     return 0

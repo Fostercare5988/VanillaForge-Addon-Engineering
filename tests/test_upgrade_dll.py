@@ -81,8 +81,60 @@ class ChangedNames(unittest.TestCase):
             (folder / "A.lua").write_text('-- IsSpellUsable, in a comment\nf:RegisterEvent("SPELL_GO_OTHER")\n'
                                           "local a = C_Spell.GetSpellInfo(1)\nGetSpellInfo(2)\n")
             names = {"IsSpellUsable", "SPELL_GO_OTHER", "C_Spell.GetSpellInfo"}
-            self.assertEqual(upgrade.addon_uses([Addon(folder)], names), [
-                ("C_Spell.GetSpellInfo", "Mine", ["A.lua:3"]), ("SPELL_GO_OTHER", "Mine", ["A.lua:2"])])
+            self.assertEqual(upgrade.addon_uses([Addon(folder)], names), {
+                "C_Spell.GetSpellInfo": {"Mine": ["A.lua:3"]}, "SPELL_GO_OTHER": {"Mine": ["A.lua:2"]}})
+
+    def test_a_list_of_names_taken_out_says_nothing_of_them(self):
+        # ClassicAPI 1.27.7's README: 1,654 names went, each still described on its page.
+        before = "# Full API reference\n- `GetSpellRec(id)`\n# Spells\nGetSpellRec gives a table.\n"
+        self.assertEqual(upgrade.changed_names(before, before.replace("- `GetSpellRec(id)`", "See docs/api.")), set())
+
+    def test_a_line_for_each_name_with_its_commits(self):
+        uses = {"SetPoint": dict.fromkeys("ABCDE", ["A.lua:1"]),
+                "SendMail": {"Mail": ["Send.lua:%d" % n for n in range(1, 5)], "Bags": ["Core.lua:9"]}}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            upgrade.report_uses(uses, {"SendMail": ["ac1355ed", "8ff2e692"]})
+        self.assertEqual(out.getvalue().splitlines()[2:], [
+            "  SendMail (ac1355ed, 8ff2e692): Mail Send.lua:1, Send.lua:2, Send.lua:3 ...; Bags Core.lua:9",
+            "  SetPoint: 5 addons"])
+
+
+class Release(unittest.TestCase):
+    """A release like ClassicAPI 1.27.8: what it changed for TargetNearestEnemy was in a commit that
+    GitHub's notes left out, and in a new line under a heading that names another thing."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+        self.page = self.folder / "docs" / "api" / "Targeting.md"
+        self.page.parent.mkdir(parents=True)
+        upgrade.git(self.folder, "init", "--quiet")
+        self.old = self.commit("# Targeting\n## Scored Tab targeting (`TargetNearestUseNew`)\nThe best first.\n", "pinned")
+        self.fix = self.commit(self.page.read_text() + "- `TargetNearestEnemy`: your last enemy.\n",
+                               "fix(target): Shift-Tab\n\nTargetLastEnemy's test, by C_Unit.Last in ClassicAPI.")
+        self.new = self.commit(self.page.read_text() + "## `TargetLastFriend()`\n", "feat: TargetLastEnemy's friend (#2)")
+
+    def commit(self, page, message):
+        self.page.write_text(page)
+        upgrade.git(self.folder, "add", "--all")
+        upgrade.git(self.folder, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--message", message)
+        return upgrade.git(self.folder, "rev-parse", "--short", "HEAD").strip()
+
+    def test_every_commit_and_the_names_in_its_message(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            named = upgrade.report_commits(self.folder, self.old, self.new)
+        self.assertEqual(out.getvalue().splitlines()[1:], [
+            "The commits (2):", f"  {self.new} feat: TargetLastEnemy's friend (#2)", f"  {self.fix} fix(target): Shift-Tab"])
+        self.assertEqual(named, {"TargetLastEnemy": [self.new, self.fix], "C_Unit.Last": [self.fix]})
+
+    def test_the_sections_and_the_names_on_their_new_lines(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            changed, added = upgrade.report_docs("classicapi", self.folder, self.old, self.new, "", self.folder / "a.diff")
+        self.assertEqual(out.getvalue().splitlines()[2:4], [
+            "  + `TargetLastFriend()`", "  ~ Scored Tab targeting (`TargetNearestUseNew`)"])
+        self.assertEqual(changed, {"TargetNearestUseNew", "TargetNearestEnemy"})
+        self.assertEqual(added, {"TargetNearestEnemy", "TargetLastFriend"})
 
 
 class Gaps(unittest.TestCase):
