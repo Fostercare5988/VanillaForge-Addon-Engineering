@@ -66,7 +66,7 @@ Blizzard's own code answers most questions:
 - **Leaving the world** (the same reading): at a logout, a quit, a disconnect or a far
   teleport your character is freed first (0x467800). Only then come `PLAYER_LEAVING_WORLD`
   (0x490A80, after clean-ups of which one can still fire `PLAYER_MONEY`) and, when the UI
-  goes too, `PLAYER_LOGOUT`, `ADDONS_UNLOADING` and the writing of the saved variables
+  goes too, `ADDONS_UNLOADING`, `PLAYER_LOGOUT` and the writing of the saved variables
   (0x490BD0). There `UnitName`, `GetMoney`, the bags, the gear and the auras answer nil, 0
   or empty. A `/reload` goes straight to 0x490BD0 with the character still there, so it
   hides the fault: Bags wrote every character down with 0 gold and no bags at each logout
